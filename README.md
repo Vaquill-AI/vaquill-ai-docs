@@ -1,6 +1,6 @@
 # Vaquill docs
 
-Documentation for the [Vaquill](https://vaquill.ai) US primary law Data API, the MCP servers and the corpus.
+Documentation for [Vaquill](https://vaquill.ai), a legal data lab for AI agents: the Data API, the MCP servers and the corpus.
 The site is built with Mintlify and published at [vaquill.ai/docs](https://vaquill.ai/docs).
 
 ## Local development

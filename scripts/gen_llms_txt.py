@@ -23,7 +23,7 @@ BASE = "https://www.vaquill.ai/docs"
 
 PREAMBLE = """# Vaquill
 
-> Vaquill is US primary law data infrastructure, delivered through a REST API, an MCP server and SQL over an object store. Every result carries a citation, full text and a link to the official government source.
+> Vaquill is a legal data lab for AI agents, delivering US case law, statutes and regulations through a REST API, an MCP server and SQL over an object store. Every result carries a citation, full text and a link to the official government source.
 
 Base URL: https://api.vaquill.ai. Authenticate every request with `Authorization: Bearer vq_key_...`. Coverage and counts live on the [Coverage](https://www.vaquill.ai/docs/api-guide/coverage) page.
 

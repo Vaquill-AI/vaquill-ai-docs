@@ -63,7 +63,7 @@ GROUPS = (
     ("Bankruptcy appellate panels", "federal", ("bankruptcy_appellate",), "system=federal&level=bankruptcy_appellate"),
     ("Federal specialty courts", "federal", ("special",), "system=federal&level=special"),
     ("Federal agencies", "federal", ("agency",), "system=federal&level=agency"),
-    ("US Attorney General", "federal", ("attorney_general",), "system=federal&level=attorney_general"),
+    ("US Office of Legal Counsel", "federal", ("attorney_general",), "system=federal&level=attorney_general"),
     ("State high courts", "state", ("supreme",), "system=state&level=supreme"),
     ("State appeals courts", "state", ("appellate",), "system=state&level=appellate"),
     ("State trial courts", "state", ("trial",), "system=state&level=trial"),

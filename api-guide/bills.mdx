@@ -1,0 +1,88 @@
+---
+title: "US legislative bills"
+description: "Federal and state bills: status, actions, sponsors, votes, versions and text. Bills are proposals, not law"
+---
+
+{/* DRAFT, unpublished. Listed in .mintignore. Before publishing: the routes must be live, the owner must approve the credit prices, and the coverage section must be filled from GET /us/bills/coverage. */}
+
+A bill is a proposal before a legislature.
+It is not law, even when it has passed both chambers.
+
+Every response carries `isLaw: false`, `documentType: "bill"` and `goodLawStatus: "not_good_law"`.
+When a bill is enacted, the law is the enacted act, not the bill.
+For enacted state acts, see [State session laws](/api-guide/session-laws).
+Bills are not part of statute search or citation lookup.
+
+## Endpoints
+
+| Endpoint | What it returns | Credits |
+|---|---|---:|
+| `GET /us/bills/list` | One jurisdiction's bills, filtered and paged. `jurisdiction` is required | 1 per page |
+| `POST /us/bills/search` | Keyword search over bill fields and the latest held text | 4 |
+| `GET /us/bills/resolve` | A bill number to a bill ID, with candidates when more than one bill matches | 2 |
+| `POST /us/bills/batch` | Up to 50 distinct bills by ID, sent as `ids` | 2 per bill served |
+| `GET /us/bills/changes` | Changes since your cursor | 1 per page |
+| `GET /us/bills/coverage` | What is held, by jurisdiction and session | 0 |
+| `GET /us/bills/{billId}` | One bill: status, latest action, sponsors, versions | 2 |
+| `GET /us/bills/{billId}/actions` | Action history | 1 |
+| `GET /us/bills/{billId}/votes` | Votes, where they are collected | 1 |
+| `GET /us/bills/{billId}/versions` | Versions of the bill | 1 |
+| `GET /us/bills/{billId}/versions/{versionKey}/body` | One version's text, paged | 6 per page |
+| `GET /us/bills/{billId}/body` | Text of the latest version that can be served, paged | 6 per page |
+
+## Identifiers
+
+A bill ID looks like `us1:tx/bills/89r/hb22`.
+It names the jurisdiction (`federal` or a two-letter state code), the session and the bill number.
+Percent-encode the slashes when you put an ID in a URL path: `us1:tx%2Fbills%2F89r%2Fhb22`.
+
+If you only have a bill number, use `/us/bills/resolve` with `billNumber`, and add `jurisdiction` and `session` to narrow it.
+Bill numbers repeat between states and sessions, so check the candidates.
+
+## Status
+
+`status` is worked out from the actions the publisher records.
+The publisher's own wording is in `statusAsPrinted`, and `statusAsOf` says when the record was last observed.
+
+A bill is `enacted` only when the official record shows that it became law.
+Passing both chambers, enrollment and presentment do not count.
+Passed resolutions are `adopted`.
+A bill from a past Congress that did not become law is `died`.
+A state bill can stay pending in our data when the publisher has not marked its session closed, so check `statusAsPrinted` and the session before relying on a pending status.
+`unknown` means the record does not show enough to decide.
+
+## Missing is not none
+
+`completeness` says which parts of a record were collected.
+An empty `votes` list does not mean that no vote was taken unless `completeness.votes` is `complete`.
+
+## Bill text
+
+Bills often show deleted and added words with strikethrough and underline.
+Read without those marks, deleted words look like part of the proposal.
+The two body endpoints take a `view` parameter.
+
+| `view` | What you get |
+|---|---|
+| `proposed` (default) | The text with the deleted runs removed |
+| `marked` | The text including deleted runs, with `spans` that give the start and end of each deleted or inserted run |
+
+With `view=marked`, read `spans` before you quote anything.
+Some publishers show additions by other means, such as capital letters, and those have no span.
+
+Check `markupStatus`.
+Text is withheld when the marks were lost or when we cannot tell whether the version carries any.
+The response then has `available: false`, a `reason`, no text, and costs 0 credits.
+Use `sourceUrl` to read the publisher's copy.
+
+Check `textKind`.
+`bill_text` is the bill itself.
+`amendment` is an amendment document and not the text of the bill.
+It is served only when you ask for that version, and is never the bill's default text.
+
+Long texts are paged. Pass `nextCursor` back as `cursor` until it is null.
+
+## Charges
+
+Requests rejected as invalid cost nothing.
+A bill or version that is not found, and text that is withheld, cost nothing.
