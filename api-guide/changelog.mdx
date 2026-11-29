@@ -321,7 +321,7 @@ See [definitions](/api-guide/concepts/section-intelligence#definitions-the-terms
 Two opt-in tokens hold the Federal Rules' past texts and pending amendments. Neither is part of an unscoped search, and neither is watchable.
 
 - **`FEDERAL_RULES_ANNUAL`:** 1,125 superseded texts of 510 Federal Rules. The `actId` is the current rule's `actId` plus `_E` and the year, for example `{actId}_E2015`. Use `FEDERAL_RULES` for the rule in force.
-- **`asOf` on a Federal Rule:** `GET /us/statutes/section/{actId}/body?asOf=YYYY-MM-DD` with the current `actId` answers from these texts. The record begins 1998-01-26. An earlier date returns the earliest text with `asOf.isBounded: true`.
+- **`asOf` on a Federal Rule:** `GET /us/statutes/section/{actId}/body?asOf=YYYY-MM-DD` with the current `actId` answers from these texts. The record begins 1998-01-26. A date before that returns `source: "unavailable"` with no text, and the call is not charged.
 - **`FEDERAL_RULES_PROPOSED`:** 49 pending amendment documents on 36 current rules. The `actId` is the current rule's `actId` plus `_P` and the cycle year. `actStatus` is `proposed`.
 - **`pendingAmendments`:** a Federal Rule result lists its pending amendments with `id`, `status`, `cycle`, `effectiveDate`, `commentPeriodEnd`, `sourceUrl`, `textComplete` and `commentDocketIds`. Absent when nothing is pending.
 
@@ -1011,7 +1011,7 @@ Federal Register notices from 1994 to present under `corpusType=FEDERAL_REGISTER
 
 ### New: `STATUTE_COMPILATION`
 
-A federal corpus token for a public law's own text as amended through a stated later public law (GovInfo compilations): 80,276 sections across 2,680 compilations. It resolves provisions with no `USC` address, such as "Section 210 of the Public Utility Regulatory Policies Act".
+A federal corpus token for a public law's own text as amended through a stated later public law (GovInfo compilations): 80,276 sections across 2,680 compilations. It covers provisions with no `USC` address. Find them with search. `/us/statutes/resolve` did not resolve "Section 210 of the Public Utility Regulatory Policies Act", with or without `state=federal`, on 2026-11-29.
 
 ```http
 POST /us/statutes/search
