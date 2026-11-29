@@ -3,7 +3,7 @@ title: "US legislative bills"
 description: "Federal and state bills: status, actions, sponsors, votes, versions and text. Bills are proposals, not law"
 ---
 
-{/* DRAFT, unpublished. Listed in .mintignore. Before publishing: the routes must be live, the owner must approve the credit prices, and the coverage section must be filled from GET /us/bills/coverage. */}
+{/* DRAFT, unpublished. Listed in .mintignore. Before publishing: the routes must be live and GET /us/statutes/coverage must return the `bills` blocks. The owner approved the credit prices on 2026-11-29. Then add the page to docs.json navigation. */}
 
 A bill is a proposal before a legislature.
 It is not law, even when it has passed both chambers.
@@ -17,32 +17,125 @@ Bills are not part of statute search or citation lookup.
 
 | Endpoint | What it returns | Credits |
 |---|---|---:|
-| `GET /us/bills/list` | One jurisdiction's bills, filtered and paged. `jurisdiction` is required | 1 per page |
+| `GET /us/bills/list` | One jurisdiction's bills, filtered and paged, or every bill carrying a `billNumber` | 1 per page |
 | `POST /us/bills/search` | Keyword search over bill fields and the latest held text | 4 |
-| `GET /us/bills/resolve` | A bill number to a bill ID, with candidates when more than one bill matches | 2 |
+| `GET /us/bills/{billId}` | One bill: status, latest action, sponsors, enactment links and related bills | 2, plus 1 per `include` block |
+| `GET /us/bills/{billId}/body` | One version's text, paged. The latest that can be served unless you send `version` | 6 per page |
 | `POST /us/bills/batch` | Up to 50 distinct bills by ID, sent as `ids` | 2 per bill served |
 | `GET /us/bills/changes` | Changes since your cursor | 1 per page |
-| `GET /us/bills/coverage` | What is held, by jurisdiction and session | 0 |
-| `GET /us/bills/{billId}` | One bill: status, latest action, sponsors, versions | 2 |
-| `GET /us/bills/{billId}/actions` | Action history | 1 |
-| `GET /us/bills/{billId}/votes` | Votes, where they are collected | 1 |
-| `GET /us/bills/{billId}/versions` | Versions of the bill | 1 |
-| `GET /us/bills/{billId}/versions/{versionKey}/body` | One version's text, paged | 6 per page |
-| `GET /us/bills/{billId}/body` | Text of the latest version that can be served, paged | 6 per page |
+
+What is held is on the free [`GET /us/statutes/coverage`](/api-guide/statutes).
+Each jurisdiction there has a `bills` block with its sessions, bill counts, how many have text, the last refresh and how complete each list is.
+The block is absent when no bills are held for the jurisdiction or the bill figures cannot be read.
+
+## List bills
+
+`GET /us/bills/list` returns the bills with the newest latest action first.
+
+| Parameter | What it filters |
+|---|---|
+| `jurisdiction` | `federal` (or `us`), or a two-letter code for a state, DC or a territory. Required unless you send `billNumber` |
+| `session` | The session code, as the `session` field of a bill reports it |
+| `billNumber` | A bill number as printed, for example `H.B. 145` |
+| `chamber` | `upper`, `lower`, `joint`, `council`, `people` or `unknown` |
+| `billType` | The bill type, for example `hb` |
+| `status` | One or more status values. Repeat the key for several |
+| `sponsor` | Sponsor name, 2 to 100 characters |
+| `subject` | Subject |
+| `codeCite` | A code citation the bill names |
+| `actionFrom`, `actionTo` | Latest action on or after, or on or before, a date (`YYYY-MM-DD`) |
+| `limit` | 1 to 200, default 50 |
+| `cursor` | `nextCursor` from the previous page, unchanged |
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/bills/list?jurisdiction=tx&status=enacted&limit=20" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+## Search bills
+
+`POST /us/bills/search` takes a JSON body.
+It searches bill fields and the text of the latest version, and returns one result per bill.
+
+`query` is required and takes 2 to 500 characters.
+You can narrow it with `jurisdiction`, `session`, `chamber`, `billType`, `status` (a list), `sponsor`, `subject`, `codeCite`, `actionFrom` and `actionTo`.
+`limit` is 1 to 50, default 10, and `offset` is 0 to 150.
+
+```bash
+curl -X POST "https://api.vaquill.ai/api/v1/us/bills/search" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "property tax relief", "jurisdiction": "tx", "limit": 10}'
+```
+
+Each result has `bill`, `score`, `matchedIn`, `snippet`, `snippetVersionKey` and `locator`.
+`locator` is a place in the bill and is not a legal citation.
+When `hasMore` is true, send `nextOffset` as `offset`.
+
+## Follow changes
+
+`GET /us/bills/changes` returns changes in feed order.
+It takes `jurisdiction`, `session`, `billId`, `kind` (repeat the key for several), `cursor` and `limit` (1 to 200, default 50).
+
+`nextCursor` is always present.
+Store it and send it back to read what comes next.
+`hasMore` says whether more changes are ready now.
+Very recent changes appear after a short delay, so that none is skipped.
+
+| `kind` | Meaning |
+|---|---|
+| `added` | The bill is new to the data |
+| `status_changed` | `status` changed |
+| `action_added` | A new action |
+| `version_added` | A new version |
+| `vote_added` | A new vote |
+| `sponsors_changed` | The sponsors changed |
+| `title_changed` | The title changed |
+| `enacted_linked` | A change to the bill's link to an enacted law |
+| `text_corrected` | The held text was corrected |
+| `correction` | A correction to the record |
+| `withdrawn` | Something was withdrawn |
+| `updated` | Another visible change. `detail.fields` names the fields |
+
+Each row also says whether it comes from a backfill (`isBackfill`) or from reprocessing (`isReprocess`).
+Check both before you treat a row as news about the bill.
+
+## Actions, votes and versions
+
+Add `include` to `GET /us/bills/{billId}`.
+It takes `actions`, `votes` and `versions`, comma separated (`include=actions,votes`) or as a repeated key.
+Any other value is a 422.
+
+A block you did not ask for is `null`.
+A block you asked for has `items`, `total`, `completeness`, `nextOffset` and `note`.
+Actions and votes come 100 at a time: pass `nextOffset` back as `actionsOffset` or `votesOffset`.
+One response carries at most 3,000 vote positions across its votes.
+The votes block states this in `positionsCap`, and a vote whose list was cut has `positionsTruncated: true`.
+To read a cut list, set `votesOffset` so that vote comes first.
+A single roll call with more than 3,000 positions stays cut.
+
+Each block costs 1 credit.
+An empty block is charged only when its list is complete, because then it means there were none.
+An empty block that was not collected, or an offset past the end, is not charged.
 
 ## Identifiers
 
 A bill ID looks like `us1:tx/bills/89r/hb22`.
-It names the jurisdiction (`federal` or a two-letter state code), the session and the bill number.
+It names the jurisdiction (`federal`, or the two-letter code of a state, DC or a territory), the session and the bill number.
 Percent-encode the slashes when you put an ID in a URL path: `us1:tx%2Fbills%2F89r%2Fhb22`.
 
-If you only have a bill number, use `/us/bills/resolve` with `billNumber`, and add `jurisdiction` and `session` to narrow it.
-Bill numbers repeat between states and sessions, so check the candidates.
+If you only have a bill number, call `/us/bills/list` with `billNumber`, and add `jurisdiction` and `session` to narrow it.
+`jurisdiction` is optional only when you send `billNumber`.
+Bill numbers repeat between states and sessions, so every bill with that number is returned as a row and none is chosen for you.
+Follow `nextCursor` to read them all.
 
 ## Status
 
 `status` is worked out from the actions the publisher records.
 The publisher's own wording is in `statusAsPrinted`, and `statusAsOf` says when the record was last observed.
+
+The values are `prefiled`, `introduced`, `in_committee`, `reported`, `passed_one_chamber`, `passed_both_chambers`, `enrolled`, `presented`, `vetoed`, `veto_overridden`, `enacted`, `adopted`, `failed`, `withdrawn`, `died` and `unknown`.
+None of them means in force.
 
 A bill is `enacted` only when the official record shows that it became law.
 Passing both chambers, enrollment and presentment do not count.
@@ -56,11 +149,14 @@ A state bill can stay pending in our data when the publisher has not marked its 
 `completeness` says which parts of a record were collected.
 An empty `votes` list does not mean that no vote was taken unless `completeness.votes` is `complete`.
 
+The `sponsor`, `subject` and `codeCite` filters read data that is only partly collected.
+A list or search that uses one says so in `note`, and an empty result there never shows that no such bill exists.
+
 ## Bill text
 
 Bills often show deleted and added words with strikethrough and underline.
 Read without those marks, deleted words look like part of the proposal.
-The two body endpoints take a `view` parameter.
+The body endpoint takes a `view` parameter, and `version` takes a `versionKey` from `include=versions`.
 
 | `view` | What you get |
 |---|---|
@@ -81,8 +177,13 @@ Check `textKind`.
 It is served only when you ask for that version, and is never the bill's default text.
 
 Long texts are paged. Pass `nextCursor` back as `cursor` until it is null.
+A cursor belongs to one version, view and text.
+If any of them differs, the response is a 409: start again without `cursor`.
 
 ## Charges
 
 Requests rejected as invalid cost nothing.
 A bill or version that is not found, and text that is withheld, cost nothing.
+A list, search or changes page with no results costs nothing.
+In a batch, an ID listed in `missing` (`invalid_id` or `bill_not_found`) costs nothing.
+`creditsConsumed` in each response says what you paid.

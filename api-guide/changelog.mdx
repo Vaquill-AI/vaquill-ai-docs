@@ -27,6 +27,46 @@ The documented routes are under `/us/statutes/`.
   See [SDKs](/api-guide/sdks/overview).
 - To be told when the law changes, not when the API changes, use [Law change alerts](/api-guide/alerts).
 
+<Update label="2026-11-30" description="Eight more SEC sources; OMB guidance links to whitehouse.gov" tags={["Corpus", "Fix"]}>
+
+New `source` values, additive:
+
+- `corpusType=AGENCY_GUIDANCE`: `sec_14a8_no_action_letter` (Rule 14a-8 shareholder proposal no-action correspondence), `sec_cf_disclosure_topic`, `sec_oca_staff_letter`, `sec_ocr_staff_guidance` and `sec_tm_faq`.
+- `corpusType=AGENCY_ADJUDICATION`: `sec_alj_order`, `sec_stop_order` and `sec_trading_suspension`.
+
+See [agency guidance sources](/api-guide/coverage/agency-guidance) and [federal coverage](/api-guide/coverage/federal).
+
+**Fix:** the Biden White House archive no longer serves most OMB memorandum and circular PDFs it lists.
+For those documents `sourceUrl` is now the same file on `www.whitehouse.gov`, so the link opens.
+
+</Update>
+
+<Update label="2026-11-29" description="State regulations: tables, status, section boundaries and duplicate rows corrected" tags={["Fix"]}>
+
+Corrections to `corpusType=REGULATION` and `corpusType=STATE_RULES` text and fields.
+No response shape changed.
+
+- **Tables:** about 1,080 Kentucky, Alabama and Indiana regulations now carry their tables, one row per line with cells separated by ` | `.
+  Before, the table content was missing from the section text.
+- **Status:** about 6,500 sections that the publisher prints as repealed, renumbered, transferred or recodified were served with `actStatus: in_force`.
+  Most are Illinois, Virginia and Washington; Alabama, Alaska, Georgia and Florida had a few.
+  They now carry the publisher's status.
+- **Section boundaries:** some Massachusetts sections (211 CMR 27.00 and 65.00 among them) started with the end of the section before.
+  Their text now starts and ends where the publisher's does.
+  The Northern Mariana Islands court rules had the same defect and are fixed too.
+- **Wrong document:** some 830 CMR 62C sections held a fact sheet, a draft or expired emergency text instead of the adopted regulation.
+  They now hold the adopted text.
+- **Chapter fields:** 950 CMR 12.00, 13.00 and 14.00 sections now carry `chapter` as the chapter number (`14.00`), so the chapter listing returns them.
+- **Duplicate rows:** where an older copy sat beside the official current text (Massachusetts, New Jersey, Delaware), the older copy is removed.
+  A section now returns one current text.
+- **Missing sections:** 173 New Jersey sections that the publisher prints were missing and are now held.
+- **Idaho:** sections inside ranges the publisher marks reserved no longer carry text from a neighbouring section.
+- **Texas court rules:** "Page N" page-footer lines are removed from 247 rules.
+- **Resolve:** a Virginia or Washington section that holds both a prior version and its current text resolves to the current text.
+  Before, it could answer `matchLevel: repaired` with `repair.kind: prior_edition`, saying no current text was held.
+
+</Update>
+
 <Update label="2026-11-28" description="Agency guidance, manuals and adjudication: 70+ new sources" tags={["Corpus"]}>
 
 New `source` values under `corpusType=AGENCY_GUIDANCE` and `corpusType=AGENCY_ADJUDICATION`.

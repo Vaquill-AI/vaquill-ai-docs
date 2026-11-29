@@ -79,7 +79,7 @@ For red and yellow, `evidence` names the decision and sentence behind the flag.
 `asOf` is the date of the newest decision the flag considered.
 
 Every answer carries `coverage`: `complete`, `citingDecisionsChecked` and `checkedAt`.
-When the citing decisions of a case cannot all be checked in time, the answer is withheld rather than given from part of them.
+When the citing decisions of a case cannot all be checked, the answer is withheld rather than given from part of them.
 `coverage.complete` is then `false`, `status` is `null`, `results` is empty and nothing is charged.
 Retry after a short wait to get the full answer.
 `POST /us/cases/status/batch` lists such ids in `pending`, without a charge.
@@ -96,6 +96,9 @@ Each `category` and `treatment` pair is one of:
 | `negative` | `overruled`, `abrogated`, `reversed`, `vacated`, `superseded`, `disapproved` |
 | `caution` | `distinguished`, `criticized`, `questioned`, `limited`, `declined_to_follow` |
 | `neutral` | `followed`, `cited`, `explained`, `relied_on` |
+
+A decision that cites the case and also overrules it by name, such as "Roe and Casey are overruled", is read as `overruled`.
+A copy of a decision kept out of search as a duplicate is not read, so one decision is never counted twice.
 
 Filter with `category` or `treatment`, and page with `limit` and `offset`.
 `POST /us/cases/status/batch` takes `caseIds` and returns each case's flag.
