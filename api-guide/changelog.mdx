@@ -27,6 +27,25 @@ The documented routes are under `/us/statutes/`.
   See [SDKs](/api-guide/sdks/overview).
 - To be told when the law changes, not when the API changes, use [Law change alerts](/api-guide/alerts).
 
+<Update label="2026-12-02" description="Subsection coverage by state" tags={["Docs"]}>
+
+### New: which jurisdictions are confirmed for subsections
+
+The two pinpoint pages are now one, [Subsections and pinpoints](/api-guide/concepts/pinpoints), with a [coverage table by state](/api-guide/concepts/pinpoints#coverage-by-state) for statutes and regulations.
+</Update>
+
+<Update label="2026-12-01" description="CBP Customs Rulings are served" tags={["Corpus"]}>
+
+CBP Customs Rulings (`source=cbp_ruling`, `corpusType=AGENCY_GUIDANCE`) are now served: 221,922 New York and Headquarters rulings from CROSS, within 0.3% of the count CBP publishes.
+Each ruling carries its issue date, tariff numbers, and the rulings it revokes or modifies as the ruling itself states them.
+
+Ruling numbers keep CBP's own spelling.
+Most New York rulings from 1996 to 2001 use a lowercase series letter (for example `NY g89171`), and CBP's own lookup treats `g89171` and `G89171` as different numbers.
+
+See [agency guidance sources](/api-guide/coverage/agency-guidance).
+
+</Update>
+
 <Update label="2026-11-30" description="Eight more SEC sources; OMB guidance links to whitehouse.gov" tags={["Corpus", "Fix"]}>
 
 New `source` values, additive:
@@ -35,6 +54,11 @@ New `source` values, additive:
 - `corpusType=AGENCY_ADJUDICATION`: `sec_alj_order`, `sec_stop_order` and `sec_trading_suspension`.
 
 See [agency guidance sources](/api-guide/coverage/agency-guidance) and [federal coverage](/api-guide/coverage/federal).
+
+The curated slice of Federal Register **notices** grew from 20,675 to 52,772 documents.
+
+**Fix:** CBP Customs Rulings (`source=cbp_ruling`), announced on 2026-11-28, are not served yet.
+A search filtered to that source returns no results until they are loaded, and this page will say when they are.
 
 **Fix:** the Biden White House archive no longer serves most OMB memorandum and circular PDFs it lists.
 For those documents `sourceUrl` is now the same file on `www.whitehouse.gov`, so the link opens.
@@ -46,10 +70,10 @@ For those documents `sourceUrl` is now the same file on `www.whitehouse.gov`, so
 Corrections to `corpusType=REGULATION` and `corpusType=STATE_RULES` text and fields.
 No response shape changed.
 
-- **Tables:** about 1,080 Kentucky, Alabama and Indiana regulations now carry their tables, one row per line with cells separated by ` | `.
+- **Tables:** about 2,600 Kentucky, Alabama, Indiana, South Dakota and Nevada regulations now carry their tables, one row per line with cells separated by ` | `.
   Before, the table content was missing from the section text.
-- **Status:** about 6,500 sections that the publisher prints as repealed, renumbered, transferred or recodified were served with `actStatus: in_force`.
-  Most are Illinois, Virginia and Washington; Alabama, Alaska, Georgia and Florida had a few.
+- **Status:** about 9,300 sections that the publisher prints as repealed, renumbered, transferred, recodified or reserved were served with `actStatus: in_force`.
+  Most are Illinois, Virginia and Washington; Idaho, Arkansas, Alabama, Alaska, Georgia and Florida had fewer.
   They now carry the publisher's status.
 - **Section boundaries:** some Massachusetts sections (211 CMR 27.00 and 65.00 among them) started with the end of the section before.
   Their text now starts and ends where the publisher's does.
@@ -60,8 +84,14 @@ No response shape changed.
 - **Duplicate rows:** where an older copy sat beside the official current text (Massachusetts, New Jersey, Delaware), the older copy is removed.
   A section now returns one current text.
 - **Missing sections:** 173 New Jersey sections that the publisher prints were missing and are now held.
+- **South Dakota appendices:** an appendix printed after a rule's `Source:` line is now part of that rule's text.
+  An appendix that names no rule is held as its own section, cited like `ARSD 20:06:13, Appendix A`.
 - **Idaho:** sections inside ranges the publisher marks reserved no longer carry text from a neighbouring section.
+  79 sections whose heading wraps over two lines or prints without a final period were missing and are now held, and 206 more now start and end where the publisher's do.
+  Fee schedules printed after a reserved range (rule 400 in several 24.xx.01 chapters) are back in their section.
 - **Texas court rules:** "Page N" page-footer lines are removed from 247 rules.
+- **Maine:** the agency's basis statement no longer appears as part of the rule text in 56 regulations.
+- **Texas figures:** 30 TAC 309.4 and 10 TAC 10.625 now include the text of the figure the publisher attaches, after a line reading `[Figure text from the publisher's attachment]`.
 - **Resolve:** a Virginia or Washington section that holds both a prior version and its current text resolves to the current text.
   Before, it could answer `matchLevel: repaired` with `repair.kind: prior_edition`, saying no current text was held.
 
@@ -197,7 +227,7 @@ See [section intelligence](/api-guide/concepts/section-intelligence#cited-by-the
 - **Counts:** `counts.distinctSections` is the billing unit. `counts.found` still counts rows. `counts.interior` counts interior rows, which are not in `counts.found`.
 - **Outage:** if the corpus is unavailable, or half or more of the citations cannot be read, the call answers `503` and is fully refunded.
 
-See [pinpoints in a document](/api-guide/recipes/pinpoint-subsection#pinpoints-in-a-document).
+See [pinpoints in a document](/api-guide/concepts/pinpoints#pinpoints-in-a-document).
 
 </Accordion>
 

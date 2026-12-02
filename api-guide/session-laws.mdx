@@ -23,11 +23,26 @@ The federal Statutes at Large are served by `/us/statutes` under `corpusType=SES
 
 ## What is held
 
-State session laws cover the 50 states, the District of Columbia and Puerto Rico. Many states have sessions from before 1975, and how far back they go varies by state.
+State session laws cover the 50 states, the District of Columbia, Puerto Rico, Guam and the Northern Mariana Islands. Many states have sessions from before 1975, and how far back they go varies by state.
 Older sessions are often incomplete, so check the text against an official copy before you quote it.
 Coverage by state and session is on `GET /us/statutes/coverage`, which is free.
 Each jurisdiction's `sessionLaws` block lists its sessions with the session `year`, counts and a `status`.
 A session with `status: "partial"` is incomplete, so an empty result there does not prove a law does not exist.
+
+Two fields on each session help you read `openGaps`, the number of laws known to be missing from a session.
+
+| Field | Meaning |
+|---|---|
+| `numberingHoles` | Numbers in the session's printed range that carry no law in our registry, which may never have been issued. They are never added to `openGaps`. |
+| `denominatorStale` | `true` when our registry holds more laws than the expected total can account for, so that total counts a narrower unit or is out of date. |
+
+We count `numberingHoles` only when `denominator.kind` is `max_number` and our registry fills at least 95% of the range.
+In all other cases it is `0`, so `0` does not prove that the numbering has no holes.
+If the first and last numbers cannot be read as a range, we use `denominator.value` as the size of the range.
+For `max_number`, `denominatorStale` compares the registry count (`registryCount`) with the size of that range.
+For other kinds, it compares `registryCount` with `denominator.value`.
+`false` is also returned when there is no figure to compare, so it does not prove that the total is current.
+When it is `true`, do not use `denominator.value` to estimate what is missing, even if `openGaps` is `0`.
 
 ## Identifiers
 
