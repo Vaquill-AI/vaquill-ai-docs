@@ -1,108 +1,16 @@
 ---
-title: "Citator and treatments"
-sidebarTitle: "Citator"
-description: "US case citator: good-law flags, treatments, appellate history and the statutes a case cites."
+title: "Case statutes and parentheticals"
+sidebarTitle: "Statutes and parentheticals"
+description: "The statutes a case cites and how later decisions describe it."
 ---
 
-The citator flags whether a case is still good law.
-It also shows the case's history and the later decisions that cite it.
+These endpoints show what a case cites and how later decisions describe it.
 
 | Endpoint | What it returns | Live today | Credits |
 |---|---|---|---:|
-| `GET /us/cases/{caseId}/treatment` | The flag, the appellate history and a page of citing decisions with their treatment | Yes | 3 to 10 per page |
-| `POST /us/cases/status/batch` | The flag alone for up to 100 cases | Yes | 1 to 10 per case answered |
 | `GET /us/cases/{caseId}/statutes` | The statutes, regulations and rules a case cites | Yes | 1 per page |
 | `GET /us/cases/{caseId}/parentheticals` | Parentheticals of later decisions that describe the case, best scored first | Yes | 1 per page |
 | `GET /us/statutes/section/{actId}/cases` | The cases that cite one statute section | Not yet (returns `404`) | 1 per page |
-
-Treatment and status are priced by how many decisions cite the case:
-
-| Decisions citing the case | Treatment, per page | Status, per case |
-|---|---:|---:|
-| 0 to 100 | 3 | 1 |
-| 101 to 1,000 | 5 | 3 |
-| 1,001 to 10,000 | 8 | 6 |
-| More than 10,000 | 10 | 10 |
-
-<Warning>
-  Treatments are automated signals, each with a `confidence`. They are not legal advice.
-  A green flag means no negative signal was found. The case may still be bad law.
-</Warning>
-
-## The flag and the citing decisions
-
-```bash
-curl "https://api.vaquill.ai/api/v1/us/cases/USCASE_3F9A2B1C4D5E6F708192/treatment?category=negative&limit=10" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-```json
-{
-  "caseId": "USCASE_3F9A2B1C4D5E6F708192",
-  "citedByCount": 42,
-  "status": {
-    "status": "yellow",
-    "label": "Use with care",
-    "reason": "...",
-    "asOf": "2024-03-18",
-    "negativeCount": 0,
-    "cautionCount": 3,
-    "evidence": { "caseId": "USCASE_0123456789ABCDEF0123", "opinionId": "USOP_0123456789ABCDEF0123", "text": "..." }
-  },
-  "history": [
-    { "direction": "later", "relation": "reversed", "case": { "caseId": "USCASE_0123456789ABCDEF0123" }, "confidence": 0.93, "evidenceText": "..." }
-  ],
-  "results": [
-    {
-      "case": { "caseId": "USCASE_0123456789ABCDEF0123" },
-      "opinionId": "USOP_0123456789ABCDEF0123",
-      "treatment": "distinguished",
-      "category": "caution",
-      "isPartial": false,
-      "confidence": 0.88,
-      "evidenceText": "...",
-      "evidenceOffset": 1204
-    }
-  ],
-  "count": 1,
-  "hasMore": false,
-  "creditsConsumed": 3
-}
-```
-
-The response is abridged.
-
-`status.status` is `red` (no longer good law), `yellow` (use with care) or `green` (no negative signal found).
-For red and yellow, `evidence` names the decision and sentence behind the flag.
-`status` is `null` when the case has not been assessed.
-`citedByCount` is the same figure as on the case record.
-`asOf` is the date of the newest decision the flag considered.
-
-Every answer carries `coverage`: `complete`, `citingDecisionsChecked` and `checkedAt`.
-When the citing decisions of a case cannot all be checked, the answer is withheld rather than given from part of them.
-`coverage.complete` is then `false`, `status` is `null`, `results` is empty and nothing is charged.
-Retry after a short wait to get the full answer.
-`POST /us/cases/status/batch` lists such ids in `pending`, without a charge.
-
-`history` lists decisions in the same litigation.
-`direction` is `later` when a later decision acted on this case and `earlier` when this case acted on the decision shown.
-`relation` is `affirmed`, `reversed`, `vacated`, `remanded`, `modified`, `dismissed` or an `_in_part` form of one of these.
-
-`results` is a page of later decisions that cite the case, negative references first.
-Each `category` and `treatment` pair is one of:
-
-| `category` | `treatment` |
-|---|---|
-| `negative` | `overruled`, `abrogated`, `reversed`, `vacated`, `superseded`, `disapproved` |
-| `caution` | `distinguished`, `criticized`, `questioned`, `limited`, `declined_to_follow` |
-| `neutral` | `followed`, `cited`, `explained`, `relied_on` |
-
-A decision that cites the case and also overrules it by name, such as "Roe and Casey are overruled", is read as `overruled`.
-A copy of a decision kept out of search as a duplicate is not read, so one decision is never counted twice.
-
-Filter with `category` or `treatment`, and page with `limit` and `offset`.
-`POST /us/cases/status/batch` takes `caseIds` and returns each case's flag.
-Unknown ids are listed in `notFound` and are not charged.
 
 ## Statutes
 
