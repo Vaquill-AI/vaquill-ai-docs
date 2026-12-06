@@ -27,6 +27,77 @@ The documented routes are under `/us/statutes/`.
   See [SDKs](/api-guide/sdks/overview).
 - To be told when the law changes, not when the API changes, use [Law change alerts](/api-guide/alerts).
 
+<Update label="2026-12-06" description="US local law API" tags={["Corpus", "Endpoint"]}>
+
+### New: municipal and county codes
+
+Local law has its own API: municipal and county codes, charters, zoning ordinances, local agency rules and local laws.
+
+- `GET /us/local-law/places` lists places and their codes for free, and one level of a code's outline for 1 credit.
+- `POST /us/local-law/search` runs keyword and Boolean search, citation lookup and a changed-since feed, at 4 credits a page.
+- `GET /us/local-law/sections` returns up to 20 sections with text, history, the state and federal law each one cites (resolved to statutes section ids), the terms it defines and the definitions in scope, at 6 credits each (2 with `fields=metadata`).
+
+On 2026-12-06, `/places` listed 1,164 places.
+Coverage is being loaded now and grows daily.
+See [US local law](/api-guide/local-law).
+
+</Update>
+
+<Update label="2026-12-06" description="State administrative registers API" tags={["Endpoint"]}>
+
+### New: register endpoints
+
+The state administrative registers have their own API, alongside `corpusType=STATE_REGISTER` in statutes search.
+
+- `POST /us/registers/search` (4 credits a page) combines keyword search with filters for agency, rule action, comment deadline, hearing and filing dates, affected rule and register citation.
+- `GET /us/registers/items/{actId}` (2 credits) returns a notice's full text, its related notices and its neighbours in the same issue.
+- `GET /us/registers/coverage`, `GET /us/registers/{state}/agencies` and `GET /us/registers/{state}/issues` are free.
+
+On 2026-12-06, `/coverage` reported 1,617,859 notices from 55 jurisdictions.
+See [State administrative registers](/api-guide/registers).
+
+</Update>
+
+<Update label="2026-12-06" description="Case law: 128 more agencies, boards and courts; removals cover every copy" tags={["Corpus", "Fix"]}>
+
+### New: agency, tribunal, tax and tribal decisions
+
+Since 2026-11-26, 128 courts and bodies were added, with about 225,000 decisions.
+Among them:
+
+- **Utility and energy regulators:** the Virginia State Corporation Commission (25,000+), the Puerto Rico Energy Bureau, the Indiana, Missouri, Arizona, Kansas, North Dakota, Idaho, South Carolina, Michigan and Utah commissions, and the Texas Railroad Commission.
+- **Hearing offices and labor boards:** the New Jersey Office of Administrative Law (29,000+ final decisions), the Arizona, Maryland and DC Offices of Administrative Hearings, NLRB administrative law judges, and public employment relations boards in New York, New Jersey, Pennsylvania, Illinois, Massachusetts, Ohio and Connecticut.
+- **Tax tribunals:** the Minnesota Tax Court, the Arkansas, Oklahoma and Wisconsin tax appeals bodies, the Missouri State Tax Commission, the Louisiana Board of Tax Appeals and New Mexico tax hearings.
+- **Federal bodies:** OCC and CFTC enforcement orders, and USPTO Office of Enrollment and Discipline decisions.
+- **Others:** the Washington Board of Industrial Insurance Appeals, Georgia workers' compensation awards, the California Coastal Commission and State Water Board, the Michigan Court of Claims, Montana attorney general opinions and a tribal court.
+
+Most of these sources are now refreshed on a schedule: daily, weekly or monthly, by how often the body publishes.
+Agencies have `level=agency`.
+See [Agencies, boards and other sources](/api-guide/coverage/case-law#agencies-boards-and-other-sources).
+
+**Fix:** a decision removed for privacy, sealing or a court order now stays removed when the same decision arrives again from another source.
+Every copy that shares its reporter citation in the same court, or its docket and decision date, is removed with it.
+
+</Update>
+
+{/* HELD until the bills API is live (GET /us/bills/list answers 404 in production on 2026-12-06 and the routes are not in the public OpenAPI). Publish together with api-guide/bills.mdx: give it the launch date as its label, then remove this comment wrapper.
+
+<Update label="2026-12-06" description="US legislative bills" tags={["Corpus", "Endpoint"]}>
+
+### New: federal and state bills
+
+Bills from Congress and from every state legislature, DC and the territories are served under `/us/bills/`: list, search, one bill, its text, a batch and a change feed.
+Every bill carries `isLaw: false`, because a bill is a proposal, not law.
+See [US legislative bills](/api-guide/bills).
+
+Each jurisdiction goes back as far as its publisher keeps records online.
+The first and latest session for each one are in its `bills` block on `GET /us/statutes/coverage`.
+New sessions are picked up as legislatures publish them, and the sessions that open in 2027 are already registered.
+
+</Update>
+
+*/}
+
 <Update label="2026-12-02" description="Subsection coverage by state" tags={["Docs"]}>
 
 ### New: which jurisdictions are confirmed for subsections

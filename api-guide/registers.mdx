@@ -1,0 +1,241 @@
+---
+title: "State administrative registers"
+description: "Search the notices printed in state registers by keyword and by structured filters: agency, rule action, comment deadline, affected rule and register citation"
+---
+
+A state register is the official gazette where a state prints proposed, adopted and emergency rules, hearing notices and executive orders before they reach the administrative code.
+This API searches those notices by keyword and by structured filters in one call, and reads one notice with its full text.
+
+Five endpoints serve them.
+
+| Endpoint | What it returns | Credits |
+|---|---|---:|
+| `GET /us/registers/coverage` | Per state: items held, date range, issues, gap years and how often each metadata field is filled | Free |
+| `POST /us/registers/search` | Notices matching a keyword and filters, one page at a time | 4 per page |
+| `GET /us/registers/items/{actId}` | One notice: every metadata field, the full text, citations and neighbours | 2 |
+| `GET /us/registers/{state}/agencies` | The agencies that appear in one state's register, largest first | Free |
+| `GET /us/registers/{state}/issues` | The issues of one state's register, newest first | Free |
+
+For which states and corpora the registers cover, see [State administrative registers](/api-guide/coverage/states#state-administrative-registers).
+The same notices are also reachable through `corpusType=STATE_REGISTER` on the statutes search.
+This API adds filters that only a register has, such as the comment deadline, the hearing date and the affected rule.
+
+## What is held
+
+`GET /us/registers/coverage` is free and is the first call to make.
+Measured on 2026-12-06, it answers 1,617,859 items across 55 jurisdictions.
+The count moves as registers are refreshed, so read it from the endpoint rather than from this page.
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/registers/coverage" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+Each entry of `states` carries:
+
+| Field | Meaning |
+|---|---|
+| `state` | Two-letter code |
+| `registerName` | The register's name, for example `Texas Register` |
+| `items` | Notices held |
+| `firstIssueDate`, `lastIssueDate` | The range of issue dates held |
+| `issues` | Issues held |
+| `years` | Items and issues per year |
+| `gapYears` | Years inside the held range with no items. Texas shows `[1983, 1984, 1990, 1991, 1992, 1993]` on 2026-12-06 |
+| `fill` | For each metadata field, the number of items that have it (`filled`) and the share (`rate`) |
+| `itemsWithoutPages`, `itemsWithCoarseBoundaries`, `itemsBodyUnavailable` | Quality counts |
+| `rulemakingJoined` | `true` when the state's items carry `rulemakingId` and `relatedNotices`, and search accepts `rulemakingId` for it |
+
+The fields in `fill` are `issueDate`, `agency`, `noticeType`, `ruleAction`, `docNumber`, `effectiveDate`, `commentDeadline`, `hearingDate`, `filingDate`, `affectedRules`, `statutoryAuthority` and `sourceUrl`.
+
+A filter on a field returns only the items that have it.
+Alaska fills `commentDeadline` on 44.4% of its items on 2026-12-06, so a `commentOpenOn` search there leaves out the rest.
+Read `rate` before you rely on an empty answer.
+Registers differ in what they print, and the rate is how you tell a state that has no matching notice from a state that does not state the field.
+
+The result is recomputed at most every 10 minutes.
+
+## Searching
+
+`POST /us/registers/search` costs 4 credits per page, and each page is a new search.
+This request lists proposed Texas rules from November 2026:
+
+```bash
+curl -X POST "https://api.vaquill.ai/api/v1/us/registers/search" \
+  -H "Authorization: Bearer vq_key_..." -H "Content-Type: application/json" \
+  -d '{"states": ["tx"], "ruleAction": "proposed", "issueDateFrom": "2026-11-01", "limit": 2}'
+```
+
+You must narrow the search with `states` or `query`, or both.
+With `query` and no `states`, the search runs over every state and sorts by `relevance`.
+
+### Request fields
+
+| Field | Meaning |
+|---|---|
+| `query` | Keyword search (BM25) over title, body, agency, filing number and printed cite. Stemmed, not by meaning. Up to 300 characters |
+| `states` | Up to 60 two-letter codes, case-insensitive. An unknown code is a 422 |
+| `agency` | The agency name contains this text, case-insensitive (`utilit` finds `Public Utility Commission`) |
+| `noticeType` | The publisher's own notice kind, matched whole and case-insensitive (`Proposed Rules`) |
+| `ruleAction` | Our classification: `proposed`, `adopted`, `emergency`, `withdrawn`, `notice`, `executive_order` or `other` |
+| `issueDateFrom`, `issueDateTo` | Issue date range, `YYYY-MM-DD`. Items with no issue date never match |
+| `effectiveDateFrom`, `effectiveDateTo` | Effective date range. Only items that state one match |
+| `commentOpenOn` | Comments are open on this day: the deadline is on or after it and the item was issued on or before it |
+| `hearingDateFrom`, `hearingDateTo` | Public hearing date range |
+| `filingDateFrom`, `filingDateTo` | The date the agency filed the notice, both days included |
+| `affectedRule` | An affected-rule citation starts with this text, case-insensitive. `16 TAC` finds every notice touching Title 16 of the Texas Administrative Code |
+| `statutoryAuthority` | A statutory-authority citation starts with this text, case-insensitive |
+| `docNumber` | The publisher's document or filing number, matched whole |
+| `rulemakingId` | Every notice of one rulemaking: the proposal, its hearings, the adoption. Use the value a hit or item carries, exactly as served. Works where `rulemakingJoined` is `true` |
+| `volume`, `issue` | The labels the register prints, matched exactly. They need `states` with exactly one state and list one issue's items |
+| `page` | A printed page number. With `volume`, it returns the notices whose printed pages include it |
+| `sort` | `relevance`, `newest`, `oldest` or `commentDeadline` |
+| `limit` | Hits per page, 1 to 100 (1 to 20 with `includeBody`). Default 20 |
+| `cursor` | `nextCursor` from the previous page |
+| `includeBody` | Adds each notice's full text as `body` |
+
+`agency` is a contains match.
+`affectedRule` and `statutoryAuthority` are prefix matches.
+`noticeType` and `docNumber` are whole-value matches.
+
+### Resolving a register citation
+
+A citation such as `51 TexReg 7862` is a state, a volume and a page.
+Send `states` as `["tx"]`, `volume` as `"51"` and `page` as `7862`.
+Iowa prints some page numbers in two issues of one volume, so pair `page` with `issue` there.
+
+### Comment windows and hearings
+
+To find rules open for comment, use `commentOpenOn` and `sort: "commentDeadline"`, which lists the soonest deadline first and only items that have one.
+For a hearing calendar, use `hearingDateFrom` and `hearingDateTo`.
+Both depend on the fill rate in coverage, so check it for the state first.
+
+### Response
+
+| Field | Meaning |
+|---|---|
+| `results` | The hits. Each carries the fields below |
+| `count` | Hits on this page |
+| `hasMore`, `nextCursor` | Whether another page exists, and the cursor for it |
+| `appliedSort` | The sort used |
+| `note` | Which filters applied when a search returned nothing |
+| `creditsConsumed`, `processingTimeMs` | Cost and timing |
+
+Each hit has `actId`, `state`, `registerName`, `volume`, `issue`, `issueDate`, `issueDatePrecision`, `pageStart`, `pageEnd`, `citation`, `title`, `agency`, `noticeType`, `ruleAction`, `docNumber`, `rulemakingId`, `effectiveDate`, `commentDeadline`, `commentDeadlineDerived`, `hearingDate`, `filingDate`, `affectedRules`, `statutoryAuthority`, `sourceUrl`, `snippet`, `bodyChars`, `coarseBoundaries` and `bodyUnavailable`.
+`body` is present only with `includeBody`.
+`commentDeadlineDerived` is `true` when we computed the deadline instead of reading a printed date.
+
+A live hit on 2026-12-06:
+
+```json
+{
+  "actId": "SREGISTER_TX_V51_P8179",
+  "state": "tx",
+  "registerName": "Texas Register",
+  "volume": "51",
+  "issue": "48",
+  "issueDate": "2026-11-27",
+  "pageStart": 8179,
+  "pageEnd": 8180,
+  "citation": "51 TexReg 8179",
+  "title": "1 TAC §5.102",
+  "agency": "Office of the Governor",
+  "noticeType": "Proposed Rules",
+  "ruleAction": "proposed",
+  "docNumber": "TRD-202604851",
+  "filingDate": "2026-11-16",
+  "affectedRules": ["1 TAC §5.102"],
+  "bodyChars": 9264,
+  "bodyUnavailable": false
+}
+```
+
+### Sort and paging
+
+`newest` (the default without `query`), `oldest` and `commentDeadline` page by keyset with `nextCursor`.
+`relevance` (the default with `query`) pages by position and reaches the 200 best hits.
+A cursor is valid only with the filters and sort it came from, and anything else is a 422.
+Items with no issue date appear only under `relevance`.
+
+### Charges
+
+A first page with no hits is refunded when the search carried a filter other than `query`, and `note` says which filters applied.
+A search with `query` only and no hits is charged, because it is an answer.
+A validation error (422) is never charged, and a failure on our side (500, 503) is refunded.
+Send an `Idempotency-Key` header to make a retry safe.
+
+## Reading one notice
+
+`GET /us/registers/items/{actId}` costs 2 credits and returns the whole record.
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/registers/items/SREGISTER_TX_V51_P8179" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+On top of the fields in a search hit, it returns:
+
+| Field | Meaning |
+|---|---|
+| `body`, `bodySha256` | The full text and its hash |
+| `crossReferences` | The citations found in the text |
+| `previousActId`, `nextActId` | The notices printed before and after it in the same issue |
+| `relatedNotices` | The other notices of the same rulemaking, oldest first. Filled where the state's filing number names one rulemaking, and empty elsewhere |
+| `details` | Fields only some registers print, under their own names, such as `trackingNumber`, `department`, `hearingTime` or `ruleUrl` |
+| `year`, `registerCite`, `citePage` | Where the register prints it |
+| `updatedAt`, `firstIngestedAt` | When the record last changed in our store, and when we first held it |
+
+In `details`, a key is present only when the register states it.
+Some texts were read from an Internet Archive copy of the official file, and `details` then holds `fetchedVia` and `archiveTs`, while `sourceUrl` stays the official address.
+Arkansas lists each rule and links its filed text, which `body` then includes, with the PDF address in `ruleUrl`.
+
+An unknown `actId` is a 404 and is refunded.
+An `actId` that is not a register item is a 422 and is never charged.
+A failure on our side (500, 503) is refunded.
+
+## Agencies and issues
+
+Both listings are free and are recomputed at most every 10 minutes.
+An unknown state code is a 404, and a known state with no items answers an empty list.
+
+### Agencies
+
+`GET /us/registers/{state}/agencies` lists every agency that has items in a state's register, largest first.
+Each entry has the agency name, `items`, `firstIssueDate`, `lastIssueDate` and `byRuleAction`, which lists only the actions that occur.
+`itemsWithoutAgency` counts the items whose agency the register does not name or we cannot yet read, and they are not in `agencies`.
+`q` keeps the agencies whose name contains the text.
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/registers/tx/agencies?q=utility" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+Use a name from this list as the `agency` filter of search.
+A register prints an agency's name in different ways over the years, so one body can appear under several spellings.
+On 2026-12-06 the Texas answer for `q=utility` lists `Public Utility Commission of Texas` with 12,659 items, and also the shorter and hyphenated forms printed in older issues.
+The `agency` filter is a contains match, so a short fragment such as `utilit` reaches all of them in one search.
+
+### Issues
+
+`GET /us/registers/{state}/issues` lists the issues as published, newest first, with issues that have no date last.
+Each issue has `volume`, `issue`, `issueDate`, `issueDatePrecision`, `items`, `pageStart`, `pageEnd`, `agencies` and `byRuleAction`.
+`sourceUrl` is set when every item of the issue shares one official address, and is otherwise null.
+`year` limits the list to one calendar year.
+A state with more than 500 issues answers `nextCursor`, which you pass back as `cursor` with the same `year`.
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/registers/tx/issues?year=2026" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+On 2026-12-06 the first entry for Texas in 2026 is volume `51`, issue `48`, dated 2026-11-27, with 127 items held on pages 8175 to 8434.
+To list the items of an issue, search with `states`, `volume` and `issue`.
+
+## Errors
+
+| Status | Meaning |
+|---|---|
+| 404 | An unknown state code on the agencies and issues routes, or an unknown `actId` |
+| 422 | A validation error: an unknown state code in `states`, a cursor used with other filters, or an `actId` that is not a register item |
+
+Errors follow the shape described in [Errors](/api-guide/errors).

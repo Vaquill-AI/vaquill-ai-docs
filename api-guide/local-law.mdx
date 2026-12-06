@@ -1,0 +1,267 @@
+---
+title: "US local law"
+description: "Municipal and county codes, charters and local laws: list places, search the text, fetch sections"
+---
+
+Local law is the law a city, county or other local body makes for itself.
+The data is municipal and county codes, charters, zoning and unified development ordinances, local agency rules and local laws, taken from official and code-publisher sources.
+Coverage is being loaded now and grows daily, so call `/places` to see what is held instead of assuming a place is there.
+
+Three endpoints serve it.
+
+| Endpoint | What it returns | Credits |
+|---|---|---:|
+| `GET /us/local-law/places` | Places, a place's codes (both free), or one level of a code's outline | 0, or 1 for an outline level |
+| `POST /us/local-law/search` | Keyword and Boolean search over the text, or a feed of changed sections | 4 per page, +6 per row with `includeBody` |
+| `GET /us/local-law/sections` | One to 20 sections by id, with text, outline, change dates and links | 6 per section, 2 with `fields=metadata` |
+
+Local law is not in the MCP server yet.
+All requests take `Authorization: Bearer vq_key_...` and an optional `Idempotency-Key` header.
+Repeating a request with the same key replays the first 2xx answer for 24 hours without charging again.
+
+## What is held
+
+On 2026-12-06, `GET /us/local-law/places` listed 1,164 places.
+That figure moves every day.
+A place is a city, county, town, village, borough, township, parish, district, authority or agency, and each holds one or more codes.
+A code has a `kind`: `code`, `charter`, `local_law`, `zoning`, `rules` or `private_act`.
+
+Ids are stable and readable.
+
+| Id | Example | Meaning |
+|---|---|---|
+| Place id | `md/baltimore` | Lowercase state code, then the place |
+| Code id | `MUNI_MD_BALTIMORE_CODE` | One code, charter or rule set of a place |
+| Section id | `MUNI_CA_AMADORCOUNTY_CODE_12.44.140` | The code id, then the section number as printed |
+
+`sourceUrl` is null when the only copy is on a commercial code publisher's site.
+Text and history are served as printed.
+A field that does not apply is absent: `history` when the code prints none, `withdrawnAt` on a section the code still carries.
+A section does not carry a currency date, so check a section against the official copy before you quote it.
+
+## List places and codes
+
+`GET /us/local-law/places` has three depths, chosen by the parameters.
+
+| Parameters | Depth | Credits |
+|---|---|---:|
+| `state`, `q` | `places`: places, filtered and paged | 0 |
+| `place` | `codes`: the codes of one place | 0 |
+| `code`, optional `path` | `outline`: one outline level of a code | 1 |
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `state` | `md` | `md`, `MD` or `Maryland` |
+| `q` | `balt` | Place name prefix, 1 to 100 characters |
+| `place` | `md/baltimore` | A place id or exact name |
+| `code` | `MUNI_MD_BALTIMORE_CODE` | A code id |
+| `path` | `Title 1` | The outline entries already walked, in order. Repeat the parameter |
+| `limit` | `50` | Rows per page, 1 to 200 (default 50) |
+| `offset` | `0` | Rows to skip, at most 10000 |
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/local-law/places?state=md&limit=3" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "depth": "places",
+  "places": [
+    { "id": "md/accident", "name": "Accident", "type": "municipality", "state": "md", "codeCount": 1, "sectionCount": 84, "kinds": ["charter"] },
+    { "id": "md/alleganycounty", "name": "Allegany County", "type": "county", "state": "md", "codeCount": 1, "sectionCount": 671, "kinds": ["code"] },
+    { "id": "md/annapolis", "name": "Annapolis", "type": "city", "state": "md", "codeCount": 1, "sectionCount": 30, "kinds": ["charter"] }
+  ],
+  "total": 158,
+  "limit": 3,
+  "offset": 0,
+  "notes": [],
+  "creditsConsumed": 0
+}
+```
+
+Pass a place id to list its codes:
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/local-law/places?place=md/baltimore" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "depth": "codes",
+  "codes": [
+    { "id": "MUNI_MD_BALTIMORE_CHARTER", "name": "Baltimore City Charter", "kind": "charter", "placeId": "md/baltimore", "sectionCount": 317 },
+    { "id": "MUNI_MD_BALTIMORE_COBRA", "name": "Code of Baltimore City Regulations (COBRA)", "kind": "rules", "placeId": "md/baltimore", "sectionCount": 234 },
+    { "id": "MUNI_MD_BALTIMORE_CODE", "name": "Baltimore City Code", "kind": "code", "placeId": "md/baltimore", "sectionCount": 6033 }
+  ],
+  "total": 3,
+  "creditsConsumed": 0
+}
+```
+
+Pass a code id to walk its outline, one level per call.
+The `outline` answer carries `levels` (each with a `name` and `sectionCount`) or, at the bottom, `sections` (each with `id`, `number` and `heading`).
+To go one level deeper, repeat the call with the level you chose added to `path`.
+
+## Search
+
+`POST /us/local-law/search` runs keyword and Boolean (BM25) search over the text.
+Results are ranked by keyword score, and `rankingMode` is always `keyword`.
+
+| Field | Example | Meaning |
+|---|---|---|
+| `query` | `short-term rental` | Words, a phrase, a Boolean expression or a citation, up to 500 characters. Optional only when `changedSince` is set |
+| `matchType` | `all` | `any` word, `all` words (default), the exact `phrase`, or a `boolean` expression |
+| `state` | `md` | `md`, `MD` or `Maryland`. One value or a list |
+| `place` | `md/baltimore` | A place id or exact name. A name that matches several places is a `422` listing them |
+| `placeType` | `city` | `city`, `county`, `town`, `village`, `borough`, `township`, `charter_township`, `parish`, `municipality`, `district`, `authority` or `agency`. One value or a list |
+| `kind` | `zoning` | `code`, `charter`, `local_law`, `zoning`, `rules` or `private_act`. One value or a list |
+| `code` | `MUNI_MD_BALTIMORE_CODE` | A code id from `/places`. One value or a list |
+| `groupBy` | `place` | `section` (default), or `place` for the best section per place, a survey across jurisdictions |
+| `changedSince` | `2026-11-01` | ISO date. See [Changes](#changes) |
+| `includeBody` | `false` | Full text on each row, priced per row |
+| `excerptChars` | `300` | Excerpt length, 100 to 600. A value out of range is clamped and said so in `notes` |
+| `limit` | `10` | Rows per page, 1 to 50 (default 10) |
+| `offset` | `0` | Rows to skip, at most 10000 |
+
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{"query": "noise", "limit": 2, "excerptChars": 200}'
+```
+
+```json
+{
+  "results": [
+    {
+      "id": "MUNI_AL_ALBERTVILLE_CODE_6-131",
+      "citation": "City of Albertville Code § 6-131",
+      "heading": "Noise.",
+      "number": "6-131",
+      "kind": "code",
+      "place": { "id": "al/albertville", "name": "City of Albertville", "type": "city", "state": "al" },
+      "code": { "id": "MUNI_AL_ALBERTVILLE_CODE", "name": "City of Albertville Code" },
+      "outline": ["Code of Ordinances", "Buildings and Construction", "Towers and Telecommunications Facilities"],
+      "excerpt": "No equipment shall be operated at towers and telecommunications facilities so as to produce <b>noise</b> in excess of ...",
+      "score": 18.27,
+      "exactMatch": false,
+      "sourceUrl": null
+    }
+  ],
+  "count": 2,
+  "totalHits": 990,
+  "limit": 2,
+  "offset": 0,
+  "rankingMode": "keyword",
+  "notes": [],
+  "creditsConsumed": 4
+}
+```
+
+The example is trimmed to one of its two rows.
+`totalHits` was 990 when the call ran on 2026-12-06 and grows as places load.
+Matches in `excerpt` are wrapped in `<b>` tags.
+
+### Citations
+
+A citation-shaped query such as `§ 1-101`, `Sec. 50-75` or `C1-1` lists the section with that number first, flagged `exactMatch: true`.
+Add `place` or `code` to pin it to one code, because the same number exists in many codes.
+
+### Changes
+
+With `changedSince` and no `query`, the search lists sections first seen, changed or withdrawn on or after that date, oldest first.
+Each row carries `change` (`added`, `changed` or `withdrawn`) and `changedAt`.
+With a `query` as well, `changedSince` narrows the hits to sections added or changed since the date.
+Withdrawn sections are never search hits in a keyword search.
+
+### Billing
+
+A page costs 4 credits.
+`includeBody` adds 6 credits for each row returned with text.
+A filtered search that finds nothing is refunded and says so in `notes`.
+
+## Get sections
+
+`GET /us/local-law/sections` takes one to 20 section ids, repeated or comma separated.
+
+| Parameter | Example | Meaning |
+|---|---|---|
+| `ids` | `MUNI_CA_AMADORCOUNTY_CODE_12.44.140` | Required. 1 to 20 section ids |
+| `fields` | `full` | `full` (default) or `metadata`, which drops the text at a lower price |
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/local-law/sections?ids=MUNI_CA_AMADORCOUNTY_CODE_12.44.140" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "results": [
+    {
+      "id": "MUNI_CA_AMADORCOUNTY_CODE_12.44.140",
+      "citation": "Amador County Code § 12.44.140",
+      "heading": "Noise.",
+      "number": "12.44.140",
+      "kind": "code",
+      "place": { "id": "ca/amadorcounty", "name": "Amador County", "type": "county", "state": "ca" },
+      "code": { "id": "MUNI_CA_AMADORCOUNTY_CODE", "name": "Amador County Code" },
+      "outline": ["County Code", "Roads, Parks, and Other Public Places", "WESTOVER FIELD RULES AND REGULATIONS"],
+      "sourceUrl": null,
+      "body": "No person shall operate any aircraft in flight or on the ground in such manner as to cause unnecessary noise ...",
+      "firstSeenAt": "2026-12-06T08:02:33.532919Z",
+      "updatedAt": "2026-12-06T08:02:33.532919Z",
+      "statuteLinks": [],
+      "definedTerms": [],
+      "definitionsInScope": [
+        {
+          "term": "Aircraft",
+          "definition": "means a device that is used, or intended to be used, for flight in the air. ...",
+          "definedIn": "MUNI_CA_AMADORCOUNTY_CODE_12.44.040",
+          "scope": "chapter",
+          "scopeValue": "12.44"
+        }
+      ]
+    }
+  ],
+  "count": 1,
+  "notFound": [],
+  "notes": [],
+  "creditsConsumed": 6
+}
+```
+
+The example is trimmed.
+The full answer also carries a `levels` object, and `history` where the code prints one.
+
+Each entry of `statuteLinks` has the citation as printed (`text`), its normal form (`citation`), the statutes `sectionId` it resolves to (pass it to `GET /us/statutes/sections`), `matchLevel`, `pinpoint` when the citation names a subsection, and `start` and `end`, its character offsets in `body`.
+`matchLevel` is `exact` for the cited section, `container` when the citation names a chapter or article and `sectionId` is its first section, and `multiple` when it names several sections and `sectionId` is the first.
+Only citations that resolve are listed.
+Each entry of `definedTerms` has the `term`, its `definition` as printed, the `scope` the section declares (such as `chapter` or `code`) with its `scopeValue`, and `start` and `end`.
+
+| Field | Meaning |
+|---|---|
+| `statuteLinks` | The state and federal law the section cites, resolved to statutes section ids. Absent until the section's current text has been read for citations. An empty list means none was found |
+| `definedTerms` | Terms the section defines. Absent until read |
+| `definitionsInScope` | Terms defined elsewhere in the code that apply to this section by their declared scope and that its text uses. Returned with `fields=full` only |
+| `history` | The printed amendment history, as printed text plus the same amendments as fields, where the publisher prints one |
+| `firstSeenAt`, `updatedAt` | When we first held the section and when its record last changed |
+| `withdrawnAt` | Set on a section the code no longer carries |
+
+Withdrawn sections are still served here, with `withdrawnAt`.
+An id we do not hold is listed in `notFound` and is not charged.
+
+## Credits
+
+| Call | Credits |
+|---|---:|
+| `GET /us/local-law/places` with `state`, `q` or `place` | 0 |
+| `GET /us/local-law/places` with `code` (one outline level) | 1 |
+| `POST /us/local-law/search`, per page | 4 |
+| `POST /us/local-law/search`, `includeBody`, per row returned with text | +6 |
+| `GET /us/local-law/sections`, per section with text | 6 |
+| `GET /us/local-law/sections` with `fields=metadata`, per section | 2 |
+
+Every response reports `creditsConsumed`.
+If the local-law database is unavailable or the query times out, you are not charged and can retry.
