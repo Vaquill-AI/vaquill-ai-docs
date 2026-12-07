@@ -11,7 +11,6 @@ A decision belongs to a docket, and a docket can hold several decisions and oral
 |---|---|---:|
 | `GET /us/dockets/list` | Dockets, filtered and paged | 2 per page |
 | `GET /us/dockets/{docketId}` | One docket | 2 |
-| `GET /us/dockets/{docketId}/entries` | The docket's entries, in filing order. Empty for every docket today | 1 per page, 2 with `includeDocuments=true` |
 | `GET /us/oral-arguments/list` | Oral arguments, filtered and paged | 1 per page |
 | `GET /us/oral-arguments/{argumentId}` | One oral argument | 2 |
 
@@ -39,14 +38,12 @@ curl "https://api.vaquill.ai/api/v1/us/dockets/list?courtId=US_FED_CA9&name=Acme
 ```
 
 A window with its start after its end is a `422`.
+`GET /us/dockets/list` and `GET /us/judges` page with `cursor`: send the previous `nextCursor` with the same filters.
+A cursor issued for other filters, or an altered one, is a `422` and is not charged.
+`GET /us/oral-arguments/list` pages with `offset` only, up to 10,000.
+`GET /us/dockets/{docketId}` and `GET /us/oral-arguments/{argumentId}` answer `410`, not charged, for a docket or argument whose case was withdrawn.
 `GET /us/dockets/{docketId}` adds the assigned judge, nature of suit, `entryCount`, `caseIds` (the decisions made in the docket) and `oralArgumentIds`.
 Party names and docket text are served with personal identifiers masked.
-
-## Entries
-
-`GET /us/dockets/{docketId}/entries` is empty for every docket today.
-An empty page is charged, so do not call it yet, and leave `includeDocuments` off, which adds 1 credit.
-An empty page says nothing about whether anything was filed.
 
 {/* Unpublished while GET /us/files/{fileId} is off. Restore when it is served.
 

@@ -1,17 +1,17 @@
 ---
 title: "US legislative history"
-description: "The Congressional Record, hearings, committee reports, CRS reports, presidential documents, treaty documents and state bill analyses: what we hold and how to search it"
+description: "The Congressional Record from 1789, committee reports, CRS reports, governor orders and more: what we hold and how to search it"
 ---
 
-{/* DRAFT 2026-12-07. Not live. Nothing here ships until the owner approves and the routes are mounted. Figures come from the source PRDs and are rounded; replace them with measured counts after the load. Refresh cadences are the intended ones; none is scheduled yet. Verify every request and response example against the built API before publishing. */}
+{/* Live since 2026-12-07. Counts measured 2026-12-08 from GET /us/legislative-history/sources; re-measure before changing them. Sources listed under "Being added" are collected but not served: move a row up only when /sources lists it. */}
 
-Legislative history is the record of why a law says what it says: what members said on the floor, what a committee heard and reported, what the analysts wrote, and what the President signed.
-It is how you read a statute's intent, answer "what did Congress mean", and see what a state's staff said a bill would cost.
+Legislative history is the record of why a law says what it says: what members said on the floor, what a committee reported, and what the analysts wrote.
+It is how you read a statute's intent and answer "what did Congress mean".
 
 We collect it from public sources, split it into searchable passages, and link each document to the bills, public laws, U.S. Code sections and CFR parts it names.
 You can:
 
-- search the text of every source at once, or of one source, congress, committee, state or date range,
+- search the text of every source at once, or of one source, congress, chamber, state or date range,
 - fetch a document with its metadata and its full text,
 - go from a bill, a public law, a U.S. Code section or a CFR part to every document that cites it, with the `references` filter.
 
@@ -19,66 +19,42 @@ Prices are in [Credits](#credits) below.
 
 ## What the set holds
 
-| Source | What it is | Level |
-|---|---|---|
-| `crec` | The daily Congressional Record from 1994 on: speeches, bill introductions, Extensions of Remarks, the Daily Digest | Federal |
-| `crecb` | The bound Congressional Record from 1873 to 2018, plus the debates before 1873 | Federal |
-| `chrg` | Congressional hearings | Federal |
-| `crpt` | Committee reports and committee prints | Federal |
-| `crs` | Congressional Research Service reports, with earlier versions | Federal |
-| `presidential` | Executive orders, proclamations, memoranda, determinations and other presidential documents | Federal |
-| `treaties` | Treaty documents sent to the Senate, Senate executive reports and treaty status records | Federal |
-| `state_analyses` | State bill analyses, fiscal notes, bill memos and committee reports | State |
+`GET /us/legislative-history/sources` lists the sources served today, with their counts and date ranges.
+A source code it does not list is rejected with a 422 that names the served ones.
 
-Each document is one row at the size its source publishes: a granule of the Record (one speech or section), a whole hearing, a whole report, one version of a CRS report, one order, one analysis.
-The `parentDocId` field ties a granule to its volume and a CRS version to its product.
+| Source | What it is | Years | Documents | Text |
+|---|---|---|---:|---|
+| `crec` | The daily Congressional Record: floor speeches, bill introductions, Extensions of Remarks, the Daily Digest. One document per granule | 1977 to today | 912,780 | Born digital |
+| `crecb` | The debates of Congress before 1873: the Annals of Congress, the Register of Debates and the Congressional Globe. One document per printed page | 1789 to 1872 | 137,893 | Scanned, OCR |
+| `crpt` | House and Senate committee reports and committee prints | 1995 to today | 21,720 | Born digital |
+| `crs` | Congressional Research Service reports, each version its own document | 1993 to today | 14,293 | Born digital |
+| `governor_eos` | State governors' executive orders | Varies by state | 28,689 | Text, some scanned |
+| `licensing_boards` | State licensing board orders and decisions | Varies by state | 42,131 | Text |
+| `ethics_discipline` | State ethics commission and attorney discipline decisions | Varies by state | 2,141 | Text |
+| `military_justice` | Decisions of the service courts of criminal appeals | 1969 to today | 80 | Text |
+| `court_forms` | Federal and state court forms | Varies | 982 | Text |
 
-## Coverage by source
+The long-tail sources (governor orders, licensing boards, ethics and discipline, military justice, court forms) are described on the [long-tail page](/api-guide/coverage/long-tail-sources).
 
-Counts are rounded and are the counts of documents the sources list.
-They grow as the load finishes.
-A figure marked "not yet measured" has no count yet.
+### Being added
 
-| Source | Years | Documents | Text |
-|---|---|---:|---|
-| `crec` (daily Record) | 1994 to today | Not yet measured. A sitting day holds about 150 to 250 granules | Born digital text |
-| `crecb` (bound Record, 1873 to 1998) | 1873 to 1998 | About 2,100 volumes, about 2 million pages | Scanned page images with an OCR text layer |
-| `crecb` (bound Record, 1999 to 2018) | 1999 to 2018 | About 340 volumes, about 360,000 granules | Born digital text |
-| `crecb` (debates before 1873) | The 23rd to the 42nd Congress | One record per page | Scanned, OCR |
-| `chrg` | Mostly 1990s on; text is born digital from 2008 | About 50,800 hearings | Born digital text from 2008, scanned before 2000 |
-| `crpt` | 104th Congress (1995) on | About 21,700 (about 19,900 reports, about 1,800 prints) | Born digital text |
-| `crs` | Current versions of every product on the Congress website, plus earlier versions | About 14,300 current products, plus about 9,400 more that were withdrawn from the Congress website | Text for current versions, PDF for earlier versions |
-| `presidential` (Federal Register) | 1994 on | About 8,600 | Text |
-| `presidential` (weekly and daily compilations) | 1993 on | About 18,700 daily items and about 850 weekly issues | Text |
-| `presidential` (executive order index) | 1937 to January 2017 | About 66 index pages, metadata only | No body text |
-| `treaties` | 90th Congress on for status; 1979 on for treaty documents | About 790 status records and about 360 treaty documents, plus Senate executive reports | Text for treaty documents, none for status records |
-| `state_analyses` | Varies by state | Several hundred thousand across the states that are loaded | Text, with some scanned |
+These are collected and are being loaded.
+They are not served yet, and a search that names them is a 422 until `/sources` lists them.
 
-### Federal detail
+| Source | What it is |
+|---|---|
+| `chrg` | Congressional hearings |
+| `crecb` (bound Record) | The bound Congressional Record from 1873 on, joining the pre-1873 debates under the same code |
+| `presidential` | Executive orders, proclamations, memoranda and other presidential documents |
+| `treaties` | Treaty documents sent to the Senate, Senate executive reports and treaty status records |
+| `state_analyses` | State bill analyses, fiscal notes and committee reports |
 
-- **Daily Record.** The daily edition for 1994 to 2018 is replaced by the bound edition for the same date, and the daily granule is marked `supersededDaily`. From 2019 on the daily edition is the only one.
-- **Bound Record.** About 2 million pages of the 1873 to 1998 volumes are scans with a printed-page OCR layer from the publisher. We keep the page numbers so you can cite them.
-- **Hearings.** Hearings are published months after they are held. Many from before 2000 exist only as a scan, and some packages are a title with no body (`textQuality: "stub"`).
+### Detail
+
+- **Daily Record.** One document per granule: a speech, a section of business, an extension of remarks. `crCitation` is the Record cite, for example `172 Cong. Rec. H6395`. `speakers` lists the members who speak in the granule.
+- **Debates before 1873.** These are scanned pages with OCR text. Each page's date is read from its printed running head; `metadata._load.date_precision` is `day`, or `month` when the head names only the month. Title pages and indexes have no date. Quote from the page image when the exact words matter.
 - **Reports and prints.** Conference reports are flagged. House, Senate and joint prints are included.
 - **CRS.** Each version of a report is its own document, dated. A CRS report is analysis, not law.
-- **Presidential.** Documents from the Federal Register carry the signing date, publication date, citation, page range, and the agencies and topics the Register assigns. Where an order amends, revokes or supersedes another, the relation is recorded.
-- **Treaties.** Treaty text itself is served through [treaty coverage](/api-guide/coverage/treaties). This set adds the Senate's transmittal documents, executive reports and status records.
-
-### State bill analyses and fiscal notes
-
-State analyses are bill analyses, fiscal notes, bill memos, committee reports and committee minutes, as each legislature publishes them.
-We hold them state by state.
-The first states loaded are the ones that publish them as text or as PDFs with a text layer.
-
-| Region | States being loaded | Documents (about) |
-|---|---|---|
-| South | Texas, Virginia, Florida, Maryland, Kentucky and others | Texas alone is about 15,000 documents per regular session |
-| West | California (about 330,000), Washington (about 165,000), Colorado (about 50,000), Oregon (about 56,000), Arizona, Montana, Wyoming | Several hundred thousand |
-| Northeast and Midwest | 21 states | About 150,000 to 400,000 |
-
-Some states are not loaded because their sites block automated access.
-Montana fiscal notes are scanned images.
-Arizona committee minutes are scanned images and are not collected.
 
 ## Fields on every document
 
@@ -86,16 +62,15 @@ Search and document responses return these fields on each document row.
 
 | Field | Example | Meaning |
 |---|---|---|
-| `source` | `chrg` | One of the source codes above |
-| `docId` | `CHRG-118shrg60364` | The publisher's id for the document |
-| `parentDocId` | `CREC-1995-01-04` | The volume, product or set the document belongs to, when it has one |
-| `jurisdiction` | `US`, `TX` | `US` for federal, a state code for state sources |
-| `docType` | `hearing` | `speech`, `hearing`, `report`, `print`, `executive_order`, `proclamation`, `fiscal_note`, `bill_analysis`, `treaty_doc` and others, depending on the source |
+| `source` | `crec` | One of the source codes above |
+| `docId` | `CREC-2026-12-01-pt1-PgH6395-3` | The publisher's id for the document |
+| `jurisdiction` | `us`, `tx` | `us` for federal, a lowercase state code for state sources |
+| `docType` | `speech` | `speech`, `hearing`, `report`, `print`, `executive_order`, `proclamation`, `fiscal_note`, `bill_analysis`, `treaty_doc` and others, depending on the source |
 | `title` | | The document's title |
 | `date` | `2024-03-12` | The date the source treats as primary |
-| `dateKind` | `held` | `issued`, `held`, `signed`, `filed` or `published` |
-| `congress` | `118` | Federal documents |
-| `chamber` | `senate` | `house`, `senate` or `joint` |
+| `dateKind` | `issued` | `issued`, `held`, `signed`, `filed` or `published` |
+| `congress` | `119` | Federal documents |
+| `chamber` | `house` | `house`, `senate` or `joint` |
 | `session` | | The session of Congress or of the legislature |
 | `committees` | `["Committee on Commerce, Science, and Transportation"]` | The committees, agencies or legislatures, as a list |
 | `url` | | The official page |
@@ -120,7 +95,7 @@ Rows also carry typed fields lifted out of `metadata` when the source records th
 | `billNumbers` | Committee reports, hearings, state bill analyses, uniform acts |
 | `committees` | Every source that names a committee or body |
 Search rows add `snippet` (relevance searches), `passageSeq` and `score`, `links` (up to 25 of the document's links), `matchedReferences` (which of your requested references the document cites), and `text` when you send `includeText`.
-Fields with no value are omitted.
+A field with no value is `null`.
 
 `GET /us/legislative-history/documents/{source}/{docId}` adds `body`, `bodyCodes`, `textFormat`, `fetchedAt`, `metadata` and all `links` (up to 500), and with the full text, `passages` and `nextPassageCursor`.
 `textFormat` is `html`, `xml`, `txt`, `pdf_text` or `ocr`.
@@ -143,7 +118,7 @@ The links are read from the text and the publisher's metadata and stored in a no
 
 | Link kind | Example value | Notes |
 |---|---|---|
-| `bill` | `hr1472`, `118-hres-75` | Bill ids in the same form as [bills](/api-guide/bills) |
+| `bill` | `us1:federal/bills/119/hr2347` | Bill ids in the same form as [bills](/api-guide/bills) |
 | `public_law` | `Pub. L. 118-5` | |
 | `usc` | `42 U.S.C. 1983` | |
 | `cfr` | `40 CFR 60` | |
@@ -154,7 +129,7 @@ The links are read from the text and the publisher's metadata and stored in a no
 | `executive_order` | | |
 | `member`, `committee` | | Member and committee ids from the publisher |
 
-Each link row has `kind`, `value`, `valueRaw` (the text as written) and, when the target exists in our own data, a `targetRef` (a statute section id, a bill id, a session law id or a case id).
+Each link row has `kind`, `value` and, when the target exists in our own data, a `targetRef` (a statute section id, a bill id, a session law id or a case id).
 Links to a bill, a public law, a U.S. Code section or a CFR part let you start from the law and list every hearing, report, floor speech, CRS report and presidential statement that mentions it.
 
 Not every document has every kind.
@@ -172,7 +147,7 @@ Court forms, governor orders and the other sources on the [long-tail page](/api-
 | `GET /us/legislative-history/sources` | Lists the sources with their coverage | Free |
 
 All requests take `Authorization: Bearer vq_key_...`.
-The MCP server exposes the same three operations as tools (`search_us_legislative_history`, `get_us_legislative_history_document`, `list_us_legislative_history_sources`) once the API is enabled.
+The MCP server exposes search and document fetch as the tools `search_legislative_history` and `get_legislative_history_document`.
 
 ## Search
 
@@ -319,7 +294,7 @@ A bad `passageCursor` is a 422 and is not charged.
 ## List the sources
 
 `GET /us/legislative-history/sources` is free.
-It takes no parameters and returns `results`, one row per source, with `source`, `name`, `level`, `documentCount`, `dateMin`, `dateMax`, `jurisdictions` and `status`.
+It takes no parameters and returns `results`, one row per served source, with `source`, `name`, `level`, `documentCount`, `dateMin`, `dateMax` and `jurisdictions`.
 
 ## Refresh
 
@@ -369,7 +344,7 @@ A malformed cursor, an invalid parameter or a rejected reference is a 422 and is
 - **Not collected.** State sites that block automated access are skipped. Some states have no analyses online.
 - **Analysis is not law.** CRS reports, state analyses and committee reports interpret the law and do not bind a court. Floor statements are one member's view.
 - **Dates.** A hearing's `date` is the date it was held. A report's is the date it was issued. Check `dateKind`.
-- **Counts.** Figures on this page are rounded and several are estimates until the load is measured.
+- **Counts.** Counts on this page were measured on 2026-12-08. `/sources` has the current ones.
 
 ## Related
 

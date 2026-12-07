@@ -6,7 +6,7 @@ description: "Search the notices printed in state registers by keyword and by st
 A state register is the official gazette where a state prints proposed, adopted and emergency rules, hearing notices and executive orders before they reach the administrative code.
 This API searches those notices by keyword and by structured filters in one call, and reads one notice with its full text.
 
-Five endpoints serve them.
+Six endpoints serve them.
 
 | Endpoint | What it returns | Credits |
 |---|---|---:|
@@ -15,6 +15,7 @@ Five endpoints serve them.
 | `GET /us/registers/items/{actId}` | One notice: every metadata field, the full text, citations and neighbours | 2 |
 | `GET /us/registers/{state}/agencies` | The agencies that appear in one state's register, largest first | Free |
 | `GET /us/registers/{state}/issues` | The issues of one state's register, newest first | Free |
+| `GET /us/statutes/section/{actId}/register-notices` | The register notices that proposed, adopted, amended or repealed one state regulation section, newest first | 1 per page |
 
 For which states and corpora the registers cover, see [State administrative registers](/api-guide/coverage/states#state-administrative-registers).
 The same notices are also reachable through `corpusType=STATE_REGISTER` on the statutes search.
@@ -121,7 +122,9 @@ Both depend on the fill rate in coverage, so check it for the state first.
 | `note` | Which filters applied when a search returned nothing |
 | `creditsConsumed`, `processingTimeMs` | Cost and timing |
 
-Each hit has `actId`, `state`, `registerName`, `volume`, `issue`, `issueDate`, `issueDatePrecision`, `pageStart`, `pageEnd`, `citation`, `title`, `agency`, `noticeType`, `ruleAction`, `docNumber`, `rulemakingId`, `effectiveDate`, `commentDeadline`, `commentDeadlineDerived`, `hearingDate`, `filingDate`, `affectedRules`, `statutoryAuthority`, `sourceUrl`, `snippet`, `bodyChars`, `coarseBoundaries` and `bodyUnavailable`.
+Each hit has `actId`, `state`, `registerName`, `volume`, `issue`, `issueDate`, `issueDatePrecision`, `pageStart`, `pageEnd`, `citation`, `registerCite`, `citePage`, `title`, `agency`, `noticeType`, `ruleAction`, `docNumber`, `rulemakingId`, `effectiveDate`, `commentDeadline`, `commentDeadlineDerived`, `hearingDate`, `filingDate`, `affectedRules`, `affectedRuleKeys`, `statutoryAuthority`, `sourceUrl`, `snippet`, `bodyChars`, `coarseBoundaries`, `bodyUnavailable`, `updatedAt` and `firstIngestedAt`.
+Every hit also carries the fields shared by all Vaquill searches: `id` (the same as `actId`), `corpus` (`registers`), `jurisdiction` (the state), `date` and `dateKind` (the issue date, `published`), `url` (the official source), and `score` (set only under `relevance`).
+`affectedRuleKeys` are the affected rules normalised to the keys the statutes API uses, so a notice can be joined to a regulation section.
 `body` is present only with `includeBody`.
 `commentDeadlineDerived` is `true` when we computed the deadline instead of reading a printed date.
 
@@ -182,8 +185,7 @@ On top of the fields in a search hit, it returns:
 | `previousActId`, `nextActId` | The notices printed before and after it in the same issue |
 | `relatedNotices` | The other notices of the same rulemaking, oldest first. Filled where the state's filing number names one rulemaking, and empty elsewhere |
 | `details` | Fields only some registers print, under their own names, such as `trackingNumber`, `department`, `hearingTime` or `ruleUrl` |
-| `year`, `registerCite`, `citePage` | Where the register prints it |
-| `updatedAt`, `firstIngestedAt` | When the record last changed in our store, and when we first held it |
+| `year` | The publication year |
 
 In `details`, a key is present only when the register states it.
 Some texts were read from an Internet Archive copy of the official file, and `details` then holds `fetchedVia` and `archiveTs`, while `sourceUrl` stays the official address.
@@ -212,7 +214,7 @@ curl "https://api.vaquill.ai/api/v1/us/registers/tx/agencies?q=utility" \
 
 Use a name from this list as the `agency` filter of search.
 A register prints an agency's name in different ways over the years, so one body can appear under several spellings.
-On 2026-12-06 the Texas answer for `q=utility` lists `Public Utility Commission of Texas` with 12,659 items, and also the shorter and hyphenated forms printed in older issues.
+On 2026-12-08 the Texas answer for `q=utility` lists `Public Utility Commission of Texas` with 13,434 items, and also the shorter and hyphenated forms printed in older issues.
 The `agency` filter is a contains match, so a short fragment such as `utilit` reaches all of them in one search.
 
 ### Issues
@@ -230,6 +232,24 @@ curl "https://api.vaquill.ai/api/v1/us/registers/tx/issues?year=2026" \
 
 On 2026-12-06 the first entry for Texas in 2026 is volume `51`, issue `48`, dated 2026-11-27, with 127 items held on pages 8175 to 8434.
 To list the items of an issue, search with `states`, `volume` and `issue`.
+
+## Notices behind a regulation section
+
+`GET /us/statutes/section/{actId}/register-notices` starts from a state regulation section instead of a search, and returns the register notices that proposed, adopted, amended or repealed it, newest first.
+Each notice is the same object search returns, plus `matchedVia` and `matchedKey`.
+`matchedVia` is `section` when the notice names this exact rule, and `chapter` when it names the chapter or part above it.
+Pass `matchedVia=section` to keep only the notices that changed this exact rule; the default returns chapter-level matches too.
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_UT_UAC_R592_9_3/register-notices" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+It costs 1 credit per page, and `total` counts every match the filter keeps.
+A citation sent in place of the `actId` (for example `Utah Admin. Code R592-9-3`) adds the 2-credit `/resolve` fee.
+A section that does not exist (404), an id that is not a state regulation section (422), a state whose citations cannot be read to a rule key (a 200 with a `coverage` line) and any failure on our side are not charged.
+An empty answer for a covered state is charged, because it is the answer.
+A notice links by the rule it names, so a rule that was renumbered links under its old number.
 
 ## Errors
 
