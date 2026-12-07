@@ -132,8 +132,9 @@ Every place, code and section has a short, stable, readable id.
 
 ## List places and codes
 
-`GET /us/local-law/places` answers three questions, depending on what you pass:
+`GET /us/local-law/places` answers four questions, depending on what you pass:
 
+- **What do you hold in each state?** Pass nothing. You get one row per state with its places, codes, sections and kinds of code. Free.
 - **Which places do you hold?** Pass a `state`, or the start of a name in `q`. Free.
 - **Which codes does this place have?** Pass a `place`. Free.
 - **What is in this code?** Pass a `code` to get its top level (titles or chapters), then add each level you choose to `path` to go one step deeper, until you reach its sections. 1 credit per level.
@@ -145,8 +146,33 @@ Every place, code and section has a short, stable, readable id.
 | `place` | `md/baltimore` | A place id or exact name |
 | `code` | `MUNI_MD_BALTIMORE_CODE` | A code id |
 | `path` | `Title 1` | The outline levels already walked, in order. Repeat the parameter |
-| `limit` | `50` | Rows per page, 1 to 200 (default 50) |
-| `offset` | `0` | Rows to skip, at most 10000 |
+| `limit` | `50` | Places per page, 1 to 200 (default 50) |
+| `cursor` | | The `nextCursor` of the previous page of places, with the same `state` and `q`. See [Paging](#paging) |
+| `offset` | `0` | Places to skip, at most 10000. Cannot be combined with `cursor` |
+
+<Accordion title="Example: a summary per state">
+```bash
+curl "https://api.vaquill.ai/api/v1/us/local-law/places" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "depth": "states",
+  "states": [
+    { "state": "ak", "name": "Alaska", "placeCount": 5, "codeCount": 5, "sectionCount": 7139, "kinds": ["code"] },
+    { "state": "al", "name": "Alabama", "placeCount": 3, "codeCount": 3, "sectionCount": 1612, "kinds": ["code", "rules"] },
+    { "state": "ca", "name": "California", "placeCount": 35, "codeCount": 35, "sectionCount": 60535, "kinds": ["code", "rules"] }
+  ],
+  "total": 41,
+  "notes": [],
+  "creditsConsumed": 0
+}
+```
+
+The example shows three of the 41 states it listed on 7 December 2026.
+The counts can be up to 10 minutes behind a load.
+</Accordion>
 
 <Accordion title="Example: list places in a state">
 ```bash
@@ -193,33 +219,93 @@ curl "https://api.vaquill.ai/api/v1/us/local-law/places?place=md/baltimore" \
 
 When you walk a code, each answer carries either `levels` (each with a `name` and `sectionCount`) or, at the bottom, `sections` (each with `id`, `number` and `heading`).
 
+<Accordion title="Example: walk a code, first level">
+Pass the code alone to get its top level.
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/local-law/places?code=MUNI_MD_BALTIMORE_CODE" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "depth": "outline",
+  "code": { "id": "MUNI_MD_BALTIMORE_CODE", "name": "Baltimore City Code", "kind": "code", "placeId": "md/baltimore", "sectionCount": 6033 },
+  "path": [],
+  "levels": [
+    { "name": "Building, Fire, and Related Codes 2024 Edition", "sectionCount": 399 },
+    { "name": "General Provisions Article", "sectionCount": 40 },
+    { "name": "Health Code", "sectionCount": 562 }
+  ],
+  "sections": [],
+  "notes": [],
+  "creditsConsumed": 1
+}
+```
+
+The example shows three of the levels.
+</Accordion>
+
+<Accordion title="Example: walk a code down to its sections">
+Repeat `path` with each level name you picked, in order.
+When a level holds sections, they come back in `sections`; fetch their text with [Get sections](#get-sections).
+
+```bash
+curl -G "https://api.vaquill.ai/api/v1/us/local-law/places" \
+  --data-urlencode "code=MUNI_MD_BALTIMORE_CODE" \
+  --data-urlencode "path=Building, Fire, and Related Codes 2024 Edition" \
+  --data-urlencode "path=Part I Maryland Building Performance Standards" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "depth": "outline",
+  "code": { "id": "MUNI_MD_BALTIMORE_CODE", "name": "Baltimore City Code", "kind": "code", "placeId": "md/baltimore", "sectionCount": 6033 },
+  "path": ["Building, Fire, and Related Codes 2024 Edition", "Part I Maryland Building Performance Standards"],
+  "levels": [],
+  "sections": [
+    { "id": "MUNI_MD_BALTIMORE_CODE_BUILDING-CODES.I.1-101", "number": "BUILDING-CODES.I.1-101", "heading": "State action" },
+    { "id": "MUNI_MD_BALTIMORE_CODE_BUILDING-CODES.I.1-102", "number": "BUILDING-CODES.I.1-102", "heading": "City adoption" }
+  ],
+  "notes": [],
+  "creditsConsumed": 1
+}
+```
+
+A `path` that matches nothing in the code is refunded, and `notes` says so.
+</Accordion>
+
 ## Search
 
 `POST /us/local-law/search` finds sections by their words, the way a search box does.
 You can search every place at once, or narrow to a state, a place, a type of place, a kind of code or one code.
 Results are ranked by how well the words match.
 
-Three ways to use it:
+Four ways to use it:
 
 - **Find the rule.** Search `short-term rental` in one place to find the sections that apply there.
 - **Compare places.** Search a topic across a state with `groupBy: "place"` to get the best section from each place, a quick survey of how different places handle it.
 - **Follow changes.** Pass `changedSince` with no query to list sections added, changed or removed since a date.
+- **Find what rests on a state law.** Pass `citesStatute` with no query to list every local section that cites a state or federal section. See [Laws that cite a statute](#laws-that-cite-a-statute).
 
 | Field | Example | Meaning |
 |---|---|---|
-| `query` | `short-term rental` | Words, a phrase, a Boolean expression or a section number, up to 500 characters. Optional only when `changedSince` is set |
+| `query` | `short-term rental` | Words, a phrase, a Boolean expression or a section number, up to 500 characters. Optional only when `changedSince` or `citesStatute` is set |
 | `matchType` | `all` | `any` word, `all` words (default), the exact `phrase`, or a `boolean` expression |
 | `state` | `md` | `md`, `MD` or `Maryland`. One value or a list |
 | `place` | `md/baltimore` | A place id or exact name. A name that matches several places returns a `422` listing them |
-| `placeType` | `city` | `city`, `county`, `town`, `village`, `borough`, `township`, `charter_township`, `parish`, `municipality`, `district`, `authority` or `agency`. One value or a list |
-| `kind` | `zoning` | `code`, `charter`, `local_law`, `zoning`, `rules` or `private_act`. One value or a list |
+| `placeType` | `city` | `city`, `town`, `village`, `borough`, `township`, `charter_township`, `municipality`, `county`, `parish`, `district`, `authority`, `agency` or `other`. One value or a list |
+| `kind` | `zoning` | `code`, `charter`, `local_law`, `zoning`, `rules`, `private_act` or `other`. One value or a list |
 | `code` | `MUNI_MD_BALTIMORE_CODE` | A code id from `/places`. One value or a list |
 | `groupBy` | `place` | `section` (default), or `place` for the best section per place |
 | `changedSince` | `2026-11-01` | A date. See [Changes](#changes) |
+| `citesStatute` | `STATE_NJ_T40_C55D_S55D-70` | Statutes `sectionId` values, 1 to 20. See [Laws that cite a statute](#laws-that-cite-a-statute) |
 | `includeBody` | `false` | Full text on each row, priced per row |
 | `excerptChars` | `300` | Excerpt length, 100 to 600. A value out of range is adjusted and said so in `notes` |
 | `limit` | `10` | Rows per page, 1 to 50 (default 10) |
-| `offset` | `0` | Rows to skip, at most 10000 |
+| `cursor` | | The `nextCursor` of the previous page. See [Paging](#paging) |
+| `offset` | `0` | Rows to skip, at most 10000. Cannot be combined with `cursor` |
 
 <Accordion title="Example: search every place for “noise”">
 ```bash
@@ -269,10 +355,92 @@ Add `place` or `code` to pin it to one code, because many codes use the same num
 
 ### Changes
 
-With `changedSince` and no `query`, the search lists sections first seen, changed or removed on or after that date, oldest first.
-Each row says what happened (`change`: `added`, `changed` or `withdrawn`) and when (`changedAt`).
+With `changedSince` and no `query`, the search lists sections first seen, changed or removed on or after that date, oldest change first.
+Each row says what happened (`change`: `added`, `changed` or `withdrawn`) and when it last changed (`changedAt`).
+Page through it with `cursor` to keep a copy in sync: save the `changedAt` of the last row you read and pass it as the next `changedSince`.
 With a `query` as well, `changedSince` keeps only the hits added or changed since the date.
 Removed sections never appear as hits in a word search.
+
+### Paging
+
+Every search, and every list of places, returns `nextCursor` while there are more rows.
+Send it back as `cursor`, with the rest of the body unchanged, for the next page; it is absent on the last page.
+A cursor works only with the search that made it: a different query or filter returns a `422` that says so.
+A `changedSince` or `citesStatute` listing with no `query` pages this way to its end, however long.
+A ranked word search stops at 10,000 rows; narrow it instead of paging further.
+`offset` still works up to 10,000 rows, but not together with `cursor`.
+
+### Vocabularies
+
+`kind` and `placeType` are closed lists that end in `other`.
+Every code we add is filed under one of these values, so a filter you write today keeps its meaning as coverage grows.
+
+| `kind` | What it is |
+|---|---|
+| `code` | A codified municipal or county code: code of ordinances, administrative or building code |
+| `charter` | A city or county charter |
+| `local_law` | An enacted local law not in a code, such as a New York City local law |
+| `zoning` | A zoning ordinance, unified or land development code, subdivision regulations |
+| `rules` | Rules a local agency or special district issues, such as an air district |
+| `private_act` | An act of the state legislature for one place, such as a Tennessee private act |
+| `other` | Published law of a place that is none of the above |
+
+`placeType` is `city`, `town`, `village`, `borough`, `township`, `charter_township`, `municipality`, `county`, `parish`, `district`, `authority`, `agency` or `other`.
+`municipality` is a place its source calls a municipality without saying city, town or village.
+
+### Laws that cite a statute
+
+Local codes cite the state and federal law they rest on, and we resolve those citations to statutes `sectionId` values (the `statuteLinks` of [Get sections](#get-sections)).
+`citesStatute` turns that around: give it up to 20 statutes sections, and the search lists the local sections that cite any of them.
+With no `query`, rows come grouped by state and place, in a fixed order you can page through.
+With a `query` as well, it keeps only the hits that cite one of the sections, ranked as usual.
+
+A typical use is impact: when a state amends its land use law, find every local ordinance built on the section that changed.
+
+<Accordion title="Example: local sections that cite N.J.S.A. 40:55D-70">
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{"citesStatute": ["STATE_NJ_T40_C55D_S55D-70"], "limit": 2}'
+```
+
+```json
+{
+  "results": [
+    {
+      "id": "MUNI_NJ_ABERDEENTOWNSHIP_CODE_25-7.2",
+      "citation": "Township of Aberdeen Code § 25-7.2",
+      "heading": "Powers and Jurisdiction of the Zoning Board of Adjustment.",
+      "number": "25-7.2",
+      "kind": "code",
+      "place": { "id": "nj/aberdeentownship", "name": "Township of Aberdeen", "type": "township", "state": "nj" },
+      "code": { "id": "MUNI_NJ_ABERDEENTOWNSHIP_CODE", "name": "Township of Aberdeen Code" },
+      "outline": ["Municipal Code", "Land Development"]
+    },
+    {
+      "id": "MUNI_NJ_ABERDEENTOWNSHIP_CODE_25-7.5",
+      "citation": "Township of Aberdeen Code § 25-7.5",
+      "heading": "Powers and Jurisdiction of the Planning Board.",
+      "number": "25-7.5",
+      "kind": "code",
+      "place": { "id": "nj/aberdeentownship", "name": "Township of Aberdeen", "type": "township", "state": "nj" },
+      "code": { "id": "MUNI_NJ_ABERDEENTOWNSHIP_CODE", "name": "Township of Aberdeen Code" },
+      "outline": ["Municipal Code", "Land Development"]
+    }
+  ],
+  "count": 2,
+  "totalHits": 146,
+  "limit": 2,
+  "offset": 0,
+  "notes": [],
+  "creditsConsumed": 4
+}
+```
+
+The rows are trimmed to their main fields.
+`totalHits` was 146 sections in 56 New Jersey places on 7 December 2026.
+</Accordion>
 
 ### Billing
 

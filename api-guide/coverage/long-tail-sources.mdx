@@ -1,0 +1,172 @@
+---
+title: "Long-tail source coverage"
+description: "Governor executive orders, ethics and discipline decisions, utility commission orders, licensing board actions, military justice, jury instructions, court forms and uniform acts"
+---
+
+{/* DRAFT 2026-12-07. Not live. Counts are rounded from the source PRDs and are mostly estimates until the load is measured. Refresh cadences are the intended cadences; none is scheduled yet. */}
+
+Eight smaller bodies of law sit behind the existing statutes routes.
+You search them with [`POST /us/statutes/search`](/api-guide/quickstart) and read them with the same section routes as any other statute corpus, by passing a `corpusType`.
+They have no endpoint of their own.
+A search on one token never returns another's documents, and a search that names no token does not return them.
+These types are returned only when the caller names them in `corpusType`.
+`MILITARY_JUSTICE` and `UNIFORM_ACT` are federal-scoped, so a `state` filter on them is rejected.
+The other types (`STATE_EXECUTIVE_ORDER`, `STATE_ETHICS_DISCIPLINE`, `STATE_PUC_ORDER`, `STATE_LICENSING_ACTION`, `COURT_FORM` and `JURY_INSTRUCTION`) are state-scoped.
+
+A search on one of these tokens can return no results until its data is loaded.
+
+These types are billed at the same rates as the statutes routes that serve them.
+
+## What the eight hold
+
+| Body of material | `corpusType` | What it is | Level |
+|---|---|---|---|
+| Governor executive orders | `STATE_EXECUTIVE_ORDER` | Orders issued by a state's governor | State |
+| Ethics and discipline decisions | `STATE_ETHICS_DISCIPLINE` (the token `ETHICS_OPINION` is separate and holds bar ethics opinions) | Decisions of judicial conduct bodies and attorney discipline boards | State |
+| Utility commission orders | `STATE_PUC_ORDER` | Orders of public utility commissions | State |
+| Licensing board actions | `STATE_LICENSING_ACTION` | Disciplinary actions of professional licensing boards | State |
+| Military justice | `MILITARY_JUSTICE` | Manuals, regulations and benchbooks for courts-martial | Federal |
+| Jury instructions | `JURY_INSTRUCTION` | Pattern civil and criminal jury instructions | State sets and the federal circuits that publish their own |
+| Court forms | `COURT_FORM` | Court forms from the federal courts and the states | Federal, state |
+| Uniform acts | `UNIFORM_ACT` | Uniform and model acts, and the states that enacted them | Uniform |
+
+## Governor executive orders
+
+State executive orders, one document per order, with the governor, the order number, the signing date, the subject and the relations to other orders (rescinds, supersedes, amends, and the reverse).
+Where an order cites the U.S. Code or the CFR, the citation is linked.
+
+| Item | Coverage |
+|---|---|
+| Documents | About 15,000 to 25,000 nationally (an estimate). Puerto Rico about 1,850, Wyoming about 70, Kentucky about 120 so far |
+| Years | Varies by state. Wyoming 2019 to 2026, Kentucky 2019 to 2024 so far |
+| Text | PDF or HTML text. Georgia, North Dakota and older Missouri orders are mostly scans |
+| Refresh | Monthly |
+
+- Georgia has about 3,800 orders, and most of them (about 87 percent) are scanned images.
+- Some states publish orders only through a register. Those orders are served as register items, and an order is not counted twice. See [state registers](/api-guide/registers).
+- Kansas, Michigan, Massachusetts and New Hampshire are not collected from the governor's site because it blocks automated access.
+
+## Ethics and discipline decisions
+
+Decisions of judicial conduct commissions, attorney disciplinary boards and their ethics opinions.
+Fields: the body, the kind of decision, the docket, the respondent, the disposition and the opinion number.
+
+| Source | What it holds |
+|---|---|
+| California Commission on Judicial Performance | Decisions |
+| Maine Board of Overseers of the Bar | Discipline and ethics opinions |
+| West Virginia Office of Disciplinary Counsel | Discipline and ethics opinions |
+| Texas State Commission on Judicial Conduct | Decisions |
+| Tennessee Board of Professional Responsibility | Discipline and ethics opinions |
+
+About 1,400 documents are listed for the first five sources, and the Texas and Tennessee counts are not yet measured.
+Some PDFs are scans, and the document is flagged `needsOcr`.
+New York, Missouri and New Jersey are not collected because their sites block automated access.
+Refresh: monthly.
+
+## Utility commission orders
+
+Orders and decisions of state public utility commissions, with the docket, the company, the filing type and the dates.
+Where a document is a scan, we read it with OCR and record the engine and the mean confidence in `metadata.ocr`.
+
+| State | Years | Documents (about) |
+|---|---|---|
+| Washington | 1999 to today | 30,000 to 60,000 (an estimate) |
+| Tennessee | 1997 to today | 10,000 to 15,000 (an estimate) |
+| Georgia | About 2000 to today | Not yet measured |
+| Delaware | 2010 to 2015, and later bundles | About 50 per year |
+| Nevada | Dockets from the commission's older site, and orders since late 2023 | About 8,900 dockets, mostly scanned |
+| West Virginia | Not yet loaded | Blocked from our servers so far |
+
+Refresh: per state, from the last date held.
+State utility commission decisions are also in [case law](/api-guide/case-law) for about 29 bodies. The two are not the same documents.
+
+## Licensing board actions
+
+Disciplinary actions against licensed professionals.
+Join by license number and board.
+
+| Board | Coverage |
+|---|---|
+| New York Office of the Professions | About 27,400 actions, 1994 to 2026 |
+| Texas Board of Nursing | About 60,000 (an estimate) |
+| Georgia | About 130 monthly PDF lists |
+| Nevada | About 770 entries |
+| New Mexico | About 60 quarterly PDF lists |
+| West Virginia (nursing) | About 20 PDF lists |
+| Washington | About 40 rows a month |
+| Virginia | To be measured |
+
+About 100,000 records in all.
+Fields vary by board: the respondent, the license number, the profession, the action and penalty, the date, the statutes cited and the summary of the charge.
+Virginia orders are often image-only PDFs, and OCR has not been run on them.
+Refresh: monthly, new records only.
+
+## Military justice
+
+Manuals, regulations and benchbooks for the military justice system.
+
+| Item | Coverage |
+|---|---|
+| Documents | About 90: 14 regulations, 5 benchbooks, 17 earlier editions of the Manual for Courts-Martial, and others from the Joint Service Committee |
+| Text | About 120 million characters, all with a text layer |
+| Links | The Uniform Code of Military Justice, 10 U.S.C. chapter 47, and executive orders |
+
+Near-duplicate editions are grouped into one family, and the canonical edition is the one served by default.
+Refresh: monthly.
+
+## Jury instructions
+
+Pattern jury instructions from the federal circuits, one document per instruction set and one record per instruction where the set can be split.
+
+| Circuit | Coverage |
+|---|---|
+| Third, Fifth, Eighth, Tenth and Eleventh | About 150 documents in all. The Eleventh keeps each revision from 2013 to December 2025 |
+
+Each instruction carries its number, title, the use notes and comments, and the statutes and cases it cites.
+A new revision is a new document, and earlier revisions are kept.
+Some PDFs are scanned and not read with OCR.
+Refresh: monthly.
+
+## Court forms
+
+Official court forms, one document per form.
+
+| Item | Coverage |
+|---|---|
+| Federal courts | About 300 forms |
+| States | About 20,000 to 40,000 forms, loaded state by state. Coverage is partial |
+| Fields | The form number, title, category, the dates it was updated and took effect, the language, whether it is fillable and how many fields it has, and the page count |
+| Text | The PDF or DOCX text layer. Scanned forms are flagged `ocrNeeded` |
+
+New York, Minnesota and North Dakota are partly walled.
+Refresh: when a form's updated date changes.
+
+## Uniform acts
+
+Uniform and model acts, the documents of each act, and the states that enacted it.
+
+| Item | Coverage |
+|---|---|
+| Acts | About 245 acts with about 330 act documents held so far, out of about 400 act names |
+| Enactments | About 3,900 held so far, out of about 13,600 (an act, a state, a bill and a year). Each has a status such as Enacted, Prior Version Enacted or Introduced |
+| Text | PDF and DOCX text |
+| Links | The state bill of each enactment, in the same form as [bills](/api-guide/bills) |
+
+An enactment row has no text of its own.
+Joint files from the American Law Institute for the Uniform Commercial Code are not served.
+Refresh: weekly.
+
+## Limits
+
+- **Estimates.** Counts marked as estimates come from listings and samples, not from a full load.
+- **Scans.** Scanned documents are read with OCR, and OCR text has errors. A scan with no text is flagged and served with its metadata until it is read.
+- **Walled sites.** Sources whose sites block automated access are skipped for now and named above where known.
+- **Authority.** Most of this material is persuasive, descriptive or administrative. It is not codified law, and a governor's order, a board action or a model act does not bind a court the way a statute does. See [Status and currency](/api-guide/concepts/status-and-currency).
+
+## Related
+
+- [Coverage overview](/api-guide/coverage)
+- [US legislative history](/api-guide/legislative-history)
+- [State registers](/api-guide/registers)
+- [Roadmap](/api-guide/roadmap)
