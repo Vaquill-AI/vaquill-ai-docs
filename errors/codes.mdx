@@ -75,7 +75,7 @@ The Python SDK (`vaquill`) and the TypeScript SDK use the same class names.
 | [`idempotency_replay_unavailable`](#idempotency_replay_unavailable) | 409 | No | `IdempotencyReplayUnavailableError` | Idempotent replay unavailable | Check your balance, then resend with a new key |
 | [`conflict`](#conflict) | 409 | No | `ConflictError` | Conflict | Fetch the existing resource |
 | [`bad_gateway`](#bad_gateway) | 502 | Yes | `InternalServerError` | Bad gateway | Retry with backoff. Not charged |
-| [`upstream_timeout`](#upstream_timeout) | 504 | Yes | `InternalServerError` | Upstream timeout | Retry with backoff. Refunded |
+| [`upstream_timeout`](#upstream_timeout) | 503 | Yes | `InternalServerError` | Upstream timeout | Send a lighter request. Refunded |
 | [`service_unavailable`](#service_unavailable) | 503 | Yes | `InternalServerError` | Service unavailable | Retry with backoff. Refunded |
 | [`internal_error`](#internal_error) | 500 | Yes | `InternalServerError` | Internal error | Retry with backoff. Refunded |
 
@@ -271,7 +271,10 @@ A service the API depends on failed or answered badly, for example file storage 
 <a id="upstream_timeout"></a>
 #### upstream_timeout
 
-A service the API depends on did not answer in time.
+The request ran longer than the database or search engine allows, and it was stopped. It is refunded.
+It is answered as a `503`, the same status as [`service_unavailable`](#service_unavailable), so branch on `code`.
+Repeating the same request at once usually times out again: narrow a filter, lower `limit`, or send fewer citations per call.
+A bare `504` with no JSON body comes from our edge, not from this code.
 
 <a id="service_unavailable"></a>
 #### service_unavailable

@@ -76,6 +76,28 @@ GROUPS = (
 )
 
 
+# Courts whose record count reads wrong to a lawyer without a split. The courts endpoint only gives a
+# total, so the split is measured on the database (caselaw.cases.publication_status: 'relating_to' rows
+# are order-list entries printed in the United States Reports, mostly "certiorari denied"; the rest are
+# opinions of the Court). If the live total drifts more than SPLIT_DRIFT from the measured one, the run
+# stops so the split is measured again instead of printing a stale one.
+SPLITS = {
+    # measured 2026-12-05: 54,799 opinions + 446,212 orders = 501,011 records
+    "US_FED_SCOTUS": {"total": 501_011, "parts": ((54_799, "opinions"), (446_212, "orders"))},
+}
+SPLIT_DRIFT = 0.05
+
+
+def split_cell(court_ids: set[str], total: int) -> str | None:
+    """The cell text for a group made of exactly one split court, or None."""
+    if len(court_ids) != 1 or (cid := next(iter(court_ids))) not in SPLITS:
+        return None
+    s = SPLITS[cid]
+    if abs(total - s["total"]) > s["total"] * SPLIT_DRIFT:
+        raise SystemExit(f"{cid}: live total {total:,} drifted from the measured split ({s['total']:,}); measure it again")
+    return ", ".join(f"{rounded(n)} {what}" for n, what in s["parts"])
+
+
 def pairs(block: str) -> list[list[str]]:
     return [item.split(" ", 1) for item in block.replace("\n", "|").split("|")]
 
@@ -135,7 +157,9 @@ def held(courts: list[dict]) -> list[str]:
     cov = [c["coverage"] for c in courts if c.get("coverage") and c["coverage"]["decisions"]]
     if not cov:
         return ["-"]
-    return [rounded(sum(c["decisions"] for c in cov))]
+    total = sum(c["decisions"] for c in cov)
+    ids = {c["courtId"] for c in courts if c.get("coverage") and c["coverage"]["decisions"]}
+    return [split_cell(ids, total) or rounded(total)]
 
 
 def table(head: list[str], rows: list[list[str]], counts: bool, at: int | None = None) -> list[str]:

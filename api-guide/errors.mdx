@@ -59,8 +59,8 @@ A `422` from a rule that spans several fields (`chapter` without `titleNumber`, 
 | `429` Too Many Requests | [`rate_limited`](/errors/codes#rate_limited), [`daily_cap_exceeded`](/errors/codes#daily_cap_exceeded), [`quota_exceeded`](/errors/codes#quota_exceeded) | Back off and retry. See [rate limiting](#rate-limiting) |
 | `500` Internal Error | [`internal_error`](/errors/codes#internal_error) | Retry after a brief delay. [Contact support](mailto:contact@vaquill.ai) if it persists |
 | `502` Bad Gateway | [`bad_gateway`](/errors/codes#bad_gateway) | A dependency failed or answered badly. Not charged. Retry with backoff |
-| `503` Service Unavailable | [`service_unavailable`](/errors/codes#service_unavailable) | A backend is temporarily unavailable. Not charged. Retry with backoff |
-| `504` Gateway Timeout | [`upstream_timeout`](/errors/codes#upstream_timeout) | An upstream call timed out. Refunded. Retry with backoff |
+| `503` Service Unavailable | [`service_unavailable`](/errors/codes#service_unavailable), [`upstream_timeout`](/errors/codes#upstream_timeout) | Tell them apart by `code`. `service_unavailable`: a backend is temporarily down; not charged; retry with backoff. `upstream_timeout`: the request ran longer than allowed; refunded; repeating it at once usually times out again, so send a lighter request |
+| `504` Gateway Timeout | None | Our edge timed out before the API answered. The body is not JSON and has no `code`. Retry with backoff |
 
 A `429` has three meanings, told apart by `code`:
 

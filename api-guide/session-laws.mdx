@@ -61,6 +61,14 @@ The session code is the year plus a letter: `R` (regular), `S` (special), `X` (e
 A session number follows where there is one, as in `2025S1`, `2025X2` or Florida's `2025SC`.
 An id never changes.
 
+When we find that two records are one act, we merge them and keep one.
+The other id keeps working: `GET /us/session-laws/{sessionLawId}`, `/body`, `/versions` and the batch answer `200` with the surviving law in the same response, with no redirect.
+`sessionLawId` is then the surviving id, and `mergedFrom` is the id you sent.
+The price is that of a normal read of the surviving law, and a batch that names both ids serves and bills the law once.
+Store the new id.
+A `version`, `cursor` or `expectTextSha256` taken from the old record before the merge refers to that record's text, so start the body again without it.
+An unknown id is still a `404` and is not charged.
+
 ## Finding a law
 
 **By id.** `GET /us/session-laws/SSL_MN_2025R_G_Y2025_C1`.
@@ -73,7 +81,11 @@ curl "https://api.vaquill.ai/api/v1/us/session-laws/Act%202025-127?jurisdiction=
   -H "Authorization: Bearer vq_key_..."
 ```
 
-A citation lookup is charged whether or not it resolves.
+A citation costs the route's price plus the citation resolve price.
+On a `404` the route's price is always refunded.
+The resolve price is kept on `unresolved_citation` and `needs_jurisdiction`.
+It is refunded on `ambiguous_citation`, on `session_not_fully_collected`, on `citation_missing_year` and on a citation we cannot read.
+A citation that names no year and matches nothing answers `404` with `reason: citation_missing_year`: add the year, for example `Minn. Laws 2025, ch. 1`.
 The response says what matched in `resolvedFrom`.
 Pass `jurisdiction` (a two-letter state code) when the citation does not name its state, as `Act 2025-127` does not.
 
@@ -96,6 +108,7 @@ A citation that names more than one law is a `404` with `reason: ambiguous_citat
 | `enactmentOutcome` | `vetoed` | One or more outcomes, repeated for several (OR) |
 | `updatedSince` | `2026-10-01` | Only laws whose record changed on or after this date |
 | `q` | `grain buyers` | Words in the title or the printed bill number, 3 to 100 characters. A plain substring match, not a search: for that, see [Searching the text](#searching-the-text) |
+| `order` | `desc` | `asc` (default) or `desc` |
 | `limit` | `50` | Rows per page, at most 200 |
 | `cursor` | | `nextCursor` from the previous page |
 
@@ -189,7 +202,8 @@ A request that fails validation is a `422` and is not charged.
 
 The enacted text, as it reads once the act takes effect.
 Struck-out language is not searched and never appears in a snippet.
-Only laws served with text are searched. Withheld laws are not returned.
+Only laws served with text are searched.
+Withheld laws are not returned unless you send `includeUnverified`.
 
 ### What you can ask
 
@@ -221,8 +235,9 @@ Ranking is keyword relevance, not meaning.
 | Field | Meaning |
 |---|---|
 | `query` | Required, 2 to 300 characters |
-| `jurisdiction` | One state, `dc` or `pr`. Omit to search every jurisdiction we hold. `federal` is a `422` |
-| `session` | One session, by `session.code`. It applies to every kind of match: text, phrase, citation, title, bill and code section |
+| `jurisdiction` | One state or territory code, such as `mn`, `dc`, `pr` or `gu`. Omit to search every jurisdiction we hold. `federal` is a `422` |
+| `session` | One session, by `session.code`. Case-insensitive when `jurisdiction` is given. It applies to every kind of match: text, phrase, citation, title, bill and code section |
+| `includeUnverified` | `true` also searches laws we hold but do not serve. Each such result carries `holdingState`. Default `false` |
 | `series`, `instrumentType` | One or more values each, as on the list endpoint |
 | `approvedFrom`, `approvedTo` | Approval date range, `YYYY-MM-DD` |
 | `limit` | Laws per page, 1 to 25 (default 10) |
@@ -366,7 +381,8 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/session-laws/batch" \
 3. When `hasMore` is `false`, keep the cursor and call again later.
 
 Each entry has `kind`, `sessionLawId`, `jurisdiction` and `detectedAt`, which is when we recorded the change, not an approval or effective date.
-A `withdrawn` or `merged` entry means the law no longer answers at its id.
+A `withdrawn` entry means the law no longer answers at its id.
+A `merged` entry carries `mergedInto`, the id to store instead, and the old id keeps answering with that law.
 1 credit per page of up to 200 entries. An empty page is charged.
 
 ## From a code section to the acts that changed it

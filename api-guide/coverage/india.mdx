@@ -114,11 +114,15 @@ An empty event list can mean we have no record, so check the `coverage` block in
 
 | Field | What it is |
 |---|---|
-| `publisherStatus` | The publisher's claim. |
+| `publisherStatus` | The stored status. It is the publisher's word unless our status repair set it from evidence, in which case `repealClaim.source` starts with `status_repeal:`. |
 | `servedStatus` | Our serving decision. For a retired act it is `retired`, with a reason. |
-| `repealClaim` | The repeal record, including `commencementVerified`. |
+| `repealClaim` | The repeal record: who repealed the act, where that record comes from (`source`, explained in `note`), and `commencementVerified`. |
 
-`goodLawStatus` is `unknown` when a repeal claim is unverified or when `statusConflict` is `true`.
+`commencementVerified` is `true` only when we hold the date the repealing instrument came into force, taken from its official commencement notification. The act record serves that date as `repealEffectiveDate`.
+A repeal by an instrument that is not yet in force has no effect.
+
+`goodLawStatus` is `unknown` when a repeal is on record but the act's own status still reads in force, or when `statusConflict` is `true`.
+`goodLawReason` says which evidence produced the verdict.
 
 The same record carries `links` to the act's text, PDF and HTML, and `counts` of its sections and of the subordinate instruments made under it.
 A `subordinateCount` of `null` means the count could not be made. It never stands in for zero.
@@ -162,6 +166,8 @@ Five older routes still answer at their old prices and are marked deprecated: `G
 Each names its replacement in the API reference. They are no longer MCP tools.
 
 One act's change events are on `GET /api/v1/in/changes?actId=`.
+Each row carries `origin`, which is `sweep` for a publisher sweep and `repair` for a correction we made to our own data.
+Repair rows also carry a short `reason`.
 
 A filter value outside the published vocabulary returns 422 and costs nothing.
 The response names the parameter and the accepted values.
