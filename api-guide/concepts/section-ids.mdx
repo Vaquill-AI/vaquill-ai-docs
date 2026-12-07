@@ -3,12 +3,21 @@ title: "Section identifiers"
 description: "The actId section identifier, how it behaves over time, and how to go from search to metadata, full text and neighbors"
 ---
 
-Every section has one unique identifier, its **`actId`**.
-Use it to fetch a section's metadata and full text.
+Every section of law has one unique identifier, its **`actId`**.
+It works like a permanent address: you use it to fetch that section's details and full text.
 
-Get the `actId` from search results and pass it back to the section endpoints. Do not build one by hand.
+For example, 42 U.S.C. § 1983 has the `actId` `USC_T42_C21_S1983`.
 
-## What an actId looks like
+The rules in short:
+
+- Get the `actId` from a search result and pass it back unchanged.
+  Do not build one by hand.
+- The `actId` stays the same when a section is amended or repealed.
+- It changes only when a section is renumbered, moved or recodified.
+
+## For developers
+
+### What an actId looks like
 
 Treat the whole string as an opaque key. Read it from a result, store it, and pass it back unchanged.
 
@@ -20,7 +29,7 @@ Treat the whole string as an opaque key. Read it from a result, store it, and pa
 
 State ids cannot be derived from a citation.
 
-## Stability over time
+### Stability over time
 
 The `actId` stays the same when a section is amended or repealed. A repealed section keeps its id and a lookup still resolves.
 It changes only when the section is renumbered, moved or recodified.
@@ -29,9 +38,9 @@ Store the citation alongside the `actId`.
 If a stored `actId` stops resolving, the section was probably renumbered. Re-resolve by citation with `GET /us/statutes/resolve` and update your record.
 A watch on the section emits a `removed` event with the old `actId` (see [Law change alerts](/api-guide/alerts)).
 
-## The workflow
+### The workflow
 
-1. **Search:** `POST /us/statutes/search` returns results, each with an `actId`.
+1. **Search** (see [How search works](/api-guide/concepts/search)): `POST /us/statutes/search` returns results, each with an `actId`.
 2. **Metadata:** `GET /us/statutes/section/{actId}` returns the full result object for one section.
 3. **Full text:** `GET /us/statutes/section/{actId}/body` returns the text, when available.
 4. **Neighbors (optional):** `GET /us/statutes/section/{actId}/related` returns the sections before and after, in the statute's own order.
@@ -42,9 +51,11 @@ The fields that place and cite a section are `titleNumber`, `titleName`, `chapte
 See [Hierarchy and container names](/api-guide/concepts/hierarchy) and [Response fields](/api-guide/concepts/response-fields).
 `titleNumber` can be alphanumeric (such as `13A`), so treat it as a string.
 
-## Example: search, then fetch
+### Example: search, then fetch
 
 Search, take the first `actId`, then fetch its metadata and body.
+
+<Accordion title="Example: search, then fetch metadata and body with curl">
 
 ```bash cURL
 # 1. Search
@@ -61,6 +72,8 @@ curl https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983 \
 curl https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/body \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 <Accordion title="The same walk in Python and JavaScript">
 
@@ -138,12 +151,7 @@ console.log(body.available ? body.plain.slice(0, 500) : "text unavailable");
 
 </CodeGroup>
 
-To read the neighbors of a section you already hold:
-
-```bash cURL
-curl https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/related \
-  -H "Authorization: Bearer vq_key_..."
-```
+To read the neighbors of a section you already hold, call `GET /us/statutes/section/{actId}/related`.
 
 </Accordion>
 
@@ -151,7 +159,7 @@ A `404` on either section endpoint means no section was found.
 Check `available` before reading `html` or `plain` from `/body`.
 A section printed as images returns `bodyUnavailable: true` and `bodyUnavailableReason: "image_only_source"` instead of text.
 
-## When an actId misses
+### When an actId misses
 
 An id built by hand will miss. Start from a citation with `GET /us/statutes/resolve` instead.
 
@@ -174,6 +182,17 @@ An id built by hand will miss. Start from a citation with `GET /us/statutes/reso
 
 ## Related
 
-- [Response formats](/api-guide/concepts/formats): the text formats and source URLs a section can carry.
-- [Corpus types](/api-guide/concepts/corpus-types): the corpusType tokens you filter a search by.
-- [Hierarchy and container names](/api-guide/concepts/hierarchy): what each level of the hierarchy is called.
+<CardGroup cols={2}>
+  <Card title="Response formats" href="/api-guide/concepts/formats">
+    The text formats and source URLs a section can carry.
+  </Card>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    The corpusType tokens you filter a search by.
+  </Card>
+  <Card title="Hierarchy and container names" href="/api-guide/concepts/hierarchy">
+    What each level of the hierarchy is called.
+  </Card>
+  <Card title="Law change alerts" href="/api-guide/alerts">
+    Watch a section for renumbering and repeal.
+  </Card>
+</CardGroup>

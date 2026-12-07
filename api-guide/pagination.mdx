@@ -5,21 +5,23 @@ description: "Offset paging and cursor paging, and which endpoints use which"
 
 import FreeRateLimited from '/snippets/free-rate-limited.mdx';
 
-Endpoints that take a `limit` page in two different models.
+Some answers are too long for one response, so the API returns them a page at a time.
+You ask for the next page until the API says there are no more.
+Two paging styles exist, and each endpoint uses one of them. Free list routes still count against your [rate limit](/api-guide/errors#rate-limiting).
 
-**Offset paging** walks a fixed window with `limit` and `offset` and stops when `hasMore` is `false`.
+**Offset paging** (`limit` and `offset`) walks a fixed window and stops when `hasMore` is `false`.
 Use it for a ranked or ordered list that is not changing while you read it.
 
-**Cursor paging** walks an append-only log by change `id`, forwards with `sinceId` or backwards with `beforeId`.
+**Cursor paging** walks a change log by change `id`, forwards with `sinceId` or backwards with `beforeId`.
 Use it for change history, where new rows land while you page and an offset would skip or repeat them.
 
-| Endpoint | Model | Notes | `limit` default | `limit` max |
+| Endpoint | Paging style | Notes | `limit` default | `limit` max |
 |---|---|---|---:|---:|
 | `POST /us/statutes/search` | offset | See [Search paging](#search-paging) | 10 | 50 |
 | `GET /boards` | offset | Returns `data.total` and `data.hasMore` | 500 | 500 |
 | `GET /watches` | offset | Returns no total and no `hasMore` | 100 | 200 |
-| `GET /watches/{id}/changes` | cursor, in `meta.cursor` | `sinceId` and `beforeId` | 50 | 200 |
-| `GET /watches/{id}/deliveries` | cursor backwards, `beforeId` from `meta.nextBeforeId` | Newest first | 50 | 200 |
+| `GET /watches/{watchId}/changes` | cursor, in `meta.cursor` | `sinceId` and `beforeId` | 50 | 200 |
+| `GET /watches/{watchId}/deliveries` | cursor backwards, `beforeId` from `meta.nextBeforeId` | Newest first | 50 | 200 |
 | `GET /us/statutes/section/{actId}/changes` | cursor, top-level `cursor` | `sinceId` and `beforeId` | 50 | 200 |
 | `GET /us/statutes/section/{actId}/cited-by` | offset, resume with `nextOffset` | `offset` 0 to 5,000. A page past the end is empty and not charged | 25 | 100 |
 | `GET /us/statutes/section/{actId}/cross-state` | `limit` only | Top N by relevance, no page two | 5 | 25 |
@@ -27,7 +29,7 @@ Use it for change history, where new rows land while you page and an offset woul
 
 Case law pages this way:
 
-| Endpoint | Model | How to continue |
+| Endpoint | Paging style | How to continue |
 |---|---|---|
 | `GET /us/cases/list`, `GET /us/cases/changes` | cursor | Pass `nextCursor` as `cursor` while `hasMore` is `true` |
 | Other case law lists and search | offset | Raise `offset` while `hasMore` is `true`, up to 10,000 |
@@ -41,9 +43,9 @@ Case law pages this way:
 
 ## Search paging
 
-`POST /us/statutes/search` is the endpoint most integrations page. Two request fields set the window, and one response flag tells you when to stop.
+Statute search is the call most integrations page (`POST /us/statutes/search`). Two request fields set the window, and one response flag tells you when to stop.
 
-| Field | Type | Default | Range | Purpose |
+| Parameter | Type | Default | Range | Meaning |
 |-------|------|---------|-------|---------|
 | `limit` | int | 10 | 1 to 50 | Page size, the number of results returned |
 | `offset` | int | 0 | 0 to 70 (0 to 10,000 with `matchType: "boolean"`) | Number of results to skip before this page |
@@ -60,10 +62,10 @@ Each search response includes these top-level fields:
 - `changedSectionCount`: only when `changedSince` is set. How many sections changed in that window, before ranking.
 - `creditsConsumed`: what this call cost.
 
-<Warning>
+<Note>
   `count` and `hasMore` describe the results this query can reach, not the corpus. No field reports the total number of matches.
   Loop on `hasMore`, and narrow the query instead of paging deeper.
-</Warning>
+</Note>
 
 ### How deep you can page
 
@@ -71,21 +73,27 @@ The deepest reachable result is `offset + limit`.
 Ranked modes (`any`, `all`, `phrase`) rank a pool of 120 results once per query, so every page is a free slice of that ranking.
 `hasMore` is `false` on the last reachable page. With the largest page size, `offset` 70 reaches the end of the pool:
 
+<Accordion title="Example: the last reachable ranked page">
+
 ```json
 { "query": "data breach notification", "limit": 50, "offset": 70 }
 ```
 
+
+</Accordion>
 `matchType: "boolean"` pages to the end of the matches.
 Keep `limit` at 50 or below and send each `nextOffset` back as `offset` until `hasMore` is `false`.
 To survey a jurisdiction more broadly, scope with `corpusType` and `state` and run several narrower queries, as [Best practices](/api-guide/best-practices) describes.
 
-### Page until hasMore is false
+### Page until there are no more results
 
 This loop walks every reachable page of a ranked search.
 
-<Warning>
+<Note>
   The last ranked page is clamped to `offset` 70, so with `page_size` 50 it overlaps the page before it. The loop drops repeats by `actId`.
-</Warning>
+</Note>
+
+<Accordion title="Example: loop over every page of a search">
 
 <CodeGroup>
 ```python Python
@@ -165,7 +173,9 @@ console.log(sections.length);
 ```
 </CodeGroup>
 
-## Offset paging on the list endpoints
+</Accordion>
+
+## Paging the list endpoints
 
 `GET /boards` and `GET /watches` both take `limit` and `offset` and return their page inside `data`.
 
@@ -174,6 +184,8 @@ console.log(sections.length);
 
 The `GET /boards` `limit` defaults to 500, which is also the maximum.
 Page on `offset` using `hasMore` instead of trusting one call.
+
+<Accordion title="Example: page through all boards">
 
 ```python Python
 import requests
@@ -196,15 +208,17 @@ def all_boards():
 print(len(all_boards()))
 ```
 
+</Accordion>
+
 <FreeRateLimited />
 
-## Cursor paging on change history
+## Paging change history
 
-`GET /watches/{id}/changes` and `GET /us/statutes/section/{actId}/changes` page by change `id`, not by offset.
-`GET /watches/{id}/deliveries` uses the same backwards `beforeId` contract, with the next cursor in `meta.nextBeforeId`.
+`GET /watches/{watchId}/changes` and `GET /us/statutes/section/{actId}/changes` page by change `id`, not by offset.
+`GET /watches/{watchId}/deliveries` uses the same backwards `beforeId` contract, with the next cursor in `meta.nextBeforeId`.
 Change ids only increase, so an id is a stable position in the log.
 
-| Parameter | Direction | Purpose |
+| Parameter | Direction | Meaning |
 |---|---|---|
 | `sinceId` | forwards | Return changes with an `id` **greater** than this. The polling cursor. |
 | `beforeId` | backwards | Return changes with an `id` **less** than this. How you walk into history. |
@@ -214,7 +228,7 @@ Change ids only increase, so an id is a stable position in the log.
 
 The two endpoints return the cursor in different places:
 
-- `GET /watches/{id}/changes` returns it as `meta.cursor`, alongside `meta.hasMore`.
+- `GET /watches/{watchId}/changes` returns it as `meta.cursor`, alongside `meta.hasMore`.
 - `GET /us/statutes/section/{actId}/changes` returns it as a top-level `cursor`, alongside a top-level `hasMore`.
 
 The cursor is the highest `id` on the page. It is `null` on an empty page, so an idle poll must keep the cursor it already holds.
@@ -223,6 +237,8 @@ To poll forwards, save the cursor and pass it as `sinceId` with `order=asc` on t
 
 To walk backwards, pass the lowest `id` you have seen as `beforeId`, with the default `order=desc`.
 Repeat until a page comes back short of `limit`.
+
+<Accordion title="Example: walk a section's change history backwards">
 
 ```python Python
 import requests
@@ -245,17 +261,25 @@ def backfill(act_id, headers):
     return out
 ```
 
-<Warning>
+</Accordion>
+
+<Note>
   On both change endpoints, `hasMore` means this page filled to `limit`. The next page can be empty. Treat an empty page as the end.
-</Warning>
+</Note>
 
 ## Related
 
 <CardGroup cols={2}>
-  <Card title="Law Change Alerts" href="/api-guide/alerts">
+  <Card title="Law change alerts" href="/api-guide/alerts">
     Subscribe to a board, then poll its changes with a cursor.
   </Card>
   <Card title="SDKs" href="/api-guide/sdks/overview">
     The official Python and TypeScript SDKs hide these paging styles behind one iterator, with page and credit limits.
+  </Card>
+  <Card title="Section intelligence" href="/api-guide/concepts/section-intelligence">
+    The cited-by, cross-state and changes routes.
+  </Card>
+  <Card title="Errors" href="/api-guide/errors">
+    Status codes, retries and rate limits.
   </Card>
 </CardGroup>

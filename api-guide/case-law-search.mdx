@@ -4,8 +4,19 @@ description: "Search US case law, look up citations, check the citations in a br
 ---
 
 Use search when you have words. Use citation lookup when you have a citation.
+For every endpoint and its price, see the [Case law API](/api-guide/case-law).
+
+## What you can do
+
+- Search the text of every opinion, and narrow by court, state, judge, date or how often a case is cited.
+- Check a brief: find every citation in it and see which cases they name.
+- Read an opinion as plain text or with linked citations.
+
+All paths are added to the base URL `https://api.vaquill.ai/api/v1`.
 
 ## Search
+
+<Accordion title="Example: search Ninth Circuit opinions for qualified immunity">
 
 ```bash
 curl -X POST "https://api.vaquill.ai/api/v1/us/cases/search" \
@@ -18,6 +29,8 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/cases/search" \
     "limit": 5
   }'
 ```
+
+</Accordion>
 
 - Every word must appear in the opinion.
 - Use double quotes for an exact phrase, up to 3 phrases.
@@ -49,7 +62,8 @@ A broad search can time out with a `503`. You are not charged. Narrow it by date
 
 <Note>
   The date sorts order every match.
-  `cited_by` and `minCitedBy` also cover every match unless the response says `poolTruncated: true`, which means they covered only the 5,000 most relevant opinions; a narrower query or filter makes them complete.
+  `cited_by` and `minCitedBy` also cover every match, unless the response says `poolTruncated: true`.
+  That means they covered only the 5,000 most relevant opinions. A narrower query or filter makes them complete.
   `cited_by` reads `citedByCount` as counted at the response's `dataVersion`.
   When a common query cannot be put in citation order in time, the answer is a 422 that is never charged.
 </Note>
@@ -61,9 +75,13 @@ A broad search can time out with a `503`. You are not charged. Narrow it by date
 - `citations`: up to 100 strings. Send `410 U.S. 113`, without the case name.
 - `text`: up to 200,000 characters and 300 distinct citations.
 
+<Accordion title="Example: look up two citations">
+
 ```json
 { "citations": ["410 U.S. 113", "347 U.S. 483"] }
 ```
+
+</Accordion>
 
 | `status` | Meaning | Charged |
 |---|---|---|
@@ -77,6 +95,8 @@ See the [citation formats](/api-guide/coverage/case-law#citation-formats) accept
 ## Check a brief
 
 Send the brief as `text`. Short forms such as `Id.` get the case they point back to.
+
+<Accordion title="Example: check every citation in a brief">
 
 ```python Python
 import os
@@ -99,6 +119,8 @@ for row in data["results"]:
 print("Not linked:", data["unresolvedShortForms"])
 ```
 
+</Accordion>
+
 <Warning>
   `resolved` means the citation exists. It does not check the case name or the quote.
   Compare `caseName` with the brief.
@@ -110,25 +132,25 @@ print("Not linked:", data["unresolvedShortForms"])
 - `pinpoint` gives the cited page, when there is one.
 - `unresolvedShortForms` counts short forms left out because they could not be linked.
 
-A repeated citation is charged once. A brief with 25 different citations costs 50 credits ($0.50).
+A repeated citation is charged once. Credits are explained in [Authentication](/api-guide/authentication). A brief with 25 different citations costs 50 credits ($0.50).
 
 ## Read opinions
+
+<Accordion title="Example: read an opinion as plain text">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/opinions/$OPINION_ID?format=text" \
   -H "Authorization: Bearer $VAQUILL_API_KEY"
 ```
 
+</Accordion>
+
 | `format` | Use it for | What you get |
 |---|---|---|
 | `html` (default) | Display and links | Linked citations and footnotes |
 | `text` | Models and search indexes | Plain text, footnotes at the end |
 
-In `html`, a citation to a case we hold carries its id:
-
-```html
-<cite data-case-id="USCASE_...">383 U.S. 663</cite>
-```
+In `html`, a citation to a case we hold carries its id in a `data-case-id` attribute on the `<cite>` tag, such as `<cite data-case-id="USCASE_...">383 U.S. 663</cite>`.
 
 Where print page breaks are known, they show as `*232` in the text.
 
@@ -143,3 +165,20 @@ If `bodyUnavailable` is `true`, there is no text and the call is free.
 - `deferred` lists the first opinion past the 2,000,000 character limit and every present id after it. Resume from the first deferred id.
 
 You pay only for the opinions returned.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Case law API" href="/api-guide/case-law">
+    Every endpoint, price and the quickstart.
+  </Card>
+  <Card title="Statutes and parentheticals" href="/api-guide/case-law-citator">
+    The statutes a case cites and how later courts describe it.
+  </Card>
+  <Card title="Case law coverage" href="/api-guide/coverage/case-law">
+    Courts, years and court codes.
+  </Card>
+  <Card title="Search syntax" href="/api-guide/concepts/search">
+    How search matches words across the API.
+  </Card>
+</CardGroup>

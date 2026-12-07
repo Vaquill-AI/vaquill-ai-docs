@@ -3,7 +3,14 @@ title: "Resolve and verify a statute citation"
 description: "Resolve a statute or regulation citation to its governing section, and check a whole document's citations in one batch call"
 ---
 
-Check whether a citation is real before it ships, whether it came from an LLM, a user or your own database.
+## What you will build
+
+You will build a check that tells you whether a statute or regulation citation is real and current, and returns the exact section with a link to the official source. A paralegal can paste a citation, or a whole brief's worth, and see which ones hold up.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- Python 3 with `requests`, or cURL.
 
 Send a Bluebook citation such as `42 U.S.C. § 1983`, `16 C.F.R. § 444.1` or `Del. Code Ann. tit. 13, § 1301`. `/us/statutes/resolve` returns the exact section, its metadata and an official source link.
 Use `GET` for one citation and `POST` for a whole document.
@@ -35,7 +42,9 @@ For case citations such as `410 U.S. 113`, use [`POST /us/cases/resolve`](/api-g
 
 **Endpoints:** `GET /us/statutes/resolve` for one citation, `POST /us/statutes/resolve` for a batch.
 
-## Resolve in one call
+<Steps>
+
+<Step title="Resolve one citation">
 
 `GET /us/statutes/resolve` returns the section metadata and an official source link.
 Check the `resolved` flag to see whether the citation is real.
@@ -43,7 +52,7 @@ Check the `resolved` flag to see whether the citation is real.
 <CodeGroup>
 ```bash cURL
 curl -G https://api.vaquill.ai/api/v1/us/statutes/resolve \
-  -H "Authorization: Bearer vq_key_..." \
+  -H "Authorization: Bearer $VAQUILL_API_KEY" \
   --data-urlencode "cite=42 U.S.C. § 1983"
 ```
 
@@ -52,7 +61,7 @@ import requests
 
 resp = requests.get(
     "https://api.vaquill.ai/api/v1/us/statutes/resolve",
-    headers={"Authorization": "Bearer vq_key_..."},
+    headers={"Authorization": "Bearer $VAQUILL_API_KEY"},
     params={"cite": "42 U.S.C. § 1983"},
 )
 data = resp.json()
@@ -76,14 +85,16 @@ A call is charged whether or not the citation resolves. Only server errors are r
   Reach those documents by `actId`, or search with `corpusType=STATE_AGENCY_GUIDANCE` scoped to the state.
 </Accordion>
 
-## Resolve a whole document's citations at once
+</Step>
+
+<Step title="Resolve a whole document at once" id="resolve-a-whole-documents-citations-at-once">
 
 `POST /us/statutes/resolve` takes a batch of citations in one call and returns a verdict for each.
 
 <CodeGroup>
 ```bash cURL
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/resolve \
-  -H "Authorization: Bearer vq_key_..." \
+  -H "Authorization: Bearer $VAQUILL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"citations": ["42 U.S.C. 1983", "16 C.F.R. 444.1", "Cal. Civ. Code 1950.5"]}'
 ```
@@ -94,7 +105,7 @@ import requests
 resp = requests.post(
     "https://api.vaquill.ai/api/v1/us/statutes/resolve",
     headers={
-        "Authorization": "Bearer vq_key_...",
+        "Authorization": "Bearer $VAQUILL_API_KEY",
         "Content-Type": "application/json",
     },
     json={
@@ -150,7 +161,7 @@ The batch route works like this:
 
 - Every input gets an entry. An unresolved citation comes back with `resolved: false`.
   The `results` array matches your de-duplicated input, in order.
-- Set `state` or `corpusType` when every citation belongs to one jurisdiction or corpus.
+- Set `state` or [`corpusType`](/api-guide/concepts/corpus-types) when every citation belongs to one jurisdiction or corpus.
   `22 CCR 76227` is California and `8 CCR 1206-2` is Colorado, so the acronym alone is not enough.
   Omit both for a mixed batch.
 
@@ -160,6 +171,10 @@ The batch route works like this:
 - Duplicates are collapsed before pricing, so a citation sent twice costs once.
 - Cost is per citation, resolved or not. Batching saves round trips, not credits.
   Read `creditsConsumed`. Citations that fail on our side are refunded.
+
+</Step>
+
+</Steps>
 
 ## If you need your own match tolerance
 
@@ -192,8 +207,16 @@ This costs a search plus a body, so use it only when you need that tolerance.
   </Accordion>
 </AccordionGroup>
 
-## Related
+## Next steps
 
-- [Ground an LLM answer (RAG)](/api-guide/recipes/rag-grounding): use verified citations as grounding sources.
-- [Grounding LLMs](/api-guide/grounding-llms): why citation verification belongs in every legal AI pipeline.
-- [Map a requirement to the law](/api-guide/recipes/compliance-mapping): from a plain-language obligation to the governing sections.
+<CardGroup cols={2}>
+  <Card title="Ground an LLM answer" href="/api-guide/recipes/rag-grounding">
+    Use verified citations as grounding sources
+  </Card>
+  <Card title="Grounding LLMs" href="/api-guide/grounding-llms">
+    Why citation verification belongs in every legal AI pipeline
+  </Card>
+  <Card title="Compliance mapping" href="/api-guide/recipes/compliance-mapping">
+    From a plain-language obligation to the governing sections
+  </Card>
+</CardGroup>

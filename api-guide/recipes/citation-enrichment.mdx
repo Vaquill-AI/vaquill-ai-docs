@@ -3,7 +3,14 @@ title: "Enrich a citation database with source text"
 description: "Batch-resolve a column of citations, search the topic-only rows, and attach a canonical citation, excerpt and official source URL"
 ---
 
-Turn a spreadsheet of topics and rough citations into verified law. Each row gets a canonical citation and an official source link.
+## What you will build
+
+You will build a script that takes a spreadsheet of topics and rough citations and returns each row with a canonical citation and an official source link. A paralegal can hand over a citation list and get back a checked one.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- Python 3 with `requests`.
 
 Rows with a citation need resolving. `POST /us/statutes/resolve` handles 50 per call.
 Rows with only a topic need `POST /us/statutes/search`.
@@ -15,7 +22,9 @@ Rows with only a topic need `POST /us/statutes/search`.
   Honor the `Retry-After` header on a `429`. See [Errors](/api-guide/errors).
 </Warning>
 
-## Start with the rows that carry a citation
+<Steps>
+
+<Step title="Resolve the rows that carry a citation">
 
 Split the citation column into batches of 50 and resolve them.
 Every input gets an entry back, in order, so unresolved rows are flagged.
@@ -25,12 +34,11 @@ import requests
 
 BASE_URL = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {
-    "Authorization": "Bearer vq_key_...",
+    "Authorization": "Bearer $VAQUILL_API_KEY",
     "Content-Type": "application/json",
 }
 
 BATCH_SIZE = 50  # the API's per-call maximum
-
 
 def resolve_citations(citations: list[str]) -> dict[str, dict | None]:
     """Map each input citation to its resolved section, or None."""
@@ -46,14 +54,16 @@ def resolve_citations(citations: list[str]) -> dict[str, dict | None]:
     return out
 ```
 
-Set `state` or `corpusType` when every row belongs to one jurisdiction or corpus. Omit both for mixed jurisdictions.
+Set `state` or [`corpusType`](/api-guide/concepts/corpus-types) when every row belongs to one jurisdiction or corpus. Omit both for mixed jurisdictions.
 
 <Note>
   A resolved row has no `excerpt`, because resolving runs no query.
   Take the excerpt from search, or fetch the body for quotable text.
 </Note>
 
-## Then search the rows that are only a topic
+</Step>
+
+<Step title="Search the rows that are only a topic">
 
 Search the rows with no citation.
 Set `corpusType` and `state` where you know them. Use `fields` to return only what you write back.
@@ -68,7 +78,6 @@ INPUTS = [
 # Ask for only the fields you store (see Best practices).
 # `actId` and `citation` always come back.
 ENRICH_FIELDS = ["title", "excerpt", "state", "govInfoHtmlUrl", "stateHtmlUrl", "htmlUrl"]
-
 
 def search_topic(item: dict) -> dict | None:
     payload = {"query": item["topic"], "limit": 3, "fields": ENRICH_FIELDS}
@@ -85,14 +94,15 @@ def search_topic(item: dict) -> dict | None:
 
 Use `matchType: "phrase"` when the topic column holds a defined term or statutory phrase. It matches the exact phrase instead of using hybrid semantic ranking.
 
-## Attach the source link and write the row back
+</Step>
+
+<Step title="Attach the source link and write the row back">
 
 Source URL fields can be null. Pick the link with the `best_source_url()` order in [Text formats and source URLs](/api-guide/concepts/formats#picking-the-best-available-format).
 
 ```python Python
 # best_source_url() is the shared helper from the page linked above.
 # Copy it once and reuse it; do not re-derive the field order per recipe.
-
 
 def enrich(rows: list[dict]) -> list[dict]:
     """rows: dicts with either a 'citation' or a 'topic' key."""
@@ -133,7 +143,9 @@ security deposit return deadline
 
 On an unresolved item, read `missReason` and `candidates` to see why it missed.
 
-## Optionally attach full text
+</Step>
+
+<Step title="Optionally attach full text">
 
 For the whole section, take the `actId` from a match and call `GET /us/statutes/section/{actId}/body` (see the [body endpoint](/api-guide/concepts/formats#text-from-the-body-endpoint)).
 It returns text only when `available` is true, and is free otherwise.
@@ -157,8 +169,20 @@ def fetch_body(act_id: str) -> str | None:
 
 </Accordion>
 
-## Related
+</Step>
 
-- [Resolve a citation](/api-guide/recipes/citation-lookup): the resolve routes in full.
-- [Add the corpus as an agent tool](/api-guide/recipes/mcp-tool): expose statute search to a tool-calling agent.
-- [Monitor corpus coverage](/api-guide/recipes/coverage-monitoring): detect when new corpora appear so you can re-enrich.
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Resolve a citation" href="/api-guide/recipes/citation-lookup">
+    The resolve routes in full
+  </Card>
+  <Card title="Agent tool" href="/api-guide/recipes/mcp-tool">
+    Expose statute search to a tool-calling agent
+  </Card>
+  <Card title="Monitor coverage" href="/api-guide/recipes/coverage-monitoring">
+    Detect when new corpora appear so you can re-enrich
+  </Card>
+</CardGroup>

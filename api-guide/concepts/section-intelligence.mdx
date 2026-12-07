@@ -3,23 +3,24 @@ title: "Section intelligence"
 description: "Four routes about a section you already hold: what cites it, what its terms mean, how other states word it, what changed."
 ---
 
-Four routes about a section you already hold, each starting from an `actId`.
+Once you have found a section, four routes tell you more about it: what cites it, what its defined terms mean, how other states word the same rule, and whether it has changed.
+For example, starting from 42 U.S.C. § 1983, you can list the sections that cite it, or ask whether its text has changed since you last looked (see also [law change alerts](/api-guide/alerts)).
+Each route starts from the section's `actId`, its identifier in the API (see [Section identifiers](/api-guide/concepts/section-ids)).
 
-| Route | Answers | Credits | Scope |
+| Endpoint | What it does | Credits | Scope |
 |---|---|:---:|---|
-| `/section/{actId}/changes` | Has this section changed? | 1 | Any section |
-| `/section/{actId}/cited-by` | Which sections cite this one? | 2 | USC and CFR |
-| `/section/{actId}/definitions` | What do its defined terms mean? | 4 | Best on USC. CFR and state codes vary |
-| `/section/{actId}/cross-state` | How do other states word the same rule? | 6 | State statute sections |
+| `GET /us/statutes/section/{actId}/changes` | Shows whether this section has changed | 1 | Any section |
+| `GET /us/statutes/section/{actId}/cited-by` | Lists the sections that cite this one | 2 | USC and CFR |
+| `GET /us/statutes/section/{actId}/definitions` | Gives the meaning of its defined terms | 4 | Best on USC. CFR and state codes vary |
+| `GET /us/statutes/section/{actId}/cross-state` | Shows how other states word the same rule | 6 | State statute sections |
 
-All four are `GET` routes under `https://api.vaquill.ai/api/v1/us/statutes`.
 A call that cannot answer is refunded and carries a `note` that says why.
 
 ## Changes: what has moved
 
 `GET /us/statutes/section/{actId}/changes` returns the changes we have observed to one section: when it was added, each time its text was replaced, and whether it was removed.
 
-| Parameter | Default | Notes |
+| Parameter | Default | Meaning |
 |---|---|---|
 | `limit` | 50 | Max 200 |
 | `order` | `desc` | `desc` is newest first. `asc` replays a section's life forward |
@@ -27,12 +28,16 @@ A call that cannot answer is refunded and carries a `note` that says why.
 | `sinceId` | None | Poll forward: return changes with an `id` above this. Carry `cursor` |
 | `beforeId` | None | Walk back: return changes with an `id` below this |
 
+<Accordion title="Example: the last 10 changes to 42 U.S.C. § 1983">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/changes?limit=10" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-Each event carries `changeKind`, `detectedAt`, `displayCitation`, `hasDiff` and the `corpusType` board it was captured on.
+</Accordion>
+
+Each event carries `changeKind`, `detectedAt`, `displayCitation`, `hasDiff` and the [`corpusType`](/api-guide/concepts/corpus-types) board it was captured on.
 
 <Warning>
   `detectedAt` is when we saw the difference, not the effective date. For the publisher's dates, read `amendmentHistory` on `GET /us/statutes/section/{actId}`.
@@ -45,15 +50,19 @@ If the newest change is `removed`, the section is gone from the corpus and `sect
 
 `GET /us/statutes/section/{actId}/cited-by` returns the sections whose text cross-references the one you asked about.
 
-| Parameter | Default | Notes |
+| Parameter | Default | Meaning |
 |---|---|---|
 | `limit` | 25 | Page size. Max 100 |
 | `offset` | 0 | Rows to skip, max 5,000. Pass the previous response's `nextOffset` to read the next page |
+
+<Accordion title="Example: 50 sections that cite 42 U.S.C. § 1983">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/cited-by?limit=50" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 Results are one row per citing section, in statutory order.
 To page, pass `nextOffset` as `offset` until `hasMore` is false. A page past the end is empty and not charged.
@@ -80,10 +89,14 @@ A missing row does not prove a section is uncited.
 `GET /us/statutes/section/{actId}/definitions` returns the defined terms that apply to a section, parsed from its chapter's definitions section.
 It takes no parameters.
 
+<Accordion title="Example: the defined terms for 15 U.S.C. § 1">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T15_C1_S1/definitions" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 Each entry in `terms` has the `term`, the `definition` verbatim, and the `marker` where the source numbers its definitions.
 `definitionsSection` names where the terms came from, so you can cite it.
@@ -97,14 +110,18 @@ If a definitions section is scoped to a different chapter, subchapter or part ("
 
 `GET /us/statutes/section/{actId}/cross-state` returns provisions in other states that address the same subject as a state statute section.
 
-| Parameter | Default | Notes |
+| Parameter | Default | Meaning |
 |---|---|---|
 | `limit` | 5 | Max 25. Counts states, one provision each |
+
+<Accordion title="Example: how other states word a Texas section">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_TX_Cpr_C93_S93.005/cross-state?limit=10" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 The response has at most one provision per state, most similar first.
 USC, CFR, regulations and court rules return empty with a `note` and are refunded.
@@ -114,10 +131,19 @@ When `rankingDegraded` is true, the neighbors are in retrieval order, `note` say
 
 `similarity` is a score from 0 to 1 for how closely two provisions read. It is not a legal opinion. Read the results as a shortlist.
 
-## See also
+## Related
 
-- [Section identifiers](/api-guide/concepts/section-ids)
-- [Status and currency](/api-guide/concepts/status-and-currency)
-- [Response fields](/api-guide/concepts/response-fields)
-- [Pinpoints](/api-guide/concepts/pinpoints) and [Citation formats](/api-guide/concepts/citation-formats)
-- [Law change alerts](/api-guide/alerts)
+<CardGroup cols={2}>
+  <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
+    How an `actId` is built and where to find one.
+  </Card>
+  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
+    Whether a section is still in force.
+  </Card>
+  <Card title="Law change alerts" href="/api-guide/alerts">
+    Get told when a section you watch changes.
+  </Card>
+  <Card title="Pinpoints" href="/api-guide/concepts/pinpoints">
+    Get the text of one subsection.
+  </Card>
+</CardGroup>

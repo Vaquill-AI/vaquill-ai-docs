@@ -6,8 +6,18 @@ description: "Make your first case law call, and see every endpoint for decision
 
 import LivePricing from '/snippets/live-pricing.mdx';
 
-Search US court decisions, read opinions and follow citations.
+US court decisions you can search, read and trace.
 For totals and court codes, see [Case law coverage](/api-guide/coverage/case-law).
+To search and read text, see [Search and read cases](/api-guide/case-law-search).
+
+## What you can do
+
+- Search the full text of opinions, and narrow by court, judge, date or how often a case is cited.
+- Turn a citation, or every citation in a brief, into the case it names.
+- Read the opinion text.
+- See which cases cite a case, and how later courts describe it. See [Statutes and parentheticals](/api-guide/case-law-citator).
+- Look up courts, judges, dockets and oral argument records.
+- Keep your own copy up to date with a feed of changes.
 
 A **case** is one decision. It can have several **opinions**, such as a majority and a dissent.
 
@@ -15,6 +25,8 @@ A **case** is one decision. It can have several **opinions**, such as a majority
 
 Look up a citation, read the opinion, then list the cases that cite it.
 The three calls cost 9 credits ($0.09). You need an [API key](/api-guide/authentication).
+
+<Accordion title="Example: look up a citation, read the opinion, list citing cases">
 
 <CodeGroup>
 
@@ -71,88 +83,92 @@ curl "$API/cases/$CASE_ID/citations?limit=5" -H "$AUTH"
 
 </CodeGroup>
 
+</Accordion>
+
 Citing lists for landmark cases can time out with a `503`. You are not charged. Retry after a few seconds.
 
 ## Endpoints
 
-Paths start with `https://api.vaquill.ai/api/v1/us`. Each name links to its parameters and fields.
+Every path below is added to the base URL `https://api.vaquill.ai/api/v1`. Each name links to its parameters and fields.
 
 <LivePricing />
 
 ### Find cases
 
-| Endpoint | Use it to | Credits |
+| Endpoint | What it does | Credits |
 |---|---|---:|
-| [`POST /cases/search`](/api-reference/us-case-law/search-us-court-opinions) | Search opinion text | 4 per page |
-| [`POST /cases/resolve`](/api-reference/us-case-law/resolve-citations-to-cases) | Turn citations, or the text of a brief, into cases | 2 per distinct citation |
-| [`GET /cases/list`](/api-reference/us-case-law/list-us-court-decisions) | List cases by court, judge or date | 1 per page |
+| [`POST /us/cases/search`](/api-reference/us-case-law/search-us-court-opinions) | Search opinion text | 4 per page |
+| [`POST /us/cases/resolve`](/api-reference/us-case-law/resolve-citations-to-cases) | Turn citations, or the text of a brief, into cases | 2 per distinct citation |
+| [`GET /us/cases/list`](/api-reference/us-case-law/list-us-court-decisions) | List cases by court, judge or date | 1 per page |
 
 ### Read cases
 
-| Endpoint | Use it to | Credits |
+| Endpoint | What it does | Credits |
 |---|---|---:|
-| [`GET /cases/{caseId}`](/api-reference/us-case-law/get-a-us-court-decision) | Get one case and its list of opinions | 2 |
-| [`POST /cases/batch`](/api-reference/us-case-law/get-several-us-court-decisions) | Get up to 50 cases | 2 per case returned |
-| [`GET /opinions/{opinionId}`](/api-reference/us-case-law/get-the-text-of-an-opinion) | Read one opinion | 6 |
-| [`POST /opinions/batch`](/api-reference/us-case-law/get-the-text-of-several-opinions) | Read up to 20 opinions | 6 per opinion returned |
+| [`GET /us/cases/{caseId}`](/api-reference/us-case-law/get-a-us-court-decision) | Get one case and its list of opinions | 2 |
+| [`POST /us/cases/batch`](/api-reference/us-case-law/get-several-us-court-decisions) | Get up to 50 cases | 2 per case returned |
+| [`GET /us/opinions/{opinionId}`](/api-reference/us-case-law/get-the-text-of-an-opinion) | Read one opinion | 6 |
+| [`POST /us/opinions/batch`](/api-reference/us-case-law/get-the-text-of-several-opinions) | Read up to 20 opinions | 6 per opinion returned |
 
 ### Follow citations
 
-| Endpoint | Use it to | Credits |
+| Endpoint | What it does | Credits |
 |---|---|---:|
-| [`GET /cases/{caseId}/citations`](/api-reference/us-case-law/case-citations-in-either-direction) | See what a case cites, or what cites it | 1 per page |
-| [`GET /opinions/{opinionId}/citations`](/api-reference/us-case-law/opinion-citations-in-either-direction) | The same, for one opinion | 1 per page |
-| [`GET /cases/{caseId}/parentheticals`](/api-reference/us-case-law/parentheticals-describing-a-decision) | See how later courts sum up a case | 1 per page |
+| [`GET /us/cases/{caseId}/citations`](/api-reference/us-case-law/case-citations-in-either-direction) | See what a case cites, or what cites it | 1 per page |
+| [`GET /us/opinions/{opinionId}/citations`](/api-reference/us-case-law/opinion-citations-in-either-direction) | The same, for one opinion | 1 per page |
+| [`GET /us/cases/{caseId}/parentheticals`](/api-reference/us-case-law/parentheticals-describing-a-decision) | See how later courts sum up a case | 1 per page |
 
 ### Courts and judges
 
-| Endpoint | Use it to | Credits |
+| Endpoint | What it does | Credits |
 |---|---|---:|
-| [`GET /courts`](/api-reference/us-case-law/list-us-courts) | Find courts and what we hold for each | Free |
-| [`GET /courts/{courtId}`](/api-reference/us-case-law/get-a-us-court) | Get one court | Free |
-| [`GET /judges`](/api-reference/us-case-law/list-and-search-judges) | Find a judge by name or court | 2 per page |
-| [`GET /judges/{judgeId}`](/api-reference/us-case-law/get-a-judge) | Get a profile. `include=stats` adds case counts | 2, or 4 with stats |
-| [`GET /judges/{judgeId}/disclosures`](/api-reference/us-case-law/list-a-judges-financial-disclosures) | List financial disclosure reports | 1 per page |
+| [`GET /us/courts`](/api-reference/us-case-law/list-us-courts) | Find courts and what we hold for each | Free |
+| [`GET /us/courts/{courtId}`](/api-reference/us-case-law/get-a-us-court) | Get one court | Free |
+| [`GET /us/judges`](/api-reference/us-case-law/list-and-search-judges) | Find a judge by name or court | 2 per page |
+| [`GET /us/judges/{judgeId}`](/api-reference/us-case-law/get-a-judge) | Get a profile. `include=stats` adds case counts | 2, or 4 with stats |
+| [`GET /us/judges/{judgeId}/disclosures`](/api-reference/us-case-law/list-a-judges-financial-disclosures) | List financial disclosure reports | 1 per page |
 
 ### Dockets and oral arguments
 
-| Endpoint | Use it to | Credits |
+| Endpoint | What it does | Credits |
 |---|---|---:|
-| [`GET /dockets/list`](/api-reference/us-case-law/list-and-search-dockets) | Find dockets by court, number, name or date | 2 per page |
-| [`GET /dockets/{docketId}`](/api-reference/us-case-law/get-a-docket) | Get one docket and its cases | 2 |
-| [`GET /oral-arguments/list`](/api-reference/us-case-law/list-oral-arguments) | Find oral argument records | 1 per page |
-| [`GET /oral-arguments/{argumentId}`](/api-reference/us-case-law/get-an-oral-argument) | Get one record | 2 |
+| [`GET /us/dockets/list`](/api-reference/us-case-law/list-and-search-dockets) | Find dockets by court, number, name or date | 2 per page |
+| [`GET /us/dockets/{docketId}`](/api-reference/us-case-law/get-a-docket) | Get one docket and its cases | 2 |
+| [`GET /us/oral-arguments/list`](/api-reference/us-case-law/list-oral-arguments) | Find oral argument records | 1 per page |
+| [`GET /us/oral-arguments/{argumentId}`](/api-reference/us-case-law/get-an-oral-argument) | Get one record | 2 |
 
 Docket entries, filed documents and recordings are [not held yet](/api-guide/coverage/case-law#not-held-yet).
 
-**File downloads are not live yet.** `GET /files/{fileId}` returns `404` today.
+**File downloads are not live yet.** `GET /us/files/{fileId}` returns `404` today.
 It will return a signed link that works for 5 minutes. The planned price is 5 credits.
 
 ### Track changes
 
-| Endpoint | Use it to | Credits |
+| Endpoint | What it does | Credits |
 |---|---|---:|
-| [`GET /cases/changes`](/api-reference/us-case-law/cases-added-or-changed-since-a-moment) | List cases added, changed or removed | 1 per page |
+| [`GET /us/cases/changes`](/api-reference/us-case-law/cases-added-or-changed-since-a-moment) | List cases added, changed or removed | 1 per page |
 
 ## Before you build
 
 - **Empty pages cost credits.** Failed lookups (`404`), bad requests (`422`) and server errors do not.
-- **Paging differs.** `/cases/list` and `/cases/changes` use `cursor`. Other lists use `offset`, up to 10,000.
+- **Paging differs.** `/us/cases/list` and `/us/cases/changes` use `cursor`. Other lists use `offset`, up to 10,000.
 - **Some cases are left out of search.** You can still get them by id or citation.
 - **Withdrawn cases return `410`.** This covers privacy, sealed cases and legal orders.
 - **Some cases appear twice or more.** Match on citation and docket number before you count or display them.
 - **Some old dates are wrong.** Check `decisionDate` against the citation before you rely on it.
 - **Scans can have errors.** Check quotes when `textFromOcr` is `true`.
-- **Retries can be free.** Send an `Idempotency-Key` of 16 to 255 characters with no spaces, such as a UUID. It works for 24 hours.
+- **Retries can be free.** Send an `Idempotency-Key` (see [errors and retries](/api-guide/errors)) of 16 to 255 characters with no spaces, such as a UUID. It works for 24 hours.
 
 ## Keep a copy in sync
 
-`GET /cases/changes` returns case ids that changed after `since`, oldest first.
+`GET /us/cases/changes` returns case ids that changed after `since`, oldest first.
 
 - `upsert`: fetch the case again.
 - `removed`: take it out of your synced copy. It was withdrawn or taken out of search. See [withdrawn cases](/api-guide/rights-and-licensing#withdrawn-cases).
 
 Save `asOf` after a full run and send it as the next `since`.
+
+<Accordion title="Example: pull every change since a date">
 
 ```python Python
 import os
@@ -175,8 +191,27 @@ def sync(since, handle):
         params["cursor"] = page["nextCursor"]
 ```
 
+</Accordion>
+
 <Warning>
   Start from a recent date.
   Reading the whole feed takes 100,000+ credits ($1,000+) and returns ids only.
   Add `courtId` to follow one court.
 </Warning>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Search and read cases" href="/api-guide/case-law-search">
+    Search, citation lookup and opinion text.
+  </Card>
+  <Card title="Statutes and parentheticals" href="/api-guide/case-law-citator">
+    The statutes a case cites and how later courts describe it.
+  </Card>
+  <Card title="Case law coverage" href="/api-guide/coverage/case-law">
+    Courts, years and court codes.
+  </Card>
+  <Card title="Errors and retries" href="/api-guide/errors">
+    Status codes and idempotency keys.
+  </Card>
+</CardGroup>

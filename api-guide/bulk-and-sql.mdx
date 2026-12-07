@@ -4,10 +4,12 @@ description: "Query the US legal corpus as a database: Parquet snapshots readabl
 ---
 
 The API answers one question at a time.
-For the corpus itself, use the bulk files.
+For the statute corpus itself, use the bulk files: free Parquet files that a data team can open as a database.
 
 Every dated snapshot ships as Parquet in a public object store.
 You can query it in place, load it into your own warehouse, or download all of it.
+
+<Accordion title="Example: search a state constitution with SQL">
 
 ```sql
 -- Runs as-is. No key, no download, no signup.
@@ -17,6 +19,8 @@ SELECT citation, word_count, text
 FROM read_parquet('https://oss-data-us.vaquill.ai/v2026.09.1/us_ak_constitutions.parquet')
 WHERE text ILIKE '%unreasonable searches%';
 ```
+
+</Accordion>
 
 ## What ships
 
@@ -77,6 +81,8 @@ Every Parquet file carries the same 27 columns.
 
 ## Load it into your own database
 
+<Accordion title="Examples: load into DuckDB or Postgres, and verify checksums">
+
 <CodeGroup>
 
 ```sql DuckDB
@@ -118,6 +124,8 @@ shasum -a 256 -c SHA256SUMS
 
 </CodeGroup>
 
+</Accordion>
+
 ## Paid bulk delivery and the vector index
 
 Two paid options sit beside the free snapshots.
@@ -145,3 +153,20 @@ Attribute as "Open US Law by Vaquill AI, CC BY-NC 4.0".
   A paid bulk license works differently: on termination or expiry you delete stored copies of our compilation within 30 days.
   See [Rights and licensing](/api-guide/rights-and-licensing).
 </Accordion>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Rights and licensing" href="/api-guide/rights-and-licensing">
+    What you may do with the text and the compilation.
+  </Card>
+  <Card title="Coverage" href="/api-guide/coverage">
+    What the corpus holds, jurisdiction by jurisdiction.
+  </Card>
+  <Card title="Quickstart" href="/api-guide/quickstart">
+    Make your first API call.
+  </Card>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    The corpus names used in the file names and schema.
+  </Card>
+</CardGroup>

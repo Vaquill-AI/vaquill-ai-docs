@@ -5,12 +5,22 @@ description: "Search with AND, OR, NOT, proximity and wildcards using matchType 
 
 import PriceTable from '/snippets/price-table.mdx';
 
-`POST /us/statutes/search` accepts a terms-and-connectors expression when you send `matchType: "boolean"`.
+Boolean search lets you say exactly which sections qualify.
+You combine words with connectors such as AND, OR and NOT, and you can require words to sit in the same sentence or within a set distance of each other.
+Every result must satisfy the expression, which makes it the right mode for a precise legal research query.
+See [Corpus types](/api-guide/concepts/corpus-types) and [Jurisdictions](/api-guide/concepts/jurisdictions) for the filters it works with.
+
+For example, `"trust fund" AND penalty NOT 6672` finds sections with the phrase "trust fund" and the word "penalty", and drops any that mention 6672.
+In developer terms, send `matchType: "boolean"` to `POST /us/statutes/search`.
 It supports `AND`, `OR`, `NOT`, same-sentence and same-paragraph connectors, numeric proximity, wildcards, exact phrases and grouping.
+
+<Accordion title="Example: trust fund penalty sections, excluding section 6672">
 
 ```json
 { "query": "\"trust fund\" AND penalty NOT 6672", "corpusType": "USC", "matchType": "boolean" }
 ```
+
+</Accordion>
 
 Three guarantees hold for every Boolean search:
 
@@ -28,6 +38,8 @@ For a citation such as `42 U.S.C. § 1983`, use `any` or `GET /us/statutes/resol
 Boolean mode never pins a cited section.
 
 ## Quick start
+
+<Accordion title="Example: California security deposit sections that mention return or refund">
 
 <CodeGroup>
 ```bash cURL
@@ -98,7 +110,11 @@ for (const hit of data.results) console.log(hit.citation, hit.actId);
 ```
 </CodeGroup>
 
-The response has the same shape as any search, plus `parsedQuery`, the paging fields and each result's `matchContexts`:
+</Accordion>
+
+The response has the same shape as any search, plus `parsedQuery`, the paging fields and each result's `matchContexts`.
+
+<Accordion title="Example: the response">
 
 ```json
 {
@@ -131,6 +147,8 @@ The response has the same shape as any search, plus `parsedQuery`, the paging fi
 }
 ```
 
+</Accordion>
+
 Paging, filters (`state`, `corpusType`, `code`, `titleNumber`, `chapter`, `part`, `yearFrom`, `yearTo`, `excludeRepealed` and the rest) and `includeBody` work as they do for any search.
 The filters narrow the corpus first, and the expression is judged inside that scope.
 
@@ -150,6 +168,10 @@ The filters narrow the corpus first, and the expression is judged inside that sc
 Word operators are UPPERCASE.
 Lowercase `and`, `or` and `not` are ordinary words.
 
+The operators cover AND, OR, NOT, distance, counts, phrases, wildcards, grouping and capitalization.
+
+<Accordion title="All operators">
+
 | Operator | Matches a section where | Example |
 |---|---|---|
 | `AND` | both sides appear, anywhere in the section | `contract AND breach` |
@@ -168,6 +190,8 @@ Lowercase `and`, `or` and `not` are ordinary words.
 | `( )` | grouping | `(work OR employment) AND retaliation` |
 | `caps(word)`, `allcaps(word)`, `nocaps(word)` | the word printed with a capital, all capitals, or no capitals | `allcaps(fdic)` |
 | `plural(word)`, `singular(word)` | the regular plural, or exactly the word as written | `plural(deposit)` |
+
+</Accordion>
 
 Details:
 
@@ -304,6 +328,8 @@ Text pasted from Word, PDFs or the web is normalized first. Curly quotes, typogr
 
 Page with `nextOffset` rather than computing the offset yourself. A page can hold fewer rows than `limit`.
 
+<Accordion title="Example: page through every match">
+
 ```python
 offset, matches = 0, []
 while offset is not None:
@@ -311,6 +337,8 @@ while offset is not None:
     matches += page["results"]
     offset = page.get("nextOffset") if page["hasMore"] else None
 ```
+
+</Accordion>
 
 To get the total without the results, send the same expression to `POST /us/statutes/count` with `matchType: "boolean"`.
 It returns `isExact` in place of `totalMatchesExact`.
@@ -380,9 +408,13 @@ Results past the relevance-ranked 120 are not refused. They follow in keyword or
 An expression we cannot read returns `422` with a `detail` string.
 It names the problem and, where there is one, the 0-based character position in your query.
 
+<Accordion title="Example: an error response">
+
 ```json
 { "detail": "Invalid Boolean query: Unclosed parenthesis at position 0" }
 ```
+
+</Accordion>
 
 ### Failure and charging
 
@@ -415,6 +447,17 @@ A query over 500 characters fails schema validation instead, with the `errors` a
 
 ## Related
 
-- [How search works](/api-guide/concepts/search): the hybrid ranking model and every `matchType`.
-- [Search API reference](/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions): every request and response field of `POST /us/statutes/search`.
-- [Best practices](/api-guide/best-practices): scoping, choosing a `matchType`, and reading the response.
+<CardGroup cols={2}>
+  <Card title="How search works" href="/api-guide/concepts/search">
+    The hybrid ranking model and every matchType.
+  </Card>
+  <Card title="Search API reference" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
+    Every request and response field of POST /us/statutes/search.
+  </Card>
+  <Card title="Best practices" href="/api-guide/best-practices">
+    Scoping, choosing a matchType, and reading the response.
+  </Card>
+  <Card title="Errors" href="/api-guide/errors">
+    Status codes and the errors array.
+  </Card>
+</CardGroup>

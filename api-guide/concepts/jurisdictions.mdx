@@ -3,13 +3,25 @@ title: "Jurisdictions and state codes"
 description: "The jurisdictions the API accepts, how state codes work, and how to see what each one holds."
 ---
 
-`state` accepts 56 US jurisdictions: all 50 states, plus the District of Columbia, Puerto Rico, Guam (`gu`), the Northern Mariana Islands (`mp`), the US Virgin Islands (`vi`) and American Samoa (`as`).
-Federal law lives under its own `federal` jurisdiction, separate from the states.
+The API covers federal law plus 56 states and territories: all 50 states, the District of Columbia, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
+Federal law is its own jurisdiction, separate from the states.
 
-A jurisdiction may not hold every corpus.
+For example, Texas is `tx`, and a search scoped to `tx` looks only at Texas law.
+
+The rules in short:
+
+- Use the two-letter code, in any case.
+- You can pass several codes at once.
+- A federal search needs no state.
+- Not every jurisdiction holds every body of law, so check coverage before you scope a search.
+
+## For developers
+
+`state` takes the codes below.
+Federal law lives under its own `federal` jurisdiction.
 Read `GET /us/statutes/coverage` before you scope a search.
 
-## How jurisdictions are keyed
+### How jurisdictions are keyed
 
 - **Codes:** 2-letter strings (`ca`, `tx`, `ny`), case-insensitive. An unrecognized value returns `422`.
 - **Lists:** pass several at once, such as `"state": ["ca", "ny", "tx"]`.
@@ -79,7 +91,7 @@ Read `GET /us/statutes/coverage` before you scope a search.
 
 </Accordion>
 
-## The two discovery endpoints
+### The two discovery endpoints
 
 <CardGroup cols={2}>
   <Card title="GET /us/statutes/coverage">
@@ -93,7 +105,7 @@ Read `GET /us/statutes/coverage` before you scope a search.
 
 Coverage grows over time, so read it at request time.
 
-## Reading a jurisdiction's corpora
+### Reading a jurisdiction's corpora
 
 `GET /us/statutes/coverage` returns a `{ "data": ..., "meta": ... }` response.
 Each jurisdiction in `data.jurisdictions` has a `corpora` object.
@@ -102,6 +114,8 @@ Its keys are the `corpusType` tokens that have data, mapped to a document count.
 
 A jurisdiction that holds [state session laws](/api-guide/session-laws) also has a `sessionLaws` block with its sessions, `series`, `instrumentTypes` and approval-date span.
 Session laws are not a `corpusType`.
+
+<Accordion title="Example: which corpora does California hold">
 
 <CodeGroup>
 
@@ -126,10 +140,6 @@ print("available corpora:", list(ca["corpora"].keys()))
 # e.g. ['STATE', 'REGULATION', 'STATE_CONSTITUTION', 'STATE_RULES']
 ```
 
-</CodeGroup>
-
-<Accordion title="JavaScript">
-
 ```javascript JavaScript
 const resp = await fetch("https://api.vaquill.ai/api/v1/us/statutes/coverage", {
   headers: { Authorization: "Bearer vq_key_..." },
@@ -143,15 +153,19 @@ console.log("available corpora:", Object.keys(ca.corpora));
 // e.g. ['STATE', 'REGULATION', 'STATE_CONSTITUTION', 'STATE_RULES']
 ```
 
+</CodeGroup>
+
 </Accordion>
 
 For how recently a corpus was refreshed, read the free `GET /boards` (see [Law change alerts](/api-guide/alerts)).
 It carries `lastRetrievedAt` and `cadence` per `(jurisdiction, corpusType)` pair.
 
-## Listing a state's codes
+### Listing a state's codes
 
 `state=tx` alone searches every Texas code.
 To scope below a jurisdiction, browse its codes with `/us/statutes/divisions` and pass one back as the `code` filter on search.
+
+<Accordion title="Example: list Texas codes">
 
 <CodeGroup>
 
@@ -176,13 +190,27 @@ for node in resp.json()["divisions"]:
 
 </CodeGroup>
 
+</Accordion>
+
 Each node's `identifier` is what `code` on `POST /us/statutes/search` takes.
 To drill further, pass it back to `/us/statutes/divisions` (`corpusType=STATE&state=tx&code=tx_pe` returns that code's chapters) until `isLeaf` is true, where each node carries an `actId`.
 
-Browse supports the tokens with `browsable: true` in the coverage legend (listed on [Corpus types](/api-guide/concepts/corpus-types#tokens)).
+Browse supports the tokens with `browsable: true` in the coverage legend (listed on [Corpus types](/api-guide/concepts/corpus-types#the-tokens)).
 Reach the rest with `/us/statutes/search`.
 
 ## Related
 
-- [Corpus types](/api-guide/concepts/corpus-types): the corpusType tokens and how to pair them with a state.
-- [API Coverage](/api-guide/coverage): the jurisdiction matrix with current counts.
+<CardGroup cols={2}>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    The corpusType tokens and how to pair them with a state.
+  </Card>
+  <Card title="API Coverage" href="/api-guide/coverage">
+    The jurisdiction matrix and headline figures.
+  </Card>
+  <Card title="How search works" href="/api-guide/concepts/search">
+    Scope a search with state and corpusType.
+  </Card>
+  <Card title="Law change alerts" href="/api-guide/alerts">
+    Watch a jurisdiction for changes.
+  </Card>
+</CardGroup>

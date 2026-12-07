@@ -3,60 +3,95 @@ title: "US legislative history"
 description: "The Congressional Record from 1789, committee reports, CRS reports, governor orders and more: what we hold and how to search it"
 ---
 
-{/* Live since 2026-12-07. Counts measured 2026-12-08 from GET /us/legislative-history/sources; re-measure before changing them. Sources listed under "Being added" are collected but not served: move a row up only when /sources lists it. */}
+Legislative history is the record of why a law says what it says.
+It holds what members said in debate, what a committee reported and what research analysts wrote.
+Lawyers use it to show a law's intent and to answer "what did Congress mean".
 
-Legislative history is the record of why a law says what it says: what members said on the floor, what a committee reported, and what the analysts wrote.
-It is how you read a statute's intent and answer "what did Congress mean".
+<Columns cols={3}>
+  <Card title="1.1M+" icon="file-lines">documents across 9 sources</Card>
+  <Card title="1789 to today" icon="calendar">the Congressional Record and its predecessors</Card>
+  <Card title="Cited law" icon="link">start from a bill, public law, U.S. Code section or CFR part</Card>
+</Columns>
 
-We collect it from public sources, split it into searchable passages, and link each document to the bills, public laws, U.S. Code sections and CFR parts it names.
-You can:
+## What you can do
 
-- search the text of every source at once, or of one source, congress, chamber, state or date range,
-- fetch a document with its metadata and its full text,
-- go from a bill, a public law, a U.S. Code section or a CFR part to every document that cites it, with the `references` filter.
+- Search the text of every source at once, or of one source, congress, chamber, state or date range.
+- Read a document with its metadata and full text.
+- Start from a [bill](/api-guide/bills), a public law, a U.S. Code section or a CFR part and list every document that cites it.
 
-Prices are in [Credits](#credits) below.
+Prices are in [Charges](#charges) below.
 
-## What the set holds
+## Coverage
 
-`GET /us/legislative-history/sources` lists the sources served today, with their counts and date ranges.
+Documents are split into searchable passages and linked to the bills, public laws, U.S. Code sections and CFR parts they name.
+Counts below were measured on December 8, 2026.
+
+
+| Source (`sources` code) | What it is | Years | Documents |
+|---|---|---|---:|
+| Congressional Record, daily edition (`crec`) | Floor speeches, bill introductions, Extensions of Remarks and the Daily Digest | 1994 to today | 912,780 |
+| Early congressional debates (`crecb`) | The Annals of Congress, Register of Debates and Congressional Globe, one document per printed page | 1789 to 1872 | 137,893 |
+| Committee reports and prints (`crpt`) | House and Senate committee reports and committee prints | 1995 to today | 21,720 |
+| CRS reports (`crs`) | Congressional Research Service reports, each version its own document | 1971 to today | 23,699 |
+| Governor executive orders (`governor_eos`) | Orders from 46 governors' offices | 1918 to today | 28,689 |
+| Licensing board orders (`licensing_boards`) | Disciplinary orders of professional licensing boards in 7 states | 1994 to today | 32,977 |
+| Ethics and discipline decisions (`ethics_discipline`) | Judicial conduct and attorney discipline decisions in 5 states | 1982 to today | 2,141 |
+| Court forms (`court_forms`) | Federal and state court forms | 1970 to today | 982 |
+| Military justice decisions (`military_justice`) | Decisions of the service courts of criminal appeals | 1969 to today | 80 |
+
+The last five rows are the long-tail sources, described on the [long-tail page](/api-guide/coverage/long-tail-sources).
+The free [`GET /us/legislative-history/sources`](#list-the-sources) route lists the sources served today with their counts and date ranges.
 A source code it does not list is rejected with a 422 that names the served ones.
 
-| Source | What it is | Years | Documents | Text |
-|---|---|---|---:|---|
-| `crec` | The daily Congressional Record: floor speeches, bill introductions, Extensions of Remarks, the Daily Digest. One document per granule | 1977 to today | 912,780 | Born digital |
-| `crecb` | The debates of Congress before 1873: the Annals of Congress, the Register of Debates and the Congressional Globe. One document per printed page | 1789 to 1872 | 137,893 | Scanned, OCR |
-| `crpt` | House and Senate committee reports and committee prints | 1995 to today | 21,720 | Born digital |
-| `crs` | Congressional Research Service reports, each version its own document | 1993 to today | 14,293 | Born digital |
-| `governor_eos` | State governors' executive orders | Varies by state | 28,689 | Text, some scanned |
-| `licensing_boards` | State licensing board orders and decisions | Varies by state | 42,131 | Text |
-| `ethics_discipline` | State ethics commission and attorney discipline decisions | Varies by state | 2,141 | Text |
-| `military_justice` | Decisions of the service courts of criminal appeals | 1969 to today | 80 | Text |
-| `court_forms` | Federal and state court forms | Varies | 982 | Text |
+### Not served yet
 
-The long-tail sources (governor orders, licensing boards, ethics and discipline, military justice, court forms) are described on the [long-tail page](/api-guide/coverage/long-tail-sources).
+- Congressional hearings
+- The bound Congressional Record from 1873 on
+- Presidential documents such as executive orders and proclamations
+- Treaty documents and Senate executive reports
+- State bill analyses and fiscal notes
+- Utility commission and administrative law judge orders
 
-### Being added
-
-These are collected and are being loaded.
-They are not served yet, and a search that names them is a 422 until `/sources` lists them.
-
-| Source | What it is |
-|---|---|
-| `chrg` | Congressional hearings |
-| `crecb` (bound Record) | The bound Congressional Record from 1873 on, joining the pre-1873 debates under the same code |
-| `presidential` | Executive orders, proclamations, memoranda and other presidential documents |
-| `treaties` | Treaty documents sent to the Senate, Senate executive reports and treaty status records |
-| `state_analyses` | State bill analyses, fiscal notes and committee reports |
-
-### Detail
+### Source notes
 
 - **Daily Record.** One document per granule: a speech, a section of business, an extension of remarks. `crCitation` is the Record cite, for example `172 Cong. Rec. H6395`. `speakers` lists the members who speak in the granule.
-- **Debates before 1873.** These are scanned pages with OCR text. Each page's date is read from its printed running head; `metadata._load.date_precision` is `day`, or `month` when the head names only the month. Title pages and indexes have no date. Quote from the page image when the exact words matter.
-- **Reports and prints.** Conference reports are flagged. House, Senate and joint prints are included.
+- **Debates before 1873.** These are scanned pages. Each page's date is read from its printed running head; `metadata._load.date_precision` is `day`, or `month` when the head names only the month. Title pages and indexes have no date. Quote from the page image when the exact words matter.
+- **Reports and prints.** Conference reports are flagged. House, Senate and joint prints are included. Some report numbers have a record but no published text: they are served with their metadata and `textQuality` `metadata_only`, and have no passages.
+- **Exact identifiers.** A `query` that names a Record cite (`168 Cong. Rec. S5148`), a CRS number (`RL33865`) or a report number (`H. Rept. 117-123`) returns that document first, without a score or snippet, and says so in `notes`.
 - **CRS.** Each version of a report is its own document, dated. A CRS report is analysis, not law.
 
-## Fields on every document
+### Limits
+
+- **Scanned era.** The pre-1873 debates and some state documents are scans. Their machine-read text has errors, especially in columns, tables and small print. `textQuality` says which. Quote from the official copy when the exact words matter.
+- **Stubs.** Some documents have a title and metadata and no body. They are marked `stub` or `metadata_only`.
+- **Analysis is not law.** CRS reports, state analyses and committee reports interpret the law and do not bind a court. Floor statements are one member's view.
+- **Dates.** A report's `date` is the date it was issued. Check `dateKind`.
+
+## How fresh it is
+
+The daily Congressional Record appears the next morning.
+Committee reports refresh weekly and CRS reports daily to weekly.
+The pre-1873 debates are complete.
+A refresh adds new documents.
+When a source replaces a document, the older one is marked `superseded` and kept, and nothing is deleted.
+
+## For developers
+
+All requests take `Authorization: Bearer vq_key_...`. Prices are in [credits](/api-guide/authentication), 1 credit = $0.01.
+
+### Endpoints
+
+| Endpoint | What it does | Credits |
+|---|---|---:|
+| `POST /us/legislative-history/search` | Searches the text of one or more sources, and finds documents by what they cite | 4 per call, +6 per row with `includeText` |
+| `GET /us/legislative-history/documents/{source}/{docId}` | One document with its metadata, links and a page of its passages | 6, or 2 with `fields=metadata` |
+| `GET /us/legislative-history/sources` | Lists the sources with their coverage | Free |
+
+The hosted [MCP server](/integrations/mcp/vaquill) exposes search and document fetch as the tools `search_legislative_history` and `get_legislative_history_document`.
+
+### Fields on every document
+
+<Accordion title="All document fields">
 
 Search and document responses return these fields on each document row.
 
@@ -65,14 +100,14 @@ Search and document responses return these fields on each document row.
 | `source` | `crec` | One of the source codes above |
 | `docId` | `CREC-2026-12-01-pt1-PgH6395-3` | The publisher's id for the document |
 | `jurisdiction` | `us`, `tx` | `us` for federal, a lowercase state code for state sources |
-| `docType` | `speech` | `speech`, `hearing`, `report`, `print`, `executive_order`, `proclamation`, `fiscal_note`, `bill_analysis`, `treaty_doc` and others, depending on the source |
+| `docType` | `speech` | `speech`, `report`, `print` and others, depending on the source |
 | `title` | | The document's title |
-| `date` | `2024-03-12` | The date the source treats as primary |
-| `dateKind` | `issued` | `issued`, `held`, `signed`, `filed` or `published` |
+| `date` | `2026-12-01` | The date the source treats as primary |
+| `dateKind` | `issued` | `issued`, `signed`, `filed` or `published` |
 | `congress` | `119` | Federal documents |
 | `chamber` | `house` | `house`, `senate` or `joint` |
 | `session` | | The session of Congress or of the legislature |
-| `committees` | `["Committee on Commerce, Science, and Transportation"]` | The committees, agencies or legislatures, as a list |
+| `committees` | `["hsii00", "ssev00"]` | The committees, agencies or legislatures, as a list. The Record carries committee codes |
 | `url` | | The official page |
 | `textQuality` | `born_digital` | `born_digital`, `ocr_tesseract`, `stub` or `metadata_only` |
 | `familyId` | | Ties the versions of one work together |
@@ -83,18 +118,16 @@ Rows also carry typed fields lifted out of `metadata` when the source records th
 | Field | Sources |
 | --- | --- |
 | `crCitation`, `speakers` | Congressional Record |
-| `witnesses`, `members` | Hearings |
 | `reportNumber` | Committee reports |
 | `crsProductNumber`, `crsVersionDate` | CRS reports |
-| `executiveOrderNumber` | Presidential documents, governor orders |
-| `signedDate` | Presidential documents, governor orders |
-| `docketNumber`, `orderNumber` | PUC and ALJ orders |
+| `executiveOrderNumber` | Governor orders |
+| `signedDate` | Governor orders |
 | `formNumber` | Court forms |
 | `respondent`, `disposition` | Ethics and discipline |
-| `actYear` | Uniform acts |
-| `billNumbers` | Committee reports, hearings, state bill analyses, uniform acts |
+| `billNumbers` | Committee reports |
 | `committees` | Every source that names a committee or body |
-Search rows add `snippet` (relevance searches), `passageSeq` and `score`, `links` (up to 25 of the document's links), `matchedReferences` (which of your requested references the document cites), and `text` when you send `includeText`.
+
+Search rows add `id`, `corpus` and `citation`, `snippet` (relevance searches), `passageSeq` and `score`, `links` (up to 25 of the document's links), `matchedReferences` (which of your requested references the document cites), and `text` when you send `includeText`.
 A field with no value is `null`.
 
 `GET /us/legislative-history/documents/{source}/{docId}` adds `body`, `bodyCodes`, `textFormat`, `fetchedAt`, `metadata` and all `links` (up to 500), and with the full text, `passages` and `nextPassageCursor`.
@@ -104,14 +137,12 @@ A field with no value is `null`.
 Examples by source:
 
 - **Record granules:** the Record citation (volume and page), the section, the speakers (with member id, party, state and role), the committees, the recorded votes (yeas, nays, result), the bills and amendments named.
-- **Hearings:** the committee, the witnesses with their affiliations, the members, the hearing citation, the serial number, the held date, and for events the related bills, nominations and treaties. Video is recorded as a link only.
 - **Reports and prints:** the report citation (for example "H. Rept. 118-1"), the committee, the report number, the actions, the public law it became, the serial set number.
 - **CRS:** the product number, content type, authors, topics, summary, publication and update dates, and the list of earlier versions.
-- **Presidential:** the document number, the executive order or proclamation number, the signing and publication dates, the Federal Register citation and pages, the agencies, the CFR parts named, and the amends, revokes and supersedes relations.
-- **Treaties:** the transmittal date, the Congress, the parties, the subject, the date in force, the action history and the resolution of advice and consent.
-- **State analyses:** the kind (analysis, fiscal note, memo, committee report), the bill, the chamber, the committee, the version, the author and the dates.
 
-## How documents link to law
+</Accordion>
+
+### How documents link to law
 
 Every document lists the things it points to.
 The links are read from the text and the publisher's metadata and stored in a normalized form.
@@ -129,107 +160,59 @@ The links are read from the text and the publisher's metadata and stored in a no
 | `executive_order` | | |
 | `member`, `committee` | | Member and committee ids from the publisher |
 
-Each link row has `kind`, `value` and, when the target exists in our own data, a `targetRef` (a statute section id, a bill id, a session law id or a case id).
-Links to a bill, a public law, a U.S. Code section or a CFR part let you start from the law and list every hearing, report, floor speech, CRS report and presidential statement that mentions it.
+Each link row has `kind` and `value`.
+When the target exists in our own data, it also has a `targetRef` (a statute section id, a bill id, a session law id or a case id).
+Links to a bill, a public law, a U.S. Code section or a CFR part let you start from the law and list every report, floor speech and CRS report that mentions it.
 
 Not every document has every kind.
-Hearings and Record granules carry bills, statutes and public laws.
+Record granules carry bills, statutes and public laws.
 Reports and prints carry bills and laws.
 CRS reports carry the bills and public laws the publisher lists, and citations in the body are not yet extracted.
 Court forms, governor orders and the other sources on the [long-tail page](/api-guide/coverage/long-tail-sources) are separate.
 
-## The endpoints
-
-| Endpoint | What it does | Credits |
-|---|---|---:|
-| `POST /us/legislative-history/search` | Searches the text of one or more sources, and finds documents by what they cite | 4 per call, +6 per row with `includeText` |
-| `GET /us/legislative-history/documents/{source}/{docId}` | One document with its metadata, links and a page of its passages | 6, or 2 with `fields=metadata` |
-| `GET /us/legislative-history/sources` | Lists the sources with their coverage | Free |
-
-All requests take `Authorization: Bearer vq_key_...`.
-The MCP server exposes search and document fetch as the tools `search_legislative_history` and `get_legislative_history_document`.
-
-## Search
+### Search
 
 `POST /us/legislative-history/search` finds passages that match your words and returns the best passage of each document.
 It also starts from a law: put a bill, a public law, a U.S. Code section or a CFR part in `references` and it lists the documents that cite it.
 Send `query`, `references`, or both.
-Unknown body fields are rejected.
+Other common filters are `sources`, `congress`, `chamber`, `state`, `dateFrom`, `dateTo`, `sort` and `limit`. Unknown body fields are rejected.
 
-| Field | Type and limits | Meaning |
-|---|---|---|
-| `query` | string, 1 to 500 characters | The words to match, any of them, best matches first. A quoted phrase must match as written. Required unless `references` is given |
-| `references` | object | Documents that cite any of the values given. At most 20 values in total. See below |
-| `sources` | list of source codes | Default: every source |
-| `docTypes` | list of strings | Narrow by document type, for example `["hearing"]` |
-| `jurisdiction` | list of strings | `US` or state codes |
-| `congress` | list of integers | Federal sources, for example `[117, 118]` |
-| `chamber` | `house`, `senate` or `joint` | |
-| `committee` | string, up to 200 characters | Committee, agency or legislature name contains this text, or a committee code |
-| `dateFrom`, `dateTo` | ISO date, inclusive | Date range on `date`. `dateFrom` after `dateTo` is a 422 |
-| `updatedSince` | ISO date | Only documents our collectors last saw on or after this date |
-| `includeNonCanonical` | boolean, default `false` | Also return superseded copies and versions |
-| `includeText` | boolean, default `false` | Return the full matched passage as `text`, 6 credits per row. Needs `query` |
-| `sort` | `relevance`, `date_desc` or `date_asc` | Default `relevance` with a `query`, `date_desc` without. `relevance` with no `query` is a 422 |
-| `groupBy` | `source` | Adds `groups`, the count of matching documents per source |
-| `limit` | integer, 1 to 50, default 20 | Rows per page |
-| `cursor` | string, up to 300 characters | `nextCursor` of the previous page |
+<Accordion title="All search request fields">
+
+| Parameter | Meaning |
+|---|---|
+| `query` | The words to match, any of them, best matches first. A quoted phrase must match as written. Required unless `references` is given. Type: string, 1 to 500 characters. |
+| `references` | Documents that cite any of the values given. At most 20 values in total. See below. Type: object. |
+| `sources` | Default: every source. Type: list of source codes. |
+| `docTypes` | Narrow by document type, for example `["speech"]`. Type: list of strings. |
+| `jurisdiction` | Lower case: `us` or a state code such as `tx`. Type: list of strings. |
+| `state` | State sources: narrow to these states. Type: list of strings. |
+| `congress` | Federal sources, for example `[117, 118]`. Type: list of integers. |
+| `chamber` |  Type: `house`, `senate` or `joint`, in any case. |
+| `committee` | Committee, agency or legislature name contains this text, or a committee code. Type: string, up to 200 characters. |
+| `dateFrom`, `dateTo` | Date range on `date`. `dateFrom` after `dateTo` is a 422. Type: ISO date, inclusive. |
+| `updatedSince` | Only documents our collectors last saw on or after this date. Type: ISO date. |
+| `includeNonCanonical` | Also return superseded copies and versions. Type: boolean, default `false`. |
+| `includeText` | Return the full matched passage as `text`, 6 credits per row. Needs `query`. Type: boolean, default `false`. |
+| `sort` | Default `relevance` with a `query`, `date_desc` without. `relevance` with no `query` is a 422. Type: `relevance`, `date_desc` or `date_asc`. |
+| `groupBy` | Adds `groups`, the count of matching documents per source. Type: `source`. |
+| `limit` | Rows per page. Type: integer, 1 to 50, default 20. |
+| `cursor` | `nextCursor` of the previous page. Type: string, up to 300 characters. |
+
+</Accordion>
 
 `references` takes four lists, each optional:
 
-| Key | Example | Meaning |
-|---|---|---|
-| `bill` | `["H.R. 1234"]` | A bill, as used by [bills](/api-guide/bills) |
-| `publicLaw` | `["118-5"]` | A public law, `118-5` or `Pub. L. 118-5` |
-| `usc` | `["42 U.S.C. 1983"]` | A U.S. Code section |
-| `cfr` | `["40 CFR 60"]` | A CFR part |
-
-```bash
-curl -X POST https://api.vaquill.ai/api/v1/us/legislative-history/search \
-  -H "Authorization: Bearer vq_key_..." \
-  -H "Content-Type: application/json" \
-  -d '{"query": "net neutrality", "sources": ["chrg"], "congress": [118], "groupBy": "source", "limit": 2}'
-```
-
-```json
-{
-  "results": [
-    {
-      "source": "chrg",
-      "docId": "CHRG-118shrg00000",
-      "title": "Example hearing title",
-      "docType": "hearing",
-      "date": "2024-03-12",
-      "dateKind": "held",
-      "jurisdiction": "US",
-      "congress": 118,
-      "chamber": "senate",
-      "committees": ["Committee on Commerce, Science, and Transportation"],
-      "url": "https://www.govinfo.gov/...",
-      "textQuality": "born_digital",
-      "isCanonical": true,
-      "snippet": "...the net neutrality rules adopted in ...",
-      "passageSeq": 41,
-      "score": 14.2,
-      "witnesses": ["Example Witness"],
-      "links": [{ "kind": "bill", "value": "s1234", "targetRef": "us-118-s-1234" }]
-    }
-  ],
-  "count": 1,
-  "limit": 2,
-  "nextCursor": "eyJzIjoicmVsZXZhbmNlIiwibyI6Mn0",
-  "groups": [{ "source": "chrg", "count": 37 }],
-  "notes": [],
-  "creditsConsumed": 4,
-  "processingTimeMs": 38
-}
-```
-
-The example is illustrative: the ids and values are placeholders.
-`nextCursor` is absent on the last page.
-A bad `cursor` is a 422 and is not charged.
+| Key | Meaning |
+|---|---|
+| `bill` | A bill, as used by [bills](/api-guide/bills). Accepted forms: `H.R. 5376`, `hr5376`, `117-hr-5376` and `us1:federal/bills/117/hr5376`. A bill with no congress in it uses the `congress` filter, or every congress when there is none. Example: `["H.R. 5376"]`. |
+| `publicLaw` | A public law, `118-5` or `Pub. L. 118-5`. Example: `["118-5"]`. |
+| `usc` | A U.S. Code section. Example: `["42 U.S.C. 1983"]`. |
+| `cfr` | A CFR part. Example: `["40 CFR 60"]`. |
 
 To list every document that cites a public law, newest first, send only `references`:
+
+<Accordion title="Example: list every document that cites a public law">
 
 ```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/legislative-history/search \
@@ -238,94 +221,189 @@ curl -X POST https://api.vaquill.ai/api/v1/us/legislative-history/search \
   -d '{"references": {"publicLaw": ["118-5"]}, "groupBy": "source"}'
 ```
 
+```json
+{
+  "results": [
+    {
+      "source": "crec",
+      "docId": "CREC-2026-12-01-pt1-PgH6395-3",
+      "title": "SURVIVOR JUSTICE TAX PREVENTION ACT",
+      "date": "2026-12-01",
+      "dateKind": "issued",
+      "docType": "speech",
+      "jurisdiction": "us",
+      "congress": 119,
+      "chamber": "house",
+      "committees": [
+        "hsii00",
+        "ssev00"
+      ],
+      "url": "https://www.govinfo.gov/content/pkg/CREC-2026-12-01/html/CREC-2026-12-01-pt1-PgH6395-3.htm",
+      "textQuality": "born_digital",
+      "isCanonical": true,
+      "crCitation": "172 Cong. Rec. H6395",
+      "speakers": [
+        "Bruce Westerman",
+        "Jared Huffman"
+      ],
+      "links": [
+        {
+          "kind": "bill",
+          "value": "us1:federal/bills/119/hr2347",
+          "targetRef": "us1:federal/bills/119/hr2347"
+        },
+        {
+          "kind": "bill",
+          "value": "us1:federal/bills/119/hres1678",
+          "targetRef": "us1:federal/bills/119/hres1678"
+        },
+        {
+          "kind": "public_law",
+          "value": "Pub. L. 118-5",
+          "targetRef": null
+        }
+      ],
+      "matchedReferences": [
+        {
+          "kind": "public_law",
+          "value": "Pub. L. 118-5",
+          "targetRef": null
+        }
+      ]
+    }
+  ],
+  "count": 20,
+  "limit": 20,
+  "hasMore": true,
+  "nextCursor": "eyJzIjoiZGF0ZV9kZXNjIiwiZCI6IjIwMjYtMDEtMjIiLCJpIjoxMzc2MDQ2fQ",
+  "groups": [
+    {
+      "source": "crec",
+      "count": 89
+    },
+    {
+      "source": "crpt",
+      "count": 39
+    }
+  ],
+  "notes": [],
+  "creditsConsumed": 4,
+  "processingTimeMs": 982.2
+}
+```
+
+</Accordion>
+
+The response is shortened here: one of the 20 rows is shown, and its `committees`, `speakers` and `links` lists are cut.
+Search rows carry `hasMore`, and `nextCursor` is present while there are more rows.
+Pass `nextCursor` back as `cursor` for the next page, as in [Pagination](/api-guide/pagination).
+`hasMore` is `false` on the last page, and a bad `cursor` is a 422 and is not charged.
+
 Each row's `matchedReferences` says which of your references that document cites.
 Combine `query` and `references` to search the text of only the documents that cite the law.
+A `query` plus a reference cited by more than 5,000 documents is a 422, so narrow the references or add filters.
 
-## Fetch a document
+### Fetch a document
 
 `GET /us/legislative-history/documents/{source}/{docId}` returns the metadata, all the links and a page of passages in `document`, with a `nextPassageCursor` when there is more.
 Pass `fields=metadata` to drop the passages (the default is `full`).
 To read the rest of the text, repeat the call with `passageCursor` set to the last `nextPassageCursor`; each call is billed as a full document call.
 A document's text is its passages in `seq` order; passages are about 2,000 to 4,000 characters and break on paragraph or page boundaries.
 Passages from the bound Record and other scanned sources carry `pageStart` and `pageEnd`, the printed page.
-For floor and hearing sources (`crec`, `crecb`, `chrg`) a passage's `speaker` is its heading.
+For floor sources (`crec`, `crecb`) a passage's `speaker` is its heading.
 
-| Parameter | Limits | Meaning |
-|---|---|---|
-| `fields` | `full` or `metadata`, default `full` | `metadata` returns no passages |
-| `passageLimit` | 1 to 200, default 50 | Passages per call |
-| `passageCursor` | string, up to 200 characters | `nextPassageCursor` of the previous call |
+| Parameter | Meaning |
+|---|---|
+| `fields` | `metadata` returns no passages. Limits: `full` or `metadata`, default `full`. |
+| `passageLimit` | Passages per call. Limits: 1 to 200, default 50. |
+| `passageCursor` | `nextPassageCursor` of the previous call. Limits: string, up to 200 characters. |
+
+<Accordion title="Example: fetch one Congressional Record document">
 
 ```bash
-curl "https://api.vaquill.ai/api/v1/us/legislative-history/documents/chrg/CHRG-118shrg00000?passageLimit=2" \
+curl "https://api.vaquill.ai/api/v1/us/legislative-history/documents/crec/CREC-2014-07-09-pt1-PgH5887-3?passageLimit=2" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
 ```json
 {
   "document": {
-    "source": "chrg",
-    "docId": "CHRG-118shrg00000",
-    "title": "Example hearing title",
-    "docType": "hearing",
-    "date": "2024-03-12",
-    "dateKind": "held",
-    "congress": 118,
-    "chamber": "senate",
-    "committees": ["Committee on Commerce, Science, and Transportation"],
+    "source": "crec",
+    "docId": "CREC-2014-07-09-pt1-PgH5887-3",
+    "title": "SUPPORTING KNOWLEDGE AND INVESTING IN LIFELONG SKILLS ACT",
+    "docType": "speech",
+    "date": "2014-07-09",
+    "dateKind": "issued",
+    "jurisdiction": "US",
+    "congress": 113,
+    "chamber": "house",
     "textQuality": "born_digital",
-    "witnesses": ["Example Witness"],
-    "links": [{ "kind": "bill", "value": "s1234", "targetRef": "us-118-s-1234" }],
+    "crCitation": "160 Cong. Rec. H5887",
+    "textFormat": "txt",
+    "committees": [
+      "hsed00",
+      "sshr00",
+      "hsap00",
+      "ssap00"
+    ],
+    "speakers": [
+      "John Kline",
+      "John F. Tierney"
+    ],
+    "links": [
+      {
+        "kind": "bill",
+        "value": "us1:federal/bills/113/hr798",
+        "targetRef": "us1:federal/bills/113/hr798"
+      },
+      {
+        "kind": "bill",
+        "value": "us1:federal/bills/113/hr803",
+        "targetRef": "us1:federal/bills/113/hr803"
+      }
+    ],
     "passages": [
-      { "seq": 0, "text": "..." },
-      { "seq": 1, "heading": "STATEMENT OF ...", "speaker": "STATEMENT OF ...", "text": "..." }
+      {
+        "seq": 0,
+        "pageStart": 5887,
+        "pageEnd": 5887,
+        "heading": null,
+        "speaker": null,
+        "text": "[Congressional Record Volume 160, Number 106 (Wednesday, July 9, 2014)]\n[House]\n[Pages H5887-H5971]\nFrom the Congressional Record Online through the Government..."
+      },
+      {
+        "seq": 1,
+        "pageStart": 5887,
+        "pageEnd": 5887,
+        "heading": "TITLE I--WORKFORCE DEVELOPMENT ACTIVITIES",
+        "speaker": "TITLE I--WORKFORCE DEVELOPMENT ACTIVITIES",
+        "text": "Chapter 3--Adult and Dislocated Worker Employment and Training \n                               Activities\n\nSec. 131. General authorization.\nSec. 132. State allo..."
+      }
     ],
     "nextPassageCursor": "eyJvIjoyfQ"
   },
-  "notes": [],
   "creditsConsumed": 6,
-  "processingTimeMs": 21
+  "processingTimeMs": 629.9
 }
 ```
 
-An unknown document is a 404 and is refunded.
-A bad `passageCursor` is a 422 and is not charged.
+</Accordion>
 
-## List the sources
+The response is shortened: `speakers`, `links` and the passage text are cut, and the metadata, `body` and `bodyCodes` fields are left out.
+A page past the last passage is a 422 and is not charged.
+
+An unknown document is a 404 and is refunded.
+A `passageCursor` past the last passage, or a bad one, is a 422 and is not charged.
+
+### List the sources
 
 `GET /us/legislative-history/sources` is free.
 It takes no parameters and returns `results`, one row per served source, with `source`, `name`, `level`, `documentCount`, `dateMin`, `dateMax` and `jurisdictions`.
 
-## Refresh
-
-| Source | Cadence |
-|---|---|
-| `crec` | Daily. The Record for a day appears the next morning |
-| `chrg` | Weekly. Hearings appear months after they are held |
-| `crpt` | Weekly |
-| `crs` | Daily to weekly |
-| `presidential` | Daily for the Federal Register and the compilations. The 1937 to 2017 index is complete and does not change |
-| `treaties` | Weekly |
-| `crecb` | None. No bound volumes are published after 2018 |
-| `state_analyses` | Daily during a state's session, monthly otherwise |
-
-A refresh adds new documents.
-When a source replaces a document, the older one is marked `superseded` and kept.
-Nothing is deleted.
-
-## Credits
-
-1 credit = $0.01.
-
-| Call | Credits |
-|---|---:|
-| `POST /us/legislative-history/search`, per call | 4 |
-| `POST /us/legislative-history/search` with `includeText`, per row returned with text | +6 |
-| `GET /us/legislative-history/documents/{source}/{docId}`, with passages | 6 |
-| `GET /us/legislative-history/documents/{source}/{docId}` with `fields=metadata` | 2 |
-| `GET /us/legislative-history/sources` | 0 |
+### Charges
 
 Every response reports `creditsConsumed`.
+Prices are in the [endpoint table](#endpoints).
 These are refunded:
 
 - A search or document call that fails with a 500, or a 503 when the database is unavailable or the query times out.
@@ -336,20 +414,29 @@ These are refunded:
 A search page past the last result returns nothing and is still charged as a page.
 A malformed cursor, an invalid parameter or a rejected reference is a 422 and is never charged.
 
-## Limits
+### Errors
 
-- **Scanned era.** The bound Record before 1999, the pre-1873 debates, older hearings and some state analyses are scans. Their text is the publisher's text layer or our own OCR, and `textQuality` says which. OCR text has errors, especially in columns, tables and small print. Quote from the page image or the official copy when the exact words matter.
-- **Stubs.** Some documents have a title and metadata and no body, because the publisher has not posted the text. They are marked `stub` or `metadata_only`.
-- **Audio and video.** Hearing and meeting video is recorded as a link in the metadata. We do not serve audio or video.
-- **Not collected.** State sites that block automated access are skipped. Some states have no analyses online.
-- **Analysis is not law.** CRS reports, state analyses and committee reports interpret the law and do not bind a court. Floor statements are one member's view.
-- **Dates.** A hearing's `date` is the date it was held. A report's is the date it was issued. Check `dateKind`.
-- **Counts.** Counts on this page were measured on 2026-12-08. `/sources` has the current ones.
+| Status | Meaning |
+|---|---|
+| 404 | An unknown document. Refunded |
+| 422 | A malformed cursor, an invalid parameter, a rejected reference, a `dateFrom` after `dateTo`, a source code we do not serve, a `query` plus a reference cited by more than 5,000 documents, or a page past the last passage. Not charged |
+| 500, 503 | A failure on our side, a database that is unavailable or a query that times out. Refunded |
+
+Codes and retry rules are in [Errors](/api-guide/errors).
 
 ## Related
 
-- [Legislative bills](/api-guide/bills)
-- [Federal coverage](/api-guide/coverage/federal)
-- [Treaty coverage](/api-guide/coverage/treaties)
-- [Long-tail sources](/api-guide/coverage/long-tail-sources)
-- [Status and currency](/api-guide/concepts/status-and-currency)
+<CardGroup cols={2}>
+  <Card title="Legislative bills" icon="file-lines" href="/api-guide/bills">
+    The bills these documents discuss.
+  </Card>
+  <Card title="Federal coverage" icon="landmark" href="/api-guide/coverage/federal">
+    The U.S. Code and CFR that documents cite.
+  </Card>
+  <Card title="Long-tail sources" icon="folder-open" href="/api-guide/coverage/long-tail-sources">
+    Governor orders, board orders and court forms.
+  </Card>
+  <Card title="US rulemaking" icon="gavel" href="/api-guide/rulemaking">
+    Follow a federal rule from plan to final text.
+  </Card>
+</CardGroup>

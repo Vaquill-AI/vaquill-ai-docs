@@ -5,21 +5,25 @@ description: "Search US statutes and fetch a section in a few minutes"
 
 import LivePricing from '/snippets/live-pricing.mdx';
 import CreditsConsumed from '/snippets/credits-consumed.mdx';
+import FreeCredits from '/snippets/free-credits.mdx';
 
-For court decisions, use the [case law quickstart](/api-guide/case-law).
+This guide is for developers. At the end you will have searched US statutes and read the full text of one section.
 
-This guide runs a first search, then fetches one section's full text using the `actId` from the results.
+<Tip>
+  Not a developer? Skip the code and use Vaquill inside Claude, ChatGPT or Gemini through an [MCP connector](/integrations/mcp/vaquill). For court decisions, use the [case law quickstart](/api-guide/case-law).
+</Tip>
 
-Every path is prefixed with `/api/v1` and every request needs an `Authorization: Bearer vq_key_...` header.
+Every path is prefixed with `/api/v1`.
+Every request needs an `Authorization: Bearer vq_key_...` header.
 
 <Steps>
   <Step title="Get an API key">
     Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. See [Authentication](/api-guide/authentication).
 
-    A new account starts with a free signup credit balance, so your first calls need no purchase.
+    <FreeCredits />
     A `401` means the key is missing or invalid. A `402` means the balance is used up. See [Errors](/api-guide/errors).
 
-    Keep the key in an environment variable:
+    Keep the key in an environment variable. Requests use the base URL `https://api.vaquill.ai/api/v1`.
 
     ```bash
     export VAQUILL_API_KEY="vq_key_..."
@@ -27,7 +31,7 @@ Every path is prefixed with `/api/v1` and every request needs an `Authorization:
   </Step>
 
   <Step title="Make your first search">
-    Send a natural language query to `POST /us/statutes/search`. Scope it with `corpusType` and `state` for tighter results.
+    Send a natural language query to `POST /us/statutes/search`. Scope it with [`corpusType`](/api-guide/concepts/corpus-types) and `state` for tighter results.
 
     <CodeGroup>
     ```bash cURL
@@ -77,7 +81,9 @@ Every path is prefixed with `/api/v1` and every request needs an `Authorization:
     ```
     </CodeGroup>
 
-    The sample is trimmed to the first of five results. Each `results` entry has a citation, an excerpt, and links to the official source.
+    Each `results` entry has a citation, an excerpt, and links to the official source.
+
+    <Accordion title="Example response (trimmed to the first of five results)">
 
     ```json
     {
@@ -113,6 +119,8 @@ Every path is prefixed with `/api/v1` and every request needs an `Authorization:
       "creditsConsumed": 4
     }
     ```
+
+    </Accordion>
 
     <Accordion title="Reading count, total and creditsConsumed">
       `count` is the number of results on this page. It is not a corpus-wide match count. Use `hasMore` to decide whether to fetch the next page. See [Pagination](/api-guide/pagination).

@@ -10,9 +10,11 @@ import ChargedCallRule from '/snippets/charged-call-rule.mdx';
 
 {/* Every sample on this page is copied from kotlin/README.md of vaquill-sdks. */}
 
+This page is for developers who want to call Vaquill from Kotlin. At the end you will have made a first call and know how errors, retries, spend limits and paging work.
+
 The Kotlin client is built for coroutines.
 Every call is a `suspend` function, every paginated endpoint is a `Flow`, and every model is a `kotlinx.serialization` data class.
-It covers the statutes, session law, watch, board, credit and pricing operations of the US Data API and targets JVM 11 and newer.
+It covers the statutes, [session law](/api-guide/session-laws), watch, board, credit and pricing operations of the US Data API and targets JVM 11 and newer.
 For shared options and the operations without a method yet, see the [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits).
 
 <Warning>
@@ -40,7 +42,19 @@ Build it locally from the [`kotlin/` directory](https://github.com/Vaquill-AI/va
 
 Source: [`Vaquill-AI/vaquill-sdks`, `kotlin/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/kotlin) on GitHub.
 
-## Quickstart
+## Authenticate
+
+Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. Keys start with `vq_key_`.
+Set it as an environment variable. The client reads it, and requests go to `https://api.vaquill.ai/api/v1`.
+
+```bash
+export VAQUILL_API_KEY="vq_key_..."
+```
+
+The client also accepts the key as an option in code. See the options below.
+See [Authentication](/api-guide/authentication) for key handling.
+
+## First call
 
 ```kotlin
 import ai.vaquill.sdk.VaquillClient
@@ -63,40 +77,7 @@ fun main() = runBlocking {
 
 Create one client and share it across coroutines. Call `close()` (or use `use {}`) when done.
 
-## Configuration
-
-```kotlin
-val client = VaquillClient {
-    apiKey = "vq_key_..."                 // default: $VAQUILL_API_KEY
-    baseUrl = "https://api.vaquill.ai"    // default: $VAQUILL_BASE_URL, then the production URL
-    timeout = Duration.ofSeconds(30)      // per attempt, default 60 s, Duration.ZERO disables it
-    maxRetries = 2                        // default 2
-    defaultHeader("X-Team", "legal-ops")  // names are matched case-insensitively
-    idempotencyKeys = true                // automatic Idempotency-Key on charged calls
-    maxCredits = 100.0                    // client-side spend cap
-    logger = VaquillLogger.system()       // default; VaquillLogger.NONE silences it
-}
-```
-
-Per-call overrides go in `RequestOptions(timeout, maxRetries, idempotencyKey, headers)`, the last parameter of every method.
-`client.withOptions { ... }` makes a copy that shares the transport and the spend total.
-
-`timeout` covers one HTTP attempt, until the whole response body has been read. Each retry gets a fresh budget.
-For very large bodies, raise `timeout` or use `Duration.ZERO`.
-
-Read the status, request id and credits of a call with `withResponse`.
-
-```kotlin
-val r = client.withResponse { statutes.count(state = "wa") }
-println(r.data.count)
-println("${r.statusCode} ${r.requestId} consumed=${r.creditsConsumed} replayed=${r.idempotentReplayed}")
-println(r.rateLimit.remaining)
-```
-
-If the block makes several requests, the last response is reported.
-
-## Errors
-
+## Errors and retries
 Everything the SDK throws extends `VaquillException`.
 
 ```text
@@ -136,7 +117,9 @@ try {
 }
 ```
 
-## Retries and idempotency
+### Retries and idempotency
+
+The [error guide](/api-guide/errors) describes the server side of retries and idempotency.
 
 <RetryRules />
 
@@ -158,13 +141,7 @@ client.statutes.search("trespass", options = RequestOptions(idempotencyKey = "or
 A key must be 16 to 255 visible ASCII characters.
 `ApiResponse.idempotentReplayed` is true when the server replayed a stored answer. A replay is not charged again and not counted by the spend guard.
 
-## Spend guard
-
-`maxCredits` caps what this client, and clients derived from it, will spend.
-When the cap is reached the call throws `SpendGuardExceededException` and nothing is sent.
-Free calls are never blocked. `client.creditsSpent` shows the running total. See [the spend guard](/api-guide/sdks/overview#spend-guard).
-
-## Pagination and batch helpers
+## Pagination
 
 Every paginated endpoint has an `iter...` method returning a `Paginator<T>`, a cold set of `Flow`s.
 
@@ -176,7 +153,7 @@ println("${p.truncated} ${p.stuck}")
 ```
 
 <Warning>
-  Charged endpoints spend credits on every page. Set `maxPages` or `maxItems` unless you mean to read everything.
+  Charged endpoints spend [credits](/api-guide/authentication) on every page. Set `maxPages` or `maxItems` unless you mean to read everything.
 </Warning>
 
 `truncated` is true when a limit cut the result short. `stuck` is true when the server repeated the position it was just sent. The loop then stops.
@@ -198,7 +175,47 @@ Batch helpers de-duplicate, chunk and join the results.
 * `statutes.getSectionsAll(actIds)` sends 50 per call.
 * `sessionLaws.getBatchAll(ids)` sends 200 per call.
 
-## Webhooks
+## Reference
+
+### Configuration
+
+```kotlin
+val client = VaquillClient {
+    apiKey = "vq_key_..."                 // default: $VAQUILL_API_KEY
+    baseUrl = "https://api.vaquill.ai"    // default: $VAQUILL_BASE_URL, then the production URL
+    timeout = Duration.ofSeconds(30)      // per attempt, default 60 s, Duration.ZERO disables it
+    maxRetries = 2                        // default 2
+    defaultHeader("X-Team", "legal-ops")  // names are matched case-insensitively
+    idempotencyKeys = true                // automatic Idempotency-Key on charged calls
+    maxCredits = 100.0                    // client-side spend cap
+    logger = VaquillLogger.system()       // default; VaquillLogger.NONE silences it
+}
+```
+
+Per-call overrides go in `RequestOptions(timeout, maxRetries, idempotencyKey, headers)`, the last parameter of every method.
+`client.withOptions { ... }` makes a copy that shares the transport and the spend total.
+
+`timeout` covers one HTTP attempt, until the whole response body has been read. Each retry gets a fresh budget.
+For very large bodies, raise `timeout` or use `Duration.ZERO`.
+
+Read the status, request id and credits of a call with `withResponse`.
+
+```kotlin
+val r = client.withResponse { statutes.count(state = "wa") }
+println(r.data.count)
+println("${r.statusCode} ${r.requestId} consumed=${r.creditsConsumed} replayed=${r.idempotentReplayed}")
+println(r.rateLimit.remaining)
+```
+
+If the block makes several requests, the last response is reported.
+
+### Spend guard
+
+`maxCredits` caps what this client, and clients derived from it, will spend.
+When the cap is reached the call throws `SpendGuardExceededException` and nothing is sent.
+Free calls are never blocked. `client.creditsSpent` shows the running total. See [the spend guard](/api-guide/sdks/overview#spend-guard).
+
+### Webhooks
 
 Verify the raw request body, never re-serialised JSON.
 
@@ -219,9 +236,26 @@ println("${event.event} ${event.firedAt} ${event.extra}")
 
 See [Alerts](/api-guide/alerts) for the payload and delivery behavior.
 
-## Versioning
+### Versioning
 
 <ChargedCallRule />
 
 Read the live prices with `client.pricing.get()`, which is free.
 A [Java SDK](/api-guide/sdks/java) also exists. For an endpoint newer than the SDK, use `client.rawRequest(method, path, query, body, charged)`.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Java SDK" icon="code" href="/api-guide/sdks/java">
+    The blocking and async client for the same JVM
+  </Card>
+  <Card title="SDKs overview" icon="book" href="/api-guide/sdks/overview">
+    Options, credit rules and spend guard shared by every client
+  </Card>
+  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
+    The reference client, published on PyPI
+  </Card>
+  <Card title="Alerts" icon="bell" href="/api-guide/alerts">
+    Verify webhook deliveries in your handler
+  </Card>
+</CardGroup>

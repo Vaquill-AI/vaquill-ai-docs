@@ -5,6 +5,18 @@ description: "Every machine-readable error code the Data API returns, with its s
 
 import RetryAfter from '/snippets/retry-after.mdx';
 
+When a request fails, the API says why in a short message and a stable code.
+In plain words, the most common failures are:
+
+- **Your key is wrong** (`invalid_api_key`, `authentication_required`, `api_key_expired`): the key is missing, mistyped, revoked or past its date.
+- **You ran out of credits** (`insufficient_credits`): top up, then send the request again.
+- **You are going too fast** (`rate_limited`): wait a moment and retry.
+- **That item does not exist** (`section_not_found`, `resource_not_found`): check the identifier.
+- **Something in your request is wrong** (`validation_error`, `invalid_query`, `bad_request`): fix the field the message names.
+- **A problem on our side** (`internal_error`, `bad_gateway`, `service_unavailable`): retry after a short delay.
+
+## For developers
+
 Errors from the Data API carry a stable `code` beside the `detail` member.
 Branch on `code`, and fall back to the HTTP status when `code` is absent.
 Treat an unknown code as its HTTP status class.
@@ -29,6 +41,8 @@ For the status table, the `detail` and `errors` shapes and rate limiting, see [E
 
 Every error body has this shape. The `detail` text can differ by endpoint, and a few codes add members of their own.
 
+<Accordion title="Example: a rate limit error">
+
 ```json
 {
   "type": "https://www.vaquill.ai/docs/errors/rate_limited",
@@ -42,10 +56,14 @@ Every error body has this shape. The `detail` text can differ by endpoint, and a
 }
 ```
 
+</Accordion>
+
 ## All codes
 
 The Python SDK (`vaquill`) and the TypeScript SDK use the same class names.
 "By status" means the SDKs pick the class from the HTTP status (see [How the SDKs expose them](#how-the-sdks-expose-them)).
+
+<Accordion title="All codes with status, retry rule and SDK class">
 
 | Code | Status | Retryable | SDK class | Title | What to do |
 |---|---|---|---|---|---|
@@ -79,6 +97,8 @@ The Python SDK (`vaquill`) and the TypeScript SDK use the same class names.
 | [`service_unavailable`](#service_unavailable) | 503 | Yes | `InternalServerError` | Service unavailable | Retry with backoff. Refunded |
 | [`internal_error`](#internal_error) | 500 | Yes | `InternalServerError` | Internal error | Retry with backoff. Refunded |
 
+</Accordion>
+
 ## Retrying
 
 <RetryAfter />
@@ -98,20 +118,21 @@ See [Authentication](/api-guide/authentication) for the header format and key ro
 <a id="authentication_required"></a>
 #### authentication_required
 
-The request carried no credential.
+Your request did not include a key.
+
 Send your key in the `Authorization: Bearer vq_key_...` header.
 
 <a id="invalid_api_key"></a>
 #### invalid_api_key
 
-The key is malformed, unknown or revoked. It is also the default code for any other `401`.
+Your key is wrong. It is malformed, unknown or revoked. It is also the default code for any other `401`.
 Check that the key starts with `vq_key_` and was copied whole.
 If it was revoked, create a new key in the developer dashboard.
 
 <a id="api_key_expired"></a>
 #### api_key_expired
 
-The key is past its expiry date.
+Your key has expired.
 Create a new key and replace the expired one.
 
 <a id="agent_trial_expired"></a>
@@ -139,7 +160,7 @@ The key is valid but lacks the scope this route needs.
 <a id="insufficient_credits"></a>
 #### insufficient_credits
 
-Your credit balance is too low for this call.
+You ran out of credits. Your balance is too low for this call.
 Top up, then send the request again. `GET /credits/balance` is free.
 
 <a id="payment_required"></a>
@@ -151,7 +172,7 @@ Send your API key, or pay in USDC with x402: the `PAYMENT-REQUIRED` header holds
 <a id="rate_limited"></a>
 #### rate_limited
 
-You exceeded the per-key rate window.
+You are sending requests too fast.
 Wait as described under [Retrying](#retrying), then retry.
 
 <a id="quota_exceeded"></a>
@@ -216,14 +237,14 @@ Send `Content-Type: application/json`.
 <a id="section_not_found"></a>
 #### section_not_found
 
-No section matches the identifier you sent.
+That section does not exist. No section matches the identifier you sent.
 The body carries `reason` and `didYouMean`. Read `reason`, and try the candidates in `didYouMean` when present.
 Use search or the hierarchy browse to find the right identifier.
 
 <a id="resource_not_found"></a>
 #### resource_not_found
 
-Nothing has that id. For a watch, board, delivery or change, it can also belong to another account.
+That item does not exist. Nothing has that id. For a watch, board, delivery or change, it can also belong to another account.
 For case law, get valid ids from search, citation lookup or a list endpoint.
 
 <a id="resource_gone"></a>
@@ -292,6 +313,8 @@ If it persists, [contact support](mailto:contact@vaquill.ai) and include the `re
 Both SDKs map the error body to an exception class.
 They pick the class from `code` first and the HTTP status second.
 
+<Accordion title="SDK error fields">
+
 | Information | Python (`vaquill`) | TypeScript |
 |---|---|---|
 | Base for HTTP errors | `APIStatusError` | `APIStatusError` |
@@ -301,6 +324,8 @@ They pick the class from `code` first and the HTTP status second.
 | Wait hint | `retry_after_seconds` | `retryAfterSeconds` |
 | Request id | `request_id` | `requestId` |
 | Legacy members | `detail`, `errors` | `detail`, `errors` |
+
+</Accordion>
 
 `code` and `retryable` are `None` in Python and `null` in TypeScript when the server did not send them.
 
@@ -317,3 +342,20 @@ A code without a class of its own maps by status:
 | `5xx` | `InternalServerError` |
 
 The three idempotency classes share the base class `IdempotencyConflictError`.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Errors and rate limits" href="/api-guide/errors">
+    The error body, status codes and rate limits.
+  </Card>
+  <Card title="Best practices" href="/api-guide/best-practices">
+    Retry and caching habits for production.
+  </Card>
+  <Card title="SDKs" href="/api-guide/sdks/overview">
+    Typed exceptions and automatic retries.
+  </Card>
+  <Card title="Authentication" href="/api-guide/authentication">
+    API keys, credits and plans.
+  </Card>
+</CardGroup>

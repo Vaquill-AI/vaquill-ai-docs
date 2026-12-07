@@ -5,34 +5,39 @@ description: "Connect US legal data to ChatGPT and Codex over MCP. Use the searc
 keywords: ["chatgpt mcp", "chatgpt connector legal", "codex mcp server", "openai apps sdk legal", "deep research connector", "us law chatgpt"]
 ---
 
-The same MCP server that serves Claude also serves ChatGPT and Codex. It uses the same endpoint, credit balance and US legal corpus.
+import FreeCredits from '/snippets/free-credits.mdx';
+
+The same MCP server that serves Claude also serves ChatGPT and Codex. With it connected, ChatGPT can find US [statutes and regulations](/api-guide/coverage) and [case law](/api-guide/case-law), and cite each one to its official source. It uses the same credit balance and US legal corpus.
 
 ## Connect
 
-```
-https://mcp.vaquill.ai/mcp
-```
+<Steps>
+  <Step title="Add a remote MCP server">
+    In ChatGPT or Codex, add a remote MCP server (Streamable HTTP) with this URL:
 
-Add it as a remote MCP server over Streamable HTTP. Leave any API key or header field empty. The endpoint uses OAuth 2.1, so you sign in with your Vaquill AI account.
+    ```
+    https://mcp.vaquill.ai/mcp
+    ```
 
-In Codex and other terminal clients, register it as a remote MCP server the way that client documents, then finish the browser sign-in.
+    In Codex and other terminal clients, register it the way that client documents.
+  </Step>
+  <Step title="Leave the key fields empty">
+    The endpoint uses OAuth 2.1, so there is no API key to paste.
+  </Step>
+  <Step title="Sign in">
+    Sign in with your Vaquill AI account in the browser window that opens, and approve access.
+  </Step>
+</Steps>
 
-This is the US server. India law and case law, and Indian regulatory publications, are separate servers that are not in the ChatGPT directory: add each by its own URL, listed under [India server](/integrations/mcp/vaquill#india-server) and [Regulatory server](/integrations/mcp/vaquill#regulatory-server).
+This is the US server. India law and Indian regulatory publications are separate servers, added by their own URLs. See [India server](/integrations/mcp/vaquill#india-server) and [Regulatory server](/integrations/mcp/vaquill#regulatory-server).
 
-## The search and fetch pair
+## What to ask
 
-Research clients, including ChatGPT deep research and company-knowledge connectors, look for two tools named `search` and `fetch`. This server provides both:
+> "What does 42 U.S.C. 1983 say? Quote the text."
 
-| Tool | Returns |
-| --- | --- |
-| `search` | `{id, title, url}` records across every US corpus, ready to cite |
-| `fetch` | `{id, title, text, url, metadata}` for one section, by `id`, source URL, or a Bluebook citation such as `42 U.S.C. 1983` |
+> "Find the Supreme Court decision at 410 U.S. 113 and list the cases that cite it most."
 
-If your client can call the typed tools, prefer them. `search_us_statutes` filters by jurisdiction, corpus, date and status. The generic pair cannot.
-
-<Warning>
-  `url` is always a non-empty string, because research clients show a citation only when it is present. Every result carries its official government source URL.
-</Warning>
+> "Compare the data breach notice deadlines in California, New York and Texas, with citations."
 
 ## Verify it works
 
@@ -42,27 +47,58 @@ A connected status does not prove the server works. Make one real call. The chea
 
 `list_law_sources` costs 0 credits.
 
-## Costs
+## Credits
 
 Each call is charged against your credit balance.
-The price depends on the tool, and paged tools charge per page.
-`get_credit_usage` is free and returns the price of every tool, your balance and your spend by day and by tool.
+
+<FreeCredits />
+
 `list_law_sources`, `get_credit_usage` and `list_us_courts` are free.
-Each response reports `creditsConsumed`, and a backend failure returns `503` and is refunded.
 
-New accounts include 1,000 free credits. See [pricing](https://www.vaquill.ai/legal-api) and [API coverage](/api-guide/coverage) for the corpora.
+## Troubleshooting
 
-## Other clients
+| Symptom | Fix |
+| --- | --- |
+| 402 on every call | The account is out of credits. Top up in the console |
+| 429 | Rate limited. Honor `Retry-After` |
+| 503 | Backend unavailable. The call was refunded. Retry later |
+| No tools appear | Remove the connector, add it again and finish the sign-in |
+
+## For developers
+
+<AccordionGroup>
+  <Accordion title="The search and fetch pair">
+    Research clients, including ChatGPT deep research and company-knowledge connectors, look for two tools named `search` and `fetch`. This server provides both.
+
+    | Tool | Returns |
+    | --- | --- |
+    | `search` | `{id, title, url}` records across every US corpus, ready to cite |
+    | `fetch` | `{id, title, text, url, metadata}` for one section, by `id`, source URL, or a Bluebook citation such as `42 U.S.C. 1983` |
+
+    If your client can call the typed tools, prefer them. `search_us_statutes` filters by jurisdiction, corpus, date and status. The generic pair cannot.
+
+    `url` is always a non-empty string, because research clients show a citation only when it is present. Every result carries its official government source URL.
+  </Accordion>
+  <Accordion title="Cost details">
+    The price depends on the tool, and paged tools charge per page.
+    `get_credit_usage` is free and returns the price of every tool, your balance and your spend by day and by tool.
+    Each response reports `creditsConsumed`, and a backend failure returns `503` and is refunded.
+    See [pricing](https://www.vaquill.ai/legal-api) and [API coverage](/api-guide/coverage).
+  </Accordion>
+</AccordionGroup>
+
+Questions, a broken call or a credit top-up: [vaquill.ai/support](https://www.vaquill.ai/support).
+
+## Next steps
 
 <CardGroup cols={2}>
   <Card title="Claude" href="/integrations/mcp/claude-connector">
     One-click connector, listed in the Claude directory.
   </Card>
   <Card title="Cursor, VS Code, Windsurf" href="/integrations/mcp/vaquill">
-    API-key setup for editors that do not support OAuth.
+    API-key setup for editors that do not support OAuth, plus every tool.
+  </Card>
+  <Card title="Authentication" href="/api-guide/authentication">
+    Credits, keys and rate limits.
   </Card>
 </CardGroup>
-
-## Support
-
-Questions, a broken call or a credit top-up: [vaquill.ai/support](https://www.vaquill.ai/support).

@@ -5,24 +5,33 @@ description: "Per-jurisdiction coverage of state and territory statutes, regulat
 
 import GoodLawUnknown from '/snippets/good-law-unknown.mdx';
 
-State and territory law for 50 states, DC, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
-One matrix shows what is held for each jurisdiction.
-Pair a `corpusType` filter with `state`:
+This page lists the state and territory law Vaquill holds: statutes, regulations, constitutions, court rules, administrative registers, agency guidance and attorney general opinions.
+It covers 50 states, DC, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
+A matrix shows what is held for each jurisdiction.
+Headline totals as of December 7, 2026: statutes 2.4M+ sections (56 jurisdictions), regulations 1.5M+ (56), court rules 88,000+ (56), constitutions 16,000+ (53).
+
+## For developers
+
+Pair a [`corpusType`](/api-guide/concepts/corpus-types) filter with `state`, and pass a list to `state` to search several jurisdictions in one call.
+
+<Accordion title="Example: search one state's statutes">
 
 ```json
 { "query": "landlord retaliation", "corpusType": "STATE", "state": "ms" }
 ```
 
-Pass a list to `state` to search several jurisdictions in one call.
+</Accordion>
 
 ## Per-jurisdiction matrix
 
-Statutes and Regs are section counts as of 2026-11-07, sorted by statute volume.
+The matrix is as of November 7, 2026, so its section counts are older than the totals above. Statutes and Regs are sorted by statute volume.
 **Yes** means the corpus is held, and a dash means it is not.
 [`GET /us/statutes/coverage`](/api-guide/coverage) returns the live figures.
 Statutes include past editions kept for point-in-time lookups. `statusBreakdown.superseded` in the coverage response gives the split.
-Each column is a `corpusType` filter: Statutes is `STATE`, Regs is `REGULATION`, Const. is `STATE_CONSTITUTION`, Court rules is `STATE_RULES`, Registers is `STATE_REGISTER` and State agency guidance is `STATE_AGENCY_GUIDANCE`.
+Each column is a `corpusType` filter: Statutes is `STATE`, Regs is `REGULATION`, Const. is `STATE_CONSTITUTION`, Court rules is `STATE_RULES`, Registers is the statute-search copy (`STATE_REGISTER`) and State agency guidance is `STATE_AGENCY_GUIDANCE`.
 Federal agency guidance (`AGENCY_GUIDANCE`) is on [Federal agency guidance sources](/api-guide/coverage/agency-guidance).
+
+<Accordion title="Jurisdiction matrix, as of November 7, 2026">
 
 | Jurisdiction | Statutes | Regs | Const. | Court rules | Registers | State agency guidance |
 |---|---|---|---|---|---|---|
@@ -83,6 +92,8 @@ Federal agency guidance (`AGENCY_GUIDANCE`) is on [Federal agency guidance sourc
 | Northern Mariana Islands (territory) | 7,006 | 11,904 | Yes | Yes | Yes | - |
 | American Samoa (territory) | 3,576 | 2,490 | Yes | Yes | - | - |
 | **Total** | **2,642,636** | **1,504,702** | **13,057** | **69,931** | **153,850** | **13,402** |
+
+</Accordion>
 
 Markers:
 
@@ -184,19 +195,16 @@ Cite them as `Cal. R. Prof. Conduct 1.1`, `Or. RPC 1.1`, `Va. R. Prof. Conduct 1
 
 ## State administrative registers
 
-`corpusType=STATE_REGISTER` holds notices a state printed in its official register: proposed, adopted and emergency rule text.
-Each printed item is one document, cited by volume and page (`36 Pa. Bull. 510`).
+A state register is the official publication where a state announces proposed, adopted and emergency rules, hearings and comment deadlines.
+Vaquill holds notices from 55 jurisdictions, served by the [registers API](/api-guide/registers), which has the full table of registers, first years and latest issues.
+Each notice is cited by volume and page (`36 Pa. Bull. 510`).
 The codified rule under `REGULATION` is the operative text.
 
 <GoodLawUnknown />
 
-`year` is the year of the issue the item was printed in.
-Register items never outrank the rule they concern in search.
-Search them with `{"corpusType": "STATE_REGISTER", "state": "pa"}`.
-
-Held today: **153,850 items across 24 jurisdictions**.
-Earlier years of registers already served are being added. See the [roadmap](/api-guide/roadmap).
-
+Statute search also holds an older, partial copy (`corpusType=STATE_REGISTER`) for meaning-based search, so you can find register text with the same query as statutes.
+It is not kept in step with the registers API, so use the registers API for current notices.
+In this copy `year` is the year of the issue, and register items never outrank the rule they concern.
 A register citation also resolves when a codified rule's history note cites it.
 See [Register citations](/api-guide/concepts/citation-formats#register-citations).
 
@@ -205,12 +213,12 @@ See [Register citations](/api-guide/concepts/citation-formats#register-citations
 State regulatory guidance that interprets state law.
 Query it with `corpusType=STATE_AGENCY_GUIDANCE` and `state`.
 
-**13,402 documents across 49 jurisdictions.**
+**13,847 documents across 51 jurisdictions.**
 
 Almost all of it is insurance-regulator guidance (`source=state_insurance_bulletin`).
 Arizona, Oregon, New Jersey and Vermont also publish financial-institutions guidance, served as `source=state_financial_bulletin`.
 It covers banking, credit unions, escrow agents, consumer lenders and similar regulated businesses.
-Its `goodLawStatus` is `unknown`.
+Its [`goodLawStatus`](/api-guide/concepts/status-and-currency) is `unknown`.
 
 [`GET /boards`](/api-guide/alerts) carries `lastRetrievedAt` per state.
 
@@ -221,28 +229,17 @@ NAIC model law text is not included.
 Formal written opinions in which a state's chief legal officer construes that state's laws for an officer, legislator or local government.
 Query it with `corpusType=STATE_AG_OPINION` and `state`.
 
-**109,438 opinions across 45 jurisdictions.**
+**110,383 opinions across 46 jurisdictions.**
 
 <Warning>
   Every opinion is persuasive authority and is served with `goodLawStatus: "unknown"`.
-  Montana and Ohio opinions carry no issue date, so they cannot answer an `asOf` query.
+  Montana and Ohio opinions carry no issue date, so they cannot answer an [`asOf`](/api-guide/point-in-time) query.
   Find them by citation, volume or search.
 </Warning>
 
 More opinions are being added for some jurisdictions. See the [roadmap](/api-guide/roadmap).
 
-## Being added
-
-Four state categories have a `corpusType` token but are not held yet:
-
-- `JURY_INSTRUCTION`: pattern civil and criminal jury instruction sets.
-- `ETHICS_OPINION`: formal opinions of bar associations and judicial ethics committees. Persuasive, not binding.
-- `STATE_EXECUTIVE_ORDER`: orders issued by a governor.
-- `MUNICIPAL_CODE`: codes of ordinances as codified by a city or county.
-
-They are being added, so a search on one of them can return no results until its data is loaded, and they are not in the matrix above.
-Send `corpusType` plus `state`, as with the other state tokens.
-See [Corpus types](/api-guide/concepts/corpus-types) and the [roadmap](/api-guide/roadmap).
+## State attorney general opinion series
 
 Where a jurisdiction has more than one series, the `series` field carries the publisher's label, for example Washington `AGO` and `AGLO`, California `OP`, `CV`, `CR` and `SO`, and Georgia Official and Unofficial.
 
@@ -303,11 +300,31 @@ Iowa is not served.
 
 </Accordion>
 
+## Early coverage
+
+Three state categories have early coverage, a few states so far, and more are being added:
+
+- `STATE_EXECUTIVE_ORDER`: orders issued by a governor.
+- `JURY_INSTRUCTION`: pattern civil and criminal jury instruction sets.
+- `ETHICS_OPINION`: formal opinions of bar associations and judicial ethics committees. Persuasive, not binding.
+
+Send `corpusType` plus `state`, as with the other state tokens.
+Local ordinances have their own API. See [local law](/api-guide/local-law).
+See [Corpus types](/api-guide/concepts/corpus-types) and the [roadmap](/api-guide/roadmap).
+
+## Related
+
 <CardGroup cols={2}>
   <Card title="Federal coverage" href="/api-guide/coverage/federal">
     16 federal corpora, with per-corpus scope limits.
   </Card>
-  <Card title="Refresh cadence" href="/api-guide/coverage#refresh-cadence">
+  <Card title="Refresh cadence" href="/api-guide/coverage#how-fresh-is-it">
     How often each jurisdiction is re-pulled, and which are quarterly.
+  </Card>
+  <Card title="State registers" href="/api-guide/registers">
+    Proposed, adopted and emergency state rules.
+  </Card>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    Every `corpusType` value and how it combines with `state`.
   </Card>
 </CardGroup>

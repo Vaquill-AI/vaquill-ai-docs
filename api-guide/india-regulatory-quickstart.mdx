@@ -4,103 +4,128 @@ sidebarTitle: "Quickstart"
 description: "Find an Indian regulator's circular, read it, and follow what changes, in five requests"
 ---
 
-Five `GET` routes, one key, one scope.
-
 <Note>
-  This is the **India regulatory publications** corpus: what regulators issued.
-  For Indian acts and sections, see [India legislation](/api-guide/coverage/india).
-  For matters before tribunals such as NCLT and ITAT, see [India tribunals](/api-guide/india-tribunals-quickstart).
-  These five routes are also MCP tools, on their own host
-  `reg-mcp.vaquill.ai`: see
-  [Regulatory server](/integrations/mcp/vaquill#regulatory-server). They were
-  removed from the India MCP server on 2026-11-26, where they had been
-  published a second time under different names.
+  This quickstart is about **India** regulatory publications: what regulators issued.
+  For acts and sections, see [India legislation](/api-guide/coverage/india).
+  For NCLT, ITAT and other tribunals, see [India tribunals](/api-guide/india-tribunals-quickstart).
+  These five routes are also MCP tools, on their own host `reg-mcp.vaquill.ai`: see [Regulatory server](/integrations/mcp/vaquill#regulatory-server).
 </Note>
 
-## 1. What is in there
+## What you will build
 
-`/sources` is free and needs no filters.
+You will list the publishers, search for a circular, read its text, download the original file, and follow a feed of changes without missing any.
 
-```bash
-curl https://api.vaquill.ai/api/v1/in/reg/sources \
-  -H "Authorization: Bearer vq_key_..."
-```
+## Before you start
 
-You get every publisher, every source under it, and when each was last checked.
-The ids it returns are what the other routes filter on.
-
-## 2. Search
+Send an API key as a [Bearer token](/api-guide/authentication). The one scope `reg:read` covers every route below.
+Examples use `https://api.vaquill.ai/api/v1/in/reg` as the base.
 
 ```bash
-curl -G https://api.vaquill.ai/api/v1/in/reg/documents \
-  -H "Authorization: Bearer vq_key_..." \
-  --data-urlencode "q=insider trading" \
-  --data-urlencode "docType=circular" \
-  --data-urlencode "limit=20"
+-H "Authorization: Bearer vq_key_..."
 ```
 
-Filter by publisher, source, document type, lane, and date.
-To select more than one value, **repeat the key**:
+<Steps>
+  <Step title="See what is held">
+    `/sources` is free and needs no filters.
 
-```bash
-  --data-urlencode "publisherId=4" \
-  --data-urlencode "publisherId=7"
-```
+    ```bash
+    curl https://api.vaquill.ai/api/v1/in/reg/sources \
+      -H "Authorization: Bearer vq_key_..."
+    ```
 
-A comma list is rejected with a 400.
+    You get every publisher, every source under it, and when each was last checked.
+    The ids it returns are what the other routes filter on.
+  </Step>
+  <Step title="Search">
+    ```bash
+    curl -G https://api.vaquill.ai/api/v1/in/reg/documents \
+      -H "Authorization: Bearer vq_key_..." \
+      --data-urlencode "q=insider trading" \
+      --data-urlencode "docType=circular" \
+      --data-urlencode "limit=20"
+    ```
 
-`lane` groups sources by the kind of publication they carry: `rulebook`, `announcements`, `enforcement`, `transactions`, `pipeline` and `compliance`.
-Repeat it to take several lanes, up to 10.
-Every document carries its `lane` (`null` when its source has none), and `GET /sources` shows the lane of each source.
-An unknown lane is refused the way an unknown `docType` is, with the valid values in the message.
+    Filter by publisher, source, document type, lane and date.
+    To select more than one value, repeat the key: `publisherId=4&publisherId=7`. A comma list is a 400.
 
-`firstSeenFrom` and `firstSeenTo` bound the day we first saw a document, which every document has, unlike a publication date.
-Each takes a date (`2026-11-20`) or an ISO instant (`2026-11-20T09:30:00Z`).
-A date stands for a whole UTC day, and both bounds are inclusive, so `firstSeenTo=2026-11-30` keeps everything first seen up to the end of 30 November UTC.
+    `lane` groups sources by kind of publication: `rulebook`, `announcements`, `enforcement`, `transactions`, `pipeline` and `compliance`.
+    Repeat it for several lanes, up to 10. Every document carries its `lane` (`null` when its source has none).
 
-```bash
-  --data-urlencode "lane=enforcement" \
-  --data-urlencode "lane=pipeline" \
-  --data-urlencode "firstSeenFrom=2026-11-01" \
-  --data-urlencode "firstSeenTo=2026-11-30"
-```
+    `firstSeenFrom` and `firstSeenTo` bound the day we first saw a document, which every document has, unlike a publication date.
+    Each takes a date (`2026-11-20`) or an ISO instant (`2026-11-20T09:30:00Z`). A date means a whole UTC day, and both bounds are inclusive.
 
-To fetch documents you already know, repeat `id`.
-With `id` and no `limit`, one page returns every id you asked for, up to 100.
+    ```bash
+      --data-urlencode "lane=enforcement" \
+      --data-urlencode "firstSeenFrom=2026-11-01" \
+      --data-urlencode "firstSeenTo=2026-11-30"
+    ```
 
-Every sort pages with `nextCursor` and `hasMore`, a search ranked by relevance included.
+    To fetch documents you already know, repeat `id`. With `id` and no `limit`, one page returns every id you asked for, up to 100.
+  </Step>
+  <Step title="Read one document">
+    ```bash
+    curl "https://api.vaquill.ai/api/v1/in/reg/documents/48211/detail?include=body" \
+      -H "Authorization: Bearer vq_key_..."
+    ```
 
-## 3. Read one document
+    `include` accepts `body` (the extracted text), `versions` (every observation of the document) and `diff` (what changed between the last two).
+    By default the text is from the live version. Pass a `versionId` from `include=versions`, with `include=body`, to read an older capture.
+    `bodyVersionId` in the response says which version the text came from. A version that does not belong to the document, or was retracted, is a 404 `not_found`.
 
-```bash
-curl "https://api.vaquill.ai/api/v1/in/reg/documents/48211/detail?include=body" \
-  -H "Authorization: Bearer vq_key_..."
-```
+    `include=diff` counts lines added and removed and returns them as text in `addedSample` and `removedSample`, in document order, at most 50 lines each and 500 characters per line.
+    `samplesTruncated` is `true` when there were more.
+    Both are `null` when `bodyComparable` is `false`, meaning a version has no extracted text to compare.
+  </Step>
+  <Step title="Get the file">
+    ```bash
+    curl -L "https://api.vaquill.ai/api/v1/in/reg/documents/48211/file" \
+      -H "Authorization: Bearer vq_key_..." \
+      -o circular.pdf
+    ```
 
-`include` accepts `body` (the extracted text), `versions` (every observation of this document) and `diff` (what changed between the last two).
+    Check `fileAvailability` first. `available` means we hold a copy. `not_archived` means we hold no copy to serve, though `hasBody` can still be `true`.
+    To show where a document came from, cite `sourceUrl` and credit `sourceCredit`. Do not build a link from `publisherFileUrl`: it is `null` whenever we hold a copy.
+  </Step>
+  <Step title="Follow what changes">
+    The feed reads backwards by default, newest change first, which suits "what happened recently".
+    To follow it and never miss a change, read it forwards and keep your place with the cursor of the last item you handled.
 
-**No text.**
-When a document has no body, `bodyUnavailableReason` says why, and some reasons are worth a retry:
+    ```bash
+    # first call: start from a moment, oldest change first
+    curl -G https://api.vaquill.ai/api/v1/in/reg/changes \
+      -H "Authorization: Bearer vq_key_..." \
+      --data-urlencode "since=2026-11-20T00:00:00Z" \
+      --data-urlencode "direction=forward" \
+      --data-urlencode "limit=50"
 
-| `bodyUnavailableReason` | Means | Retry? |
-|---|---|---|
-| `extraction_pending` | We hold the file and have not read it yet. | Yes, later. |
-| `fetch_failed` | We tried to fetch the file and failed. | Yes, later. |
-| `ocr_failed` | Text recognition errored, for example a timeout, rather than finding nothing. | Yes, later. |
-| `not_attempted` | No file, and no record that we tried. | No, not on this value alone. |
-| `scanned` | Image only, or recognition finished and found nothing legible. | No. |
-| `too_large` | The file is over the size cap, so we hold it and never read it. | No. |
-| `unreadable_font` | The PDF has a text layer, but its fonts do not map to the words. | No. |
-| `legacy_font` | An old pre-Unicode Indic font that recognition did not recover. | No. |
-| `failed` | Corrupt, encrypted or otherwise unreadable. | No. |
+    # every later call: resume after the last item you handled
+    curl -G https://api.vaquill.ai/api/v1/in/reg/changes \
+      -H "Authorization: Bearer vq_key_..." \
+      --data-urlencode "cursor=<cursor of the last item you handled>" \
+      --data-urlencode "direction=forward"
+    ```
 
-New reasons are added over time, so treat an unknown value as "no text, reason not known".
+    Every item carries its own `cursor`. Store the cursor of the last item you processed, not `nextCursor`, which is `null` once you reach the newest change.
+    Send `since` on the first call only: `since` with `cursor` is a 400.
+    Do not poll with a date filter instead, because a date window misses documents that arrive late or change quietly.
 
-**Long bodies.**
-Read the text in slices with `bodyMaxChars` (1 to 1,000,000) and `bodyOffset` (from 0), both counted in characters.
-Both need `include=body` and are refused with a 400 without it.
-Leave out `bodyMaxChars` and you get the whole body.
-The response says where you are:
+    The feed can be narrowed. `q` keeps changes whose document's current text matches. `lane` keeps changes in one or more lanes. `firstSeenTo` keeps changes to documents first seen on or before a date.
+  </Step>
+</Steps>
+
+<Note>
+  `total` on the changes feed is always `null`, which means not counted. Read `items` and `hasMore` to see whether anything is new.
+</Note>
+
+## Paging
+
+Both list routes page with a cursor, not an offset, under every sort. Send the `nextCursor` you were given, and keep going while `hasMore` is true.
+
+<AccordionGroup>
+<Accordion title="Reading a long document body in slices">
+
+Use `bodyMaxChars` (1 to 1,000,000) and `bodyOffset` (from 0), both in characters.
+Both need `include=body` and are a 400 without it. Leave out `bodyMaxChars` and you get the whole body.
 
 | Field | Means |
 |---|---|
@@ -109,17 +134,14 @@ The response says where you are:
 | `bodyNextOffset` | Where the next slice starts. `null` when this slice reaches the end. |
 
 All three are `null` when you did not ask for the body or the document has none.
-To read a long body, send each `bodyNextOffset` back as `bodyOffset` until it is `null`:
+Send each `bodyNextOffset` back as `bodyOffset` until it is `null`, then join the `bodyText` of each slice in order.
 
 ```bash
-# first slice: bodyOffset defaults to 0
 curl -G "https://api.vaquill.ai/api/v1/in/reg/documents/48211/detail" \
   -H "Authorization: Bearer vq_key_..." \
   --data-urlencode "include=body" \
   --data-urlencode "bodyMaxChars=20000"
 ```
-
-Repeat the call with `bodyOffset` set to what came back:
 
 | Call | `bodyLength` | `bodyOffset` | `bodyNextOffset` |
 |---|---:|---:|---:|
@@ -127,106 +149,57 @@ Repeat the call with `bodyOffset` set to what came back:
 | `bodyOffset=20000` | 46210 | 20000 | 40000 |
 | `bodyOffset=40000` | 46210 | 40000 | `null` |
 
-Join the `bodyText` of each slice in order.
+</Accordion>
+<Accordion title="Why a document has no text (bodyUnavailableReason)">
 
-**An older capture.**
-By default the text is from the live version.
-Pass a `versionId` from `include=versions` (with `include=body`) to read an older capture's text instead.
-`bodyVersionId` in the response says which version the text came from.
-A version that does not belong to this document, or was retracted, is a 404 `not_found`.
+| `bodyUnavailableReason` | Means | Retry? |
+|---|---|---|
+| `extraction_pending` | We hold the file and have not read it yet. | Yes, later. |
+| `fetch_failed` | We tried to fetch the file and failed. | Yes, later. |
+| `ocr_failed` | Text recognition errored, for example a timeout. | Yes, later. |
+| `not_attempted` | No file, and no record that we tried. | No. |
+| `scanned` | Image only, or recognition found nothing legible. | No. |
+| `too_large` | The file is over the size cap, so we hold it and never read it. | No. |
+| `unreadable_font` | The PDF has a text layer whose fonts do not map to the words. | No. |
+| `legacy_font` | An old pre-Unicode Indic font that was not recovered. | No. |
+| `failed` | Corrupt, encrypted or otherwise unreadable. | No. |
 
-**What the diff shows.**
-`include=diff` counts the lines added and removed between the last two versions, and now also returns them as text.
-`addedSample` and `removedSample` hold the lines present on one side only, in document order, at most 50 lines each and 500 characters per line.
-`samplesTruncated` is `true` when there were more.
-Both are `null` when `bodyComparable` is `false`, which means a version has no extracted text to compare.
+New reasons are added over time, so treat an unknown value as "no text, reason not known".
 
-## 4. Get the file
+</Accordion>
+</AccordionGroup>
 
-```bash
-curl -L "https://api.vaquill.ai/api/v1/in/reg/documents/48211/file" \
-  -H "Authorization: Bearer vq_key_..." \
-  -o circular.pdf
-```
+## What each call costs
 
-Check `fileAvailability` on the document first.
-`available` means we hold a copy and `/file` serves it.
-`not_archived` means we hold no copy to serve, but the text may still have been read during the crawl, so `hasBody` can be `true` on such a document.
-
-Two failures look similar and mean opposite things:
-
-| Code | Status | Means | Retry? |
-|---|---|---|---|
-| `content_not_archived` | 404 | The document exists and we hold no file for it. | No, never. |
-| `archive_unavailable` | 502 | We hold them, and our archive failed. | Yes. |
-
-Do not retry the 404. Do retry the 502.
-An id that does not exist is a different 404, `not_found`, the same as on `/detail`.
-
-To show a user where a document came from, cite `sourceUrl` and credit `sourceCredit`.
-Do not build a link from `publisherFileUrl`: it is `null` whenever we hold a copy of the file.
-
-## 5. Follow what changes
-
-The feed has two reading orders. Without `direction` it reads backwards, newest change first, which suits "what happened recently". To follow the feed and never miss a change, read it forwards and keep your place with the cursor of the last item you handled.
-
-```bash
-# first call: start from a moment, oldest change first
-curl -G https://api.vaquill.ai/api/v1/in/reg/changes \
-  -H "Authorization: Bearer vq_key_..." \
-  --data-urlencode "since=2026-11-20T00:00:00Z" \
-  --data-urlencode "direction=forward" \
-  --data-urlencode "limit=50"
-
-# every later call: resume after the last item you handled
-curl -G https://api.vaquill.ai/api/v1/in/reg/changes \
-  -H "Authorization: Bearer vq_key_..." \
-  --data-urlencode "cursor=<cursor of the last item you handled>" \
-  --data-urlencode "direction=forward"
-```
-
-Every item carries its own `cursor`. Store the cursor of the last item you processed, not `nextCursor`: in forward order `nextCursor` is `null` once you reach the newest change, and an empty page leaves your stored cursor as it was.
-Send `since` on the first call only. A request with both `since` and `cursor` is refused with a 400.
-Do not poll with a date filter instead, because a date window misses documents that arrive late or change quietly.
-The feed can be narrowed as well as read whole:
-
-- `q` keeps the changes whose document's current text matches. A document with no current version cannot match, so `q` cannot find a change to one.
-- `lane` keeps changes in one or more lanes. Repeat the key, as on `/documents`.
-- `firstSeenTo` keeps changes to documents first seen on or before a date or an ISO instant. A date means through the end of that UTC day.
-
-```bash
-curl -G https://api.vaquill.ai/api/v1/in/reg/changes \
-  -H "Authorization: Bearer vq_key_..." \
-  --data-urlencode "q=margin" \
-  --data-urlencode "lane=rulebook" \
-  --data-urlencode "direction=forward"
-```
-
-Each change row carries the document's `lane`, like any document.
-
-<Warning>
-  `total` on the changes feed is always `null`, which means not counted. Read `items` and `hasMore` to see whether anything is new.
-</Warning>
-
-## Scopes
-
-One scope, `reg:read`, covers every publisher, document and route above.
+The per-route credit prices are in the [routes table](/api-guide/coverage/india-regulatory#for-developers).
+`GET /in/reg/sources` is free.
+Every other route here costs 1 credit.
 
 ## Errors
 
-| Code | Status | Means |
-|---|---|---|
-| `invalid_request` | 400 | A parameter is malformed, or `bodyOffset` or `bodyMaxChars` was sent without `include=body`. The message says which. |
-| `unauthorized` | 401 | The key is missing or wrong. |
-| `insufficient_scope` | 403 | The key is valid but lacks `reg:read`. |
-| `not_found` | 404 | No document with that id, on `/detail` and `/file` alike, or no such version of it for `versionId`. |
-| `content_not_archived` | 404 | The document exists; we hold no file for it. |
-| `rate_limited` | 429 | Slow down. `Retry-After` says how long. |
-| `archive_unavailable` | 502 | Our archive failed on a document we do hold. |
+Two failures on `/file` look similar and mean opposite things: do not retry the 404, and do retry the 502.
+
+| Status | Code | Meaning | Retry? |
+|---|---|---|---|
+| 400 | `invalid_request` | A parameter is malformed, or `bodyOffset` or `bodyMaxChars` was sent without `include=body`. The message says which. | No |
+| 401 | `unauthorized` | The key is missing or wrong. | No |
+| 403 | `insufficient_scope` | The key is valid but lacks `reg:read`. | No |
+| 404 | `not_found` | No document with that id, or no such version for `versionId`. | No |
+| 404 | `content_not_archived` | The document exists; we hold no file for it. | No |
+| 429 | `rate_limited` | Slow down. `Retry-After` says how long. | Yes, after the wait |
+| 502 | `archive_unavailable` | Our archive failed on a document we do hold. | Yes |
+
+## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Coverage" href="/api-guide/coverage/india-regulatory">
+  <Card title="India regulatory coverage" href="/api-guide/coverage/india-regulatory">
     What the corpus holds and its known limits.
+  </Card>
+  <Card title="India case law quickstart" href="/api-guide/india-case-law-quickstart">
+    Search and read Supreme Court and High Court judgments.
+  </Card>
+  <Card title="Legal translation" href="/api-guide/translation">
+    Translate a document you have downloaded.
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
     Getting a `vq_key_` credential.

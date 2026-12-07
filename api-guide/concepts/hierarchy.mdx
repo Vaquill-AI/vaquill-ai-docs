@@ -3,14 +3,26 @@ title: "Hierarchy and container names"
 description: "What a title, chapter, part or article is, which fields carry its name, and how to read breadcrumb and displayPath."
 ---
 
-This page explains what each container of a law is called in the API, and which fields carry its name.
+A law is organized like a book.
 A section sits in a chapter, the chapter in a title, and some codes add subtitles, divisions, parts or articles between them.
-Each container has a number or letter, and most have a heading.
+Each of these levels is a container, with a number or letter and usually a heading.
+This page says what each container is called and which fields carry its name.
 
-## What a container is
+For example, 42 U.S.C. § 1983 sits in Chapter 21 (Civil Rights) of Title 42 (The Public Health and Welfare).
+The rules in short:
+
+- The levels are the publisher's own, so no two codes have the same ladder.
+- The same word can sit at different levels in different codes.
+- Read the names from the response rather than building them yourself.
+
+## For developers
+
+### What a container is
 
 A container is any level of a code between the code itself and a section.
 The levels are the publisher's own, so no two codes have the same ladder.
+
+<Accordion title="Example: three codes, three ladders">
 
 <CodeGroup>
 
@@ -41,11 +53,17 @@ Title 17 CFR: Commodity and Securities Exchanges
 
 </CodeGroup>
 
+</Accordion>
+
 The same word sits at different levels in different codes.
 In California a title sits below a division and a part.
 In the U.S. Code it sits at the top.
 New York has no titles, only articles.
 Read the response rather than assuming a level.
+
+Sixteen container types exist across all codes. Open the table for the `kind`, the request filter and an example of each.
+
+<Accordion title="All container types">
 
 | Container | `kind` in `/divisions`, `type` in `breadcrumb` | Request filter that lists inside it | Example |
 |---|---|---|---|
@@ -66,6 +84,8 @@ Read the response rather than assuming a level.
 | Code | `code` | `code` | Tex. Penal Code. New York's General Business Law |
 | Rule set | `code` under `STATE_RULES` or `FEDERAL_RULES` | `code` | `frcp`. A county's local rules |
 
+</Accordion>
+
 Titles, subtitles, chapters, subchapters, parts, subparts and articles have flat name fields on a section.
 Every other level (division, subdivision, umbrella, agency, program, subject group, act) lives only in `breadcrumb`.
 The flat fields are listed under [Where the names are](#where-the-names-are).
@@ -74,7 +94,7 @@ The flat fields are listed under [Where the names are](#where-the-names-are).
 Pass a node's `identifier` back as the filter its `kind` names and you list what is inside it.
 [Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy) walks a whole title that way.
 
-## Where the names are
+### Where the names are
 
 These fields carry a container's name.
 
@@ -87,6 +107,8 @@ These fields carry a container's name.
 | `name` on each node of `GET /us/statutes/divisions` | One string | The listing of a level, before you hold a section |
 
 Delaware divides a title into subtitles, articles and parts:
+
+<Accordion title="Example: a Delaware section with its container fields">
 
 ```json
 {
@@ -111,6 +133,8 @@ Delaware divides a title into subtitles, articles and parts:
 }
 ```
 
+</Accordion>
+
 - `breadcrumb` is in the publisher's order, which is not always the order of the flat fields. Do not rebuild a path from the flat fields.
 - `label` is the level and its number (`Article 2`), and `name` is the heading (`Sales`). `displayPath` joins them as `Article 2: Sales`.
 - `chapter: "21"` is the number, and `chapterName: "CIVIL RIGHTS"` is the heading. Pass numbers and identifiers to filters, never names.
@@ -121,13 +145,13 @@ The code itself is a level: Texas has a `code` entry (`Code pe`, name `Penal Cod
 
 For this Delaware section, `GET /us/statutes/divisions?corpusType=STATE&state=de&code=de_6` has the node `{ "identifier": "2", "name": "Sales", "kind": "article", ... }`, and adding `&article=2` lists its parts.
 
-## A null name
+### A null name
 
 `name` is `null` on a listing node, and absent on a breadcrumb entry, when no heading is served for that container.
 The container still exists, and its `sectionCount` and sections are unaffected.
 Some publishers print a level as a number alone.
 
-## Jurisdiction notes
+### Jurisdiction notes
 
 | Jurisdiction | Notes |
 |---|---|
@@ -139,7 +163,7 @@ Some publishers print a level as a number alone.
 | New York | Laws are divided into articles, not chapters or titles, so there is no `chapterName`. `titleName` carries the law's name (`N.Y. General Business Law`), and `articleNumber` and `articleName` carry the article (`22-A`). |
 | Arkansas, Georgia, Tennessee | `sourceUrl` is `null`. A few repealed chapters have `chapterName: null`. |
 
-## Pooled numbers
+### Pooled numbers
 
 Some codes reuse a number at the same level: California's Civil Code has dozens of chapters numbered `2`.
 A listing asked only for `chapter=2` returns `kind: section` nodes for every chapter with that number, flat, with a `note` saying so.
@@ -150,6 +174,17 @@ See [Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy#state-reg
 
 ## Related
 
-- [Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy): list a code level by level with `GET /us/statutes/divisions`.
-- [Response fields](/api-guide/concepts/response-fields): which fields each corpus carries, and which nulls to ignore.
-- [Section identifiers](/api-guide/concepts/section-ids): the `actId`, and the hierarchy fields on every section.
+<CardGroup cols={2}>
+  <Card title="Browse the statute hierarchy" href="/api-guide/recipes/browse-hierarchy">
+    List a code level by level with GET /us/statutes/divisions.
+  </Card>
+  <Card title="Response fields" href="/api-guide/concepts/response-fields">
+    Which fields each corpus carries, and which nulls to ignore.
+  </Card>
+  <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
+    The actId, and the hierarchy fields on every section.
+  </Card>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    The bodies of law these codes belong to.
+  </Card>
+</CardGroup>

@@ -4,7 +4,14 @@ sidebarTitle: "Statute chatbot"
 description: "A minimal question-and-answer loop that searches US statutes, pulls the governing section, and replies with a cited answer"
 ---
 
-Build a chatbot that answers "what does the law say" questions from statute text and a source link.
+## What you will build
+
+You will build a chatbot that answers "what does the law say" questions from statute text, with a link to the official source. A client-facing team can drop it into Slack, a web widget or a terminal.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- Python 3 with `requests`.
 
 Each user message runs one search, gets the best section's text, and returns an answer with a link to the official source. It works in Slack, Discord, a web widget or a terminal.
 
@@ -19,7 +26,7 @@ Keep the two-call version below if you rank three candidates and ground on one.
 <Steps>
   <Step title="Search on the user's message">
     Send the message to `POST /us/statutes/search`.
-    Scope with `corpusType` and `state` if your bot already knows the jurisdiction.
+    Scope with [`corpusType`](/api-guide/concepts/corpus-types) and `state` if your bot already knows the jurisdiction.
   </Step>
   <Step title="Pull the best section's text">
     Take the top result and fetch its full text with `GET /us/statutes/section/{actId}/body`.
@@ -75,7 +82,6 @@ import requests
 BASE = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"}
 
-
 def find_section(message, state=None, corpus_type="STATE"):
     body = {"query": message, "limit": 3}
     if corpus_type:
@@ -87,13 +93,11 @@ def find_section(message, state=None, corpus_type="STATE"):
     results = resp.json()["results"]
     return results[0] if results else None
 
-
 def section_text(act_id):
     resp = requests.get(f"{BASE}/statutes/section/{act_id}/body", headers=HEADERS)
     resp.raise_for_status()
     data = resp.json()
     return data.get("plain") if data.get("available") else None
-
 
 def answer(message, state=None):
     hit = find_section(message, state=state)
@@ -105,7 +109,7 @@ def answer(message, state=None):
         return "I found a matching section but its text is not available right now."
 
     citation = hit.get("citation") or hit["actId"]
-    # sourceUrl is the official link; the fallback order is under Related.
+    # sourceUrl is the official link; the fallback order is under Next steps.
     source_url = hit.get("sourceUrl")
 
     prompt = (
@@ -118,7 +122,6 @@ def answer(message, state=None):
     )
     reply = call_llm(prompt)  # placeholder: your LLM call, prompt string in, text out
     return f"{reply}\n\nSource: {citation}\n{source_url}"
-
 
 # Plain terminal loop. Replace input()/print() with your Slack, Discord,
 # or web handler and the rest is unchanged.
@@ -145,8 +148,19 @@ To use the loop in Slack or Discord, call `answer()` from your message handler a
   </Accordion>
 </AccordionGroup>
 
-## Related
+## Next steps
 
-- [Pick the best source URL](/api-guide/concepts/formats#picking-the-best-available-format): the shared preference order for the official URL.
-- [Grounding LLMs](/api-guide/grounding-llms): why grounding on retrieved text matters.
-- [Resolve a citation](/api-guide/recipes/citation-lookup) and [Vaquill MCP server](/integrations/mcp/vaquill).
+<CardGroup cols={2}>
+  <Card title="Pick the best source URL" href="/api-guide/concepts/formats#picking-the-best-available-format">
+    The shared preference order for the official URL
+  </Card>
+  <Card title="Grounding LLMs" href="/api-guide/grounding-llms">
+    Why grounding on retrieved text matters
+  </Card>
+  <Card title="Resolve a citation" href="/api-guide/recipes/citation-lookup">
+    Verify a citation before you answer from it
+  </Card>
+  <Card title="Vaquill MCP server" href="/integrations/mcp/vaquill">
+    Use the same search as tools for an AI agent
+  </Card>
+</CardGroup>

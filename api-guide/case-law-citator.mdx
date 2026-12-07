@@ -1,18 +1,32 @@
 ---
 title: "Case statutes and parentheticals"
 sidebarTitle: "Statutes and parentheticals"
-description: "The statutes a case cites and how later decisions describe it."
+description: "See the statutes a case relies on and how later courts describe it."
 ---
 
-These endpoints show what a case cites and how later decisions describe it.
+A citator tells you how a case is used.
+These endpoints give you two parts of that picture: the statutes a case relies on, and what later courts say it holds.
+For the cases that cite a case, see the citations endpoints in [Case law API](/api-guide/case-law#follow-citations).
 
-| Endpoint | What it returns | Live today | Credits |
+## What you can do
+
+- List the statutes, regulations and rules a case cites, with the subsection cited.
+- Read the short descriptions later courts wrote when they cited the case, best scored first.
+- Judge how a case is used before you rely on it.
+
+A **parenthetical** is the short phrase a court adds after a citation, such as "(holding that the statute applies to tenants)".
+It is a quick summary written by a later judge.
+
+These endpoints do not say whether a case is still [good law](/api-guide/concepts/status-and-currency).
+Read the later descriptions and the citing cases before you rely on it.
+
+| Endpoint | What it does | Live today | Credits |
 |---|---|---|---:|
 | `GET /us/cases/{caseId}/statutes` | The statutes, regulations and rules a case cites | Yes | 1 per page |
 | `GET /us/cases/{caseId}/parentheticals` | Parentheticals of later decisions that describe the case, best scored first | Yes | 1 per page |
 | `GET /us/statutes/section/{actId}/cases` | The cases that cite one statute section | Not yet (returns `404`) | 1 per page |
 
-## Statutes
+## Statutes a case cites
 
 `GET /us/cases/{caseId}/statutes` returns each statute, regulation or rule the case cites.
 Each row has `citation`, `pinpoints`, `mentionCount` and `resolutionStatus` (`resolved`, `ambiguous` or `unresolved`).
@@ -20,11 +34,32 @@ Each row has `citation`, `pinpoints`, `mentionCount` and `resolutionStatus` (`re
 `subsections` holds the subsection found for each pinpoint, such as `a.1` for `(a)(1)`. It is empty when none is found.
 `resolvedOnly=true` keeps only those.
 
+## Cases that cite a statute
+
 `GET /us/statutes/section/{actId}/cases` lists the cases that cite one section, newest decision first.
 It is not live yet and returns `404` today.
 Each row has `pinpoints`, `subsections`, `mentionCount` and `citationText`.
 `citationText` is the citation as first printed in the case, up to 200 characters. It is not the citing sentence.
 It takes `courtId` and a `dateFrom` to `dateTo` window, and leaves out cases kept out of search.
 
+## Charges and errors
+
 An empty page is charged.
 An unknown case returns `404` and is refunded. A withdrawn case returns `410` without a charge.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Case law API" href="/api-guide/case-law">
+    Quickstart, endpoints and prices.
+  </Card>
+  <Card title="Search and read cases" href="/api-guide/case-law-search">
+    Search, citation lookup and opinion text.
+  </Card>
+  <Card title="Case law coverage" href="/api-guide/coverage/case-law">
+    Courts, years and court codes.
+  </Card>
+  <Card title="Section ids" href="/api-guide/concepts/section-ids">
+    How `actId` points to a statute section.
+  </Card>
+</CardGroup>

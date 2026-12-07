@@ -3,11 +3,26 @@ title: "US rulemaking"
 description: "Regulations.gov dockets and documents, Unified Agenda history, OIRA review and CRA links, tied together by the RIN"
 ---
 
-The Rulemaking API links the sources behind a federal rule by its Regulation Identifier Number (RIN, for example `2060-AV16`).
-One call by RIN shows where a rule stands and what it connects to.
-Sources are the Unified Agenda, OIRA review, Regulations.gov dockets, the Federal Register and the CFR.
+Follow a federal rule from the agency's plan to the final text.
+The Rulemaking API ties together the Unified Agenda, White House review, public comment dockets, the Federal Register and the CFR.
+It joins them by the rule's Regulation Identifier Number (RIN, for example `2060-AV16`).
+For rules made by states, use the [state administrative registers](/api-guide/registers) instead: federal rulemaking covers federal agencies only.
 
-## What is covered
+<Columns cols={3}>
+  <Card title="8 routes" icon="route">dockets, RINs, agenda history and committee records</Card>
+  <Card title="Fall 1995 onward" icon="calendar">Unified Agenda entries that carried a RIN</Card>
+  <Card title="One RIN" icon="link">ties plan, review, docket, Federal Register and CFR together</Card>
+</Columns>
+
+## What you can do
+
+- See where a federal rule stands from one RIN: plan, review, proposal, final rule.
+- Read the public docket for a rule, with its comment periods and documents.
+- Trace a rule back to the agency's Unified Agenda entries over the years.
+- Find the OIRA review, Congressional Review Act resolution or public law connected to a rule.
+- Read the records of the federal rules committees behind the Federal Rules of Procedure.
+
+## Coverage
 
 | Source | What you get |
 |---|---|
@@ -19,14 +34,30 @@ Sources are the Unified Agenda, OIRA review, Regulations.gov dockets, the Federa
 | Federal Register, CFR, USC | Cross-links to documents, CFR parts and public laws, each with the basis and quality of the link |
 
 Comment texts, attachments and commenter data are not included.
+
+### Known gaps
+
+- A docket with no RIN cannot be found by RIN. A docket missing from a RIN page does not mean none exists.
+- `commentCount` is `null` for most dockets and documents. `null` means not measured, never zero.
+- The GAO major rule report listing is partial.
+- Not every rule goes through OIRA review.
+
+## How fresh it is
+
 Dockets and documents show the current state, with the time we last saw them in `asOf`.
+The free coverage route reports `lastRefreshAt` and a `status` (`ok`, `stale` or `unmeasured`) for each source.
+See [Check coverage](#check-coverage).
 
-## Endpoints
+## For developers
 
-Eight `GET` routes under `/api/v1/us/rulemaking/`.
+### Endpoints
+
+
+Eight `GET` routes serve rulemaking.
 Use an API key with the `research:read` scope, as in [Authentication](/api-guide/authentication).
+Prices are in [credits](/api-guide/authentication).
 
-| Endpoint | What it returns | Credits | Source |
+| Endpoint | What it does | Credits | Source |
 |---|---|---:|---|
 | `GET /us/rulemaking/dockets/{docketId}` | One docket, with document counts by type and the comment count when measured | 2 | Regulations.gov |
 | `GET /us/rulemaking/dockets/list` | Dockets, most recently modified first, filtered | 1 per page | Regulations.gov |
@@ -37,20 +68,21 @@ Use an API key with the `research:read` scope, as in [Authentication](/api-guide
 | `GET /us/rulemaking/committee-records/list` | Rules Committee records, most recent first, filtered | 1 per page | uscourts.gov |
 | `GET /us/rulemaking/committee-records/{recordId}` | One committee record, its dockets and rule links, and a window of page text | 2 | uscourts.gov |
 
-A page is one charge.
-An empty list page is refunded (`creditsConsumed` 0), and its `note` names the filters applied.
-A docket or RIN we hold nothing for answers `404`. A malformed RIN or a bad cursor answers `422` before any charge.
-A `503` is refunded. See [Errors](/api-guide/errors).
+### Look up a RIN
 
-## Look up a RIN
+The RIN is `NNNN-AANN`, and lower case is accepted.
+The abridged response in the second example uses placeholder values.
+
+<Accordion title="Example: look up one RIN">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/rins/2060-AV16" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-The RIN is `NNNN-AANN`, and lower case is accepted.
-The response below is abridged, and its values are placeholders:
+</Accordion>
+
+<Accordion title="Example: abridged response for one RIN">
 
 ```json
 {
@@ -100,6 +132,8 @@ The response below is abridged, and its values are placeholders:
 }
 ```
 
+</Accordion>
+
 | Field | Meaning |
 |---|---|
 | `status` | How the RIN's Federal Register documents pair up: `linked` (a proposed and a final rule are paired), `final_only`, `pending`, `corrections_only`, `partial`, `ambiguous`, or `null` when no pairing is held |
@@ -111,7 +145,7 @@ The response below is abridged, and its values are placeholders:
 | `federalRegister[].role` | `proposed`, `final`, `correction`, `extension` or `other` |
 | `coverage` | Per source, whether we hold anything for this RIN and why not |
 
-### Confidence labels
+#### Confidence labels
 
 Every cross-link carries a `basis`, which says how the link was made, and a `quality`:
 
@@ -121,12 +155,16 @@ Every cross-link carries a `basis`, which says how the link was made, and a `qua
 | `candidate` | A plausible link that is not confirmed. Check it before you rely on it |
 | `ambiguous` | No confident link, so no pick is named. It carries no `actId` |
 
-## Unified Agenda history
+### Unified Agenda history
+
+<Accordion title="Example: Unified Agenda history from October 2023">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/rins/2060-AV16/agenda?from=202310&limit=5" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 `from` and `to` are edition ids (`YYYYMM`, for example `202510`), and `from` must not be after `to`.
 `limit` is 1 to 100, default 25.
@@ -142,12 +180,16 @@ Each entry in `editions` carries these fields:
 | `publicCommentUrl` | The agency's public comment link |
 | `timetable` | The agency's actions. Each has `action`, `dateRaw`, `dateValue`, `datePrecision` and, when the agency printed one, `frCitation` |
 
-## Dockets and documents
+### Dockets and documents
+
+<Accordion title="Example: fetch one docket">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/EPA-HQ-OAR-2021-0208" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 A docket carries these fields:
 
@@ -171,10 +213,14 @@ When the agency entered none, it is the single verified RIN we hold for the dock
 
 List dockets with filters:
 
+<Accordion title="Example: list EPA dockets that carry a RIN">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/list?agencyId=EPA&hasRin=true&limit=20" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 | Parameter | Meaning |
 |---|---|
@@ -187,10 +233,14 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/list?agencyId=EPA&hasR
 
 The documents of one docket:
 
+<Accordion title="Example: documents open for comment in one docket">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/EPA-HQ-OAR-2021-0208/documents?openForComment=true" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 Filters are `documentType`, `openForComment`, `postedFrom` and `postedTo`.
 Each document carries these fields:
@@ -206,34 +256,42 @@ Each document carries these fields:
 | `frDocNumNorm` | The same number in the form used to join to the Federal Register (`2021-03456`) |
 | `commentCount`, `sourceUrl` | The comment count when measured, and the document on Regulations.gov |
 
-## Paging
+### Paging
 
 The list routes return `nextCursor`, which is `null` on the last page.
 Pass it back as `cursor` with the same filters.
 A cursor is bound to the filters that produced it, and a cursor used with other filters answers `422` without a charge.
 See [Pagination](/api-guide/pagination).
 
-## Coverage
+### Check coverage
+
+<Accordion title="Example: free coverage check">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/coverage" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
+</Accordion>
+
 This call is free.
 Each entry in `sources` has `name`, `rowCounts`, `latestChange`, `lastRefreshAt`, `measuredAt`, `status` and `limitations`.
 `status` is `ok`, `stale` or `unmeasured`.
 `agendaEditions` lists the Unified Agenda editions held.
 
-## Rules Committee records
+### Rules Committee records
 
 The last two routes in the [endpoint table](#endpoints) serve records of the Judicial Conference Rules Committees (Standing, Appellate, Bankruptcy, Civil, Criminal and Evidence) from uscourts.gov.
 Records include meeting minutes, agenda books, committee reports, rules packages, preliminary drafts, public comments and rules suggestions.
+
+<Accordion title="Example: Civil Rules Committee records on Rule 26">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/committee-records/list?committee=Civil&ruleSet=FRCP&rule=26&limit=20" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 | Parameter | Meaning |
 |---|---|
@@ -261,10 +319,14 @@ A list entry carries these fields. Page text is not in the list.
 | `sha256`, `bytes`, `pageCount` | Fingerprint, size and pages of the source file |
 | `withdrawn`, `asOf` | Whether the record was withdrawn, and when we last saw it |
 
+<Accordion title="Example: read the first 50 pages of one record">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/rulemaking/committee-records/rcr_0123456789abcdef01234567?pageFrom=1&pageLimit=50" \
   -H "Authorization: Bearer vq_key_..."
 ```
+
+</Accordion>
 
 The single record adds `dockets` (the comment dockets it is linked to), `rules` (the Federal Rules it discusses, with `actId` and `mentionCount`) and `pages`.
 Every docket and rule link carries the `method` and `confidence` of the link. Treat a low-confidence link as a candidate.
@@ -278,28 +340,51 @@ A page with no text has `quality: blank`.
 A scanned page not yet read has `quality: needs_ocr`, `textAvailable: false` and `text: null`.
 `textStatus` and `textNotice` describe the record as a whole.
 
-### Withheld text
+#### Withheld text
 
 Public comments (`rules_comments`, `rules_comments_archive`) and rules suggestions (`rules_suggestions`) name private individuals.
 For these types `title`, `filename`, `sourceUrl`, `itemUrl` and all page text are `null`, `textWithheld` is `true`, and `textNotice` says why.
 The record, its date, its dockets and its rule links are still served.
 
-## Connect to the rest of the API
+### Connect to the rest of the API
 
 - **Federal Register.** `federalRegister[].actId` and `reviews[].frActId` point at the Federal Register document in the corpus. The document number is `frDocNumNorm` on a docket document. See [Federal coverage](/api-guide/coverage/federal) for what the Federal Register corpus holds.
 - **CFR.** `cfrParts` gives the CFR title and part a rulemaking amends. Browse the part with the [statute hierarchy](/api-guide/concepts/hierarchy) and read the section text from `/us/statutes`.
 - **US Code.** `publicLaws` and `craDisapprovals` link a rule to the public law behind it or to a Congressional Review Act resolution against it. Resolve a public law or section with [citation formats](/api-guide/concepts/citation-formats).
 - **CFR section and part.** `GET /us/statutes/section/{actId}/rulemaking` lists the Federal Register documents behind one CFR section and `GET /us/statutes/part/{title}/{part}/rulemaking` those for a whole CFR part. Each costs 2 credits, and a lookup that finds nothing is not charged.
 - **Law change alerts.** To be told when the CFR text changes, use [alerts](/api-guide/alerts).
+- **Legislative history.** To read why a federal law says what it says, see [legislative history](/api-guide/legislative-history).
 
-## Known gaps
+### Charges
 
-- A docket with no RIN cannot be found by RIN. A docket missing from a RIN page does not mean none exists.
-- `commentCount` is `null` for most dockets and documents. `null` means not measured, never zero.
-- The GAO major rule report listing is partial.
-- Not every rule goes through OIRA review.
+A page is one charge.
+An empty list page is refunded (`creditsConsumed` 0), and its `note` names the filters applied.
+A `503` is refunded.
+Read `creditsConsumed` on each response for what a call cost.
 
-## See also
+### Errors
 
-- [Law change alerts](/api-guide/alerts) to be told when a source changes.
-- [Coverage](/api-guide/coverage) for what each corpus holds.
+| Status | Meaning |
+|---|---|
+| 404 | A docket, RIN or committee record we hold nothing for. Refunded |
+| 422 | A malformed RIN, a bad cursor, or a cursor used with other filters. Not charged |
+| 503 | A failure on our side. Refunded |
+
+Codes and retry rules are in [Errors](/api-guide/errors).
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="State administrative registers" icon="newspaper" href="/api-guide/registers">
+    Rulemaking by states, not federal agencies.
+  </Card>
+  <Card title="US legislative history" icon="landmark" href="/api-guide/legislative-history">
+    Why a federal law says what it says.
+  </Card>
+  <Card title="Federal coverage" icon="building-columns" href="/api-guide/coverage/federal">
+    The Federal Register and CFR that rules land in.
+  </Card>
+  <Card title="Law change alerts" icon="bell" href="/api-guide/alerts">
+    Be told when the CFR text changes.
+  </Card>
+</CardGroup>

@@ -3,15 +3,24 @@ title: "Response fields"
 description: "Which fields a section carries, which corpus each one belongs to, and how to tell 'not applicable' from 'we do not have it'"
 ---
 
-Every result has the same keys whatever corpus you searched. Many are `null` because they belong to a different corpus.
+Every result describes a section of law with the same set of fields, whatever body of law you searched.
+Many fields are empty because they belong to a different body of law.
 For example, only a Federal Register rule has a docket number, and only a court rule has a rule set.
+
+The rules in short:
+
+- A few fields (identifier, citation, status) are filled on nearly every section.
+- An empty field the section type cannot have means nothing.
+- An empty field the section type should have is a real gap.
+
+## For developers
 
 <Note>
 A `null` on a field marked **not applicable** for your `corpusType` means nothing.
-A `null` on a field marked **expected** is a real gap. Tell us about it.
+A `null` on a field marked **expected** is a real gap. Report it to support.
 </Note>
 
-## Present on nearly every section
+### Present on nearly every section
 
 These keys carry a value on nearly every section.
 
@@ -29,11 +38,15 @@ These keys carry a value on nearly every section.
 `externalUrl` is the publisher's own page for the section. It is `null` when the publisher has no per-section link.
 Cite `sourceUrl`, which is that link when present and otherwise the best official alternative.
 
-## By corpus type
+### By corpus type
 
 `o` = expected to carry a value where the code has that level.
 `-` = not applicable, ignore the null.
 For what each level means, see [Hierarchy and container names](/api-guide/concepts/hierarchy).
+
+Five corpus types differ most. The table marks each field as expected (`o`) or not applicable (`-`).
+
+<Accordion title="Fields by corpus type">
 
 | Field | USC | CFR | STATE | FEDERAL_REGISTER | EXECUTIVE_ACTION |
 |-------|:---:|:---:|:-----:|:----------------:|:----------------:|
@@ -54,6 +67,8 @@ For what each level means, see [Hierarchy and container names](/api-guide/concep
 | `president` / `signingDate` | - | - | - | - | o |
 | `documentNumber` | - | - | - | o | o |
 
+</Accordion>
+
 Two more families belong to corpora with no column above.
 
 | Fields | Belong to |
@@ -63,7 +78,7 @@ Two more families belong to corpora with no column above.
 
 For every field on every corpus, see the `StatuteResult` schema in the OpenAPI reference.
 
-## Version and supersession fields
+### Version and supersession fields
 
 These are null unless the publisher states the relation itself.
 
@@ -77,7 +92,7 @@ These are null unless the publisher states the relation itself.
 `supersededBy` and `supersedes` appear on state agency guidance bulletins, state court rules, and the `I&N Dec.` reporter under `AGENCY_ADJUDICATION`.
 See [Status and currency](/api-guide/concepts/status-and-currency) for how to read a supersession link.
 
-## Cross-references between statutes and regulations
+### Cross-references between statutes and regulations
 
 USC and CFR sections carry each other's citations, so you can go from a statute to its implementing regulations and back.
 
@@ -87,7 +102,7 @@ USC and CFR sections carry each other's citations, so you can go from a statute 
 
 All four are nullable. A null does not mean no relationship exists.
 
-## Federal Register tracking fields
+### Federal Register tracking fields
 
 `FEDERAL_REGISTER` results (final and proposed rules) carry fields for tracking a rule from proposal through effect:
 
@@ -103,18 +118,18 @@ All four are nullable. A null does not mean no relationship exists.
 
 These appear on `GET /us/statutes/section/{actId}`, not on search results.
 
-## Point-in-time text: `asOf`
+### Point-in-time text: `asOf`
 
 `GET /us/statutes/section/{actId}/body` accepts `asOf=YYYY-MM-DD` and returns the text as it stood on that date, with an `asOf` block.
 Read its `source` and `isBounded` before using the text.
 See [Point-in-time law](/api-guide/point-in-time).
 
-## Amendment fields on the Federal Register
+### Amendment fields on the Federal Register
 
 `amendmentYears` on a final rule is the year it was published, which is the year it amended the CFR.
 A proposed rule has no amendment years.
 
-## Filtering by year
+### Filtering by year
 
 `yearFrom` and `yearTo` match a section on the first of these that it has:
 
@@ -126,6 +141,17 @@ A section with none of the three returns zero results for a year filter, not an 
 
 ## Related
 
-- [Corpus types](/api-guide/concepts/corpus-types): what each corpus contains.
-- [Amendment history](/api-guide/concepts/amendment-history): where the years come from.
-- [Status and currency](/api-guide/concepts/status-and-currency): `actStatus` and `goodLawStatus`.
+<CardGroup cols={2}>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    What each corpus contains.
+  </Card>
+  <Card title="Amendment history" href="/api-guide/concepts/amendment-history">
+    Where the years come from.
+  </Card>
+  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
+    actStatus and goodLawStatus.
+  </Card>
+  <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
+    The actId and how to fetch a section.
+  </Card>
+</CardGroup>

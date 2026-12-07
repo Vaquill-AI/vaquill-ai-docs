@@ -5,8 +5,32 @@ description: "How hybrid ranking, matchType and filters work, and why search ran
 
 import CreditsConsumed from '/snippets/credits-consumed.mdx';
 
-`POST /us/statutes/search` ranks sections by relevance and returns up to a bounded number of them.
-It does not list every section that matches.
+Search finds the sections of law that best answer your question and puts the most relevant first.
+It matches on meaning as well as exact words, so you can ask in plain language.
+It returns the best matches, not every section that mentions your words.
+The call is `POST /us/statutes/search`.
+
+For example, "can a landlord keep my deposit" can rank a deposit-return statute first, even if the statute never uses the word "keep".
+
+<Accordion title="Example: ask a question of California statutes">
+
+```json
+{ "query": "can a landlord keep my deposit", "corpusType": "STATE", "state": "ca", "matchType": "any" }
+```
+
+</Accordion>
+
+## The rules in short
+
+- Ask in plain language by default.
+  Switch `matchType` when you need exact words, a phrase or Boolean operators.
+- Scope with filters such as [state](/api-guide/concepts/jurisdictions) and [corpus type](/api-guide/concepts/corpus-types).
+  Scoping improves results.
+- Search ranks and stops at a bounded depth.
+  To list everything in a body of law, browse the hierarchy.
+- A search costs credits even when nothing matches well.
+
+## For developers
 
 ## Ranking
 
@@ -41,10 +65,10 @@ Operators are plain words in every mode except `boolean`.
 In `any`, `all` and `phrase`, `AND`, `OR`, `NOT`, quotes, proximity, wildcards and `title:` syntax are ordinary text.
 A query that looks like a Boolean expression gets a `queryHint` in the response.
 
-<Warning>
+<Note>
   In `any` mode, several concepts in one string dilute the query.
   Search each concept separately and union the `actId` values, or write one Boolean expression.
-</Warning>
+</Note>
 
 - `all` and `phrase` only narrow results that ranking already retrieved. If either returns nothing, try `any` or tighter filters.
 - `boolean` applies the expression across the whole corpus. The other modes stop at 120 results. See [Pagination](/api-guide/pagination).
@@ -115,10 +139,7 @@ It accepts no `query`.
   <Card title="Best practices" href="/api-guide/best-practices">
     Scoping, matchType, and what to cache.
   </Card>
-  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
-    Filtering repealed and superseded law out of results.
-  </Card>
-  <Card title="Build a subject corpus" href="/api-guide/recipes/subject-corpus">
-    Enumerate, scope, hydrate, and keep it current.
+  <Card title="Jurisdictions and state codes" href="/api-guide/concepts/jurisdictions">
+    The state codes you can scope a search to.
   </Card>
 </CardGroup>

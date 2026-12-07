@@ -5,10 +5,16 @@ description: "Status codes, the error body, 400 versus 422 and how to handle rat
 
 import RetryAfter from '/snippets/retry-after.mdx';
 
+When a request fails, the API tells you why in plain terms and with a status code.
+The common ones: `401` means your key is wrong or missing, `402` means you ran out of credits, `404` means that item does not exist, `422` means a field in your request is wrong, and `429` means you are sending requests too fast.
+Nothing is charged for a failed request unless a page says otherwise.
+
 ## Error format
 
 Errors return JSON with a `detail` field.
-On the metered routes the body also carries a stable `code`, a `requestId` and a `retryable` flag:
+On the metered routes the body also carries a stable `code` (every code is listed in the [error code reference](/errors/codes)), a `requestId` and a `retryable` flag:
+
+<Accordion title="Example: an invalid key error">
 
 ```json
 {
@@ -19,11 +25,15 @@ On the metered routes the body also carries a stable `code`, a `requestId` and a
 }
 ```
 
+</Accordion>
+
 Branch on `code`, not on the text of `detail`.
 Quote `requestId` when you contact support.
 Every code is listed in the [error code reference](/errors/codes).
 
-Validation errors (422) keep `detail` as a short string and put the field-level details in `errors`:
+Validation errors (422) keep `detail` as a short string and put the field-level details in `errors`.
+
+<Accordion title="Example: a validation error">
 
 ```json
 {
@@ -38,12 +48,18 @@ Validation errors (422) keep `detail` as a short string and put the field-level 
 }
 ```
 
+</Accordion>
+
 Read `errors[].loc` to find the field.
 A `422` from a rule that spans several fields (`chapter` without `titleNumber`, a malformed Boolean expression) has a plain `detail` string and no `errors` array.
 
 ## Status codes
 
-| Status | Error codes | What to do |
+In short: 4xx means something in your request or account needs fixing, and 5xx means a problem on our side that usually clears on retry.
+
+<Accordion title="All status codes and what to do">
+
+| Status | Code | Meaning |
 |---|---|---|
 | `400` Bad Request | [`bad_request`](/errors/codes#bad_request) | Well-formed but refused. See [400 versus 422](#400-versus-422) |
 | `401` Unauthorized | [`authentication_required`](/errors/codes#authentication_required), [`invalid_api_key`](/errors/codes#invalid_api_key), [`api_key_expired`](/errors/codes#api_key_expired) | Send `Authorization: Bearer vq_key_...` with the `Bearer` prefix. The key alone is rejected. See [Authentication](/api-guide/authentication) |
@@ -62,6 +78,8 @@ A `422` from a rule that spans several fields (`chapter` without `titleNumber`, 
 | `503` Service Unavailable | [`service_unavailable`](/errors/codes#service_unavailable), [`upstream_timeout`](/errors/codes#upstream_timeout) | Tell them apart by `code`. `service_unavailable`: a backend is temporarily down; not charged; retry with backoff. `upstream_timeout`: the request ran longer than allowed; refunded; repeating it at once usually times out again, so send a lighter request |
 | `504` Gateway Timeout | None | Our edge timed out before the API answered. The body is not JSON and has no `code`. Retry with backoff |
 
+</Accordion>
+
 A `429` has three meanings, told apart by `code`:
 
 - `rate_limited` is retryable.
@@ -72,7 +90,9 @@ The cooldown `429` on a watch test delivery sends `Retry-After: 30`.
 
 ### 402 body
 
-A `402` adds the numbers behind the refusal when they are known:
+You ran out of credits. A `402` adds the numbers behind the refusal when they are known.
+
+<Accordion title="Example: a 402 body">
 
 ```json
 {
@@ -84,16 +104,18 @@ A `402` adds the numbers behind the refusal when they are known:
 }
 ```
 
+</Accordion>
+
 `GET /credits/balance` is free and shows your current balance.
 
 ### 400 versus 422
 
-A `422` is schema validation: a field is missing, or its type or range is wrong.
+A `422` means a field in your request is wrong. It is schema validation: a field is missing, or its type or range is wrong.
 The response carries the `loc` array shown above.
 `GET` and `POST /us/statutes/resolve` also return `422` (code `invalid_citation_input`) for a `corpusType` or `state` scope they do not accept. Nothing is charged.
 
-A `400` is a request that is well-formed but not allowed.
-`POST /watches` and `PATCH /watches/{id}` return it for:
+A `400` means the request is well-formed but not allowed.
+`POST /watches` and `PATCH /watches/{watchId}` return it for:
 
 - a `scope` the board cannot be narrowed by, or an `actId` scope that does not exist on that board,
 - a board whose `scopable` is `false`, such as the Federal Register,
@@ -106,7 +128,7 @@ The `detail` string names the problem. Do not retry without changing the request
 ### 409 on watches
 
 `POST /watches` returns `409` when you already hold a watch on the same board, channel and scope.
-`PATCH /watches/{id}` returns it when narrowing a watch's `scope` would collide with another of your watches.
+`PATCH /watches/{watchId}` returns it when narrowing a watch's `scope` would collide with another of your watches.
 The subscription already exists, so list your watches with `GET /watches` and reuse it.
 
 ## Rate limiting
@@ -131,7 +153,7 @@ Exceeding a limit returns `429`.
 The official [SDKs](/api-guide/sdks/overview) retry the safe cases for you.
 If you call the API directly, add exponential backoff.
 
-<Accordion title="Retry loop example">
+<Accordion title="Example: retry loop in Python and JavaScript">
 
 <CodeGroup>
 ```python Python
@@ -189,6 +211,7 @@ async function searchWithRetry(payload, maxRetries = 5) {
 const data = await searchWithRetry({ query: "data breach notification" });
 ```
 </CodeGroup>
+
 </Accordion>
 
 <Tip>
@@ -203,5 +226,11 @@ const data = await searchWithRetry({ query: "data breach notification" });
   </Card>
   <Card title="SDKs" href="/api-guide/sdks/overview">
     The official SDKs map these errors to typed exceptions and retry the safe ones for you.
+  </Card>
+  <Card title="Best practices" href="/api-guide/best-practices">
+    Scoping, caching and retry habits for production.
+  </Card>
+  <Card title="Authentication" href="/api-guide/authentication">
+    API keys, credits and plan limits.
   </Card>
 </CardGroup>

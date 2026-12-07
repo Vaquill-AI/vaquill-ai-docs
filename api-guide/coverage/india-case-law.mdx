@@ -4,93 +4,97 @@ sidebarTitle: "India case law"
 description: "What the India case law corpus holds: Supreme Court and High Court judgments, the courts covered, and the routes to read them."
 ---
 
-<Info>
-  This is **India case law**: judgments of the Supreme Court of India and the High Courts.
+<Note>
+  This page is about **India** case law: judgments of the Supreme Court of India and the High Courts.
+  It is a separate corpus from [India legislation](/api-guide/coverage/india), [India regulatory publications](/api-guide/coverage/india-regulatory) and [India tribunals](/api-guide/coverage/india-tribunals).
+  For US case law, see [Case law](/api-guide/case-law).
+</Note>
 
-  It is a **different corpus from [India legislation](/api-guide/coverage/india)**, which holds acts and sections, and from [India regulatory publications](/api-guide/coverage/india-regulatory), which holds what regulators issued.
-  A `caseId` applies here, and no `actId` or `documentId` does.
-  Matters before tribunals such as NCLT and ITAT are in [India tribunals](/api-guide/coverage/india-tribunals), another separate corpus.
-</Info>
+India case law holds decided cases from the Supreme Court of India and 25 High Courts.
+You can search by meaning and keyword, browse by court and date, read the full text, and turn a citation or case number into the judgment it names.
+Each judgment is returned once, even where it is stored in more than one place.
 
-**12.8 million judgments across 26 courts**: the Supreme Court of India and 25 High Courts.
+<Columns cols={3}>
+  <Card title="12.8M">judgments</Card>
+  <Card title="26">courts: the Supreme Court and 25 High Courts</Card>
+  <Card title="1 per judgment">search returns judgments, not passages</Card>
+</Columns>
+
+## What is included
+
+A judgment is one decided case with one stable `caseId`.
+Supreme Court ids look like `2020_INSC_548`.
+High Court ids carry a court prefix and a registry number, such as `MPHC020138372016`.
+
+| Court | `courtId` |
+|---|---|
+| Supreme Court of India | `supreme-court` |
+| Allahabad, Andhra Pradesh, Bombay, Calcutta, Chhattisgarh, Delhi, Gauhati, Gujarat, Himachal Pradesh, Jammu and Kashmir, Jharkhand, Karnataka, Kerala, Madhya Pradesh, Madras, Manipur, Meghalaya, Orissa, Patna, Punjab and Haryana, Rajasthan, Sikkim, Telangana, Tripura, Uttarakhand High Courts | the lowercase court name with hyphens, plus `-hc`, for example `bombay-hc`, `punjab-and-haryana-hc` |
+
+`GET /in/courts` lists every court with its exact `courtId`, judgment count and date range.
+
+## Not covered yet
+
+- Tribunal matters. They are in [India tribunals](/api-guide/coverage/india-tribunals).
+- Reporter citations other than the Supreme Court Reports. SCC, AIR and SCC OnLine are not resolved.
+- Reporter citations for High Court judgments. `reporterCitations` is empty for them.
+
+## How fresh is it
+
+`GET /in/courts` is free and reports each court's latest decision (`lastDecision`).
+That is authoritative over this page.
+
+## For developers
+
+The base URL is `https://api.vaquill.ai/api/v1`. Every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and scope `cases:read`.
+Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
+
+<AccordionGroup>
+<Accordion title="Routes and credits">
+
+The Credits column is a snapshot. The live pricing matrix is authoritative.
+
+| Endpoint | What it does | Credits |
+|---|---|---:|
+| `GET /in/courts` | Which courts are held, with judgment counts and date range. | **0** |
+| `GET /in/cases/list` | Browse judgments by court and date, newest first. | 1 |
+| `GET /in/cases/search` | Search by meaning and keyword, one result per judgment. | 2 |
+| `GET /in/cases/{caseId}/detail` | One judgment's case-level record. | 1 |
+| `GET /in/cases/{caseId}/body` | The full judgment text, stitched from its passages. | 3 |
+| `GET /in/cases/{caseId}/file` | The archived file as bytes. | 1 |
+| `GET /in/cases/resolve` | One citation or case number to one judgment, exact only. | 2 |
+| `POST /in/cases/resolve` | Up to 100 citations or case numbers, with a per-item outcome. | 2 per distinct input |
+| `GET /in/cases/{caseId}/similar` | The judgments closest in meaning to one you hold. | 2 |
+
+</Accordion>
+<Accordion title="Example: list the courts">
 
 ```bash
-# The live answer. Free, and authoritative over this page.
 curl https://api.vaquill.ai/api/v1/in/courts \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-## What a judgment is here
-
-A **judgment** is one decided case, with one stable `caseId`.
-Supreme Court ids look like `2020_INSC_548`.
-High Court ids carry a court prefix and a registry number, such as `MPHC020138372016`.
-
-Search returns judgments, not passages.
-The same judgment is never returned twice, even where it is stored in more than one place.
-
-## Courts held
-
-Judgments per court. `courtId` is the value the `court` filter takes on `/search`, `/list` and `/similar`.
-
-| Court | `courtId` | Judgments |
-|---|---|---:|
-| Supreme Court of India | `supreme-court` | 34,941 |
-| Patna High Court | `patna-hc` | 1,608,159 |
-| Bombay High Court | `bombay-hc` | 1,589,459 |
-| Allahabad High Court | `allahabad-hc` | 1,497,765 |
-| Madras High Court | `madras-hc` | 1,494,777 |
-| High Court for the State of Telangana | `telangana-hc` | 1,003,913 |
-| High Court of Kerala | `kerala-hc` | 916,193 |
-| High Court of Karnataka | `karnataka-hc` | 580,888 |
-| High Court of Chhattisgarh | `chhattisgarh-hc` | 508,769 |
-| High Court of Punjab and Haryana | `punjab-and-haryana-hc` | 482,421 |
-| High Court of Gujarat | `gujarat-hc` | 410,187 |
-| High Court of Madhya Pradesh | `madhya-pradesh-hc` | 402,595 |
-| High Court of Rajasthan | `rajasthan-hc` | 324,182 |
-| High Court of Delhi | `delhi-hc` | 322,935 |
-| Gauhati High Court | `gauhati-hc` | 284,616 |
-| Orissa High Court | `orissa-hc` | 283,052 |
-| High Court of Andhra Pradesh | `andhra-pradesh-hc` | 254,479 |
-| High Court of Jharkhand | `jharkhand-hc` | 246,378 |
-| Calcutta High Court | `calcutta-hc` | 201,480 |
-| High Court of Himachal Pradesh | `himachal-pradesh-hc` | 183,933 |
-| High Court of Uttarakhand | `uttarakhand-hc` | 123,849 |
-| High Court of Jammu and Kashmir | `jammu-and-kashmir-hc` | 40,283 |
-| High Court of Tripura | `tripura-hc` | 18,815 |
-| High Court of Manipur | `manipur-hc` | 7,903 |
-| High Court of Meghalaya | `meghalaya-hc` | 6,200 |
-| High Court of Sikkim | `sikkim-hc` | 453 |
-
-## Routes
-
-Nine operations under `https://api.vaquill.ai/api/v1/in`.
-The Credits column is a snapshot and the live pricing matrix is authoritative.
-
-| Route, under `/api/v1/in` | Credits | What it answers |
-|---|---:|---|
-| `GET /courts` | **0** | Which courts are held, with judgment counts and date range. |
-| `GET /cases/list` | 1 | Browse judgments by court and date, newest first. |
-| `GET /cases/search` | 2 | Search judgments by meaning and keyword, one result per judgment. |
-| `GET /cases/{caseId}/detail` | 1 | One judgment's case-level record. |
-| `GET /cases/{caseId}/body` | 3 | The full judgment text, stitched from its passages. |
-| `GET /cases/{caseId}/file` | 1 | The archived file as bytes. |
-| `GET /cases/resolve` | 2 | One citation or case number to one judgment, exact only. |
-| `POST /cases/resolve` | 2 per distinct input | Up to 100 citations or case numbers, with a per-item outcome. |
-| `GET /cases/{caseId}/similar` | 2 | The judgments semantically closest to one you hold. |
-
-Full request and response shapes are in the India API Reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
-
-## Known limits
+</Accordion>
+<Accordion title="Known limits">
 
 - Read `dateQuality` before treating `decisionDate` as exact. Implausible or missing dates are served as `decisionDate: null`, and a date filter excludes them.
-- `reporterCitations` exists only for Supreme Court judgments. It is empty for High Court judgments.
 - `/body` reports `complete`. When it is `false`, the missing passages are named and the call is refunded.
-- Search and list return no `total`. Both page with a cursor, up to 200 results per query.
+- Search and list return no `total`. Both page with a [cursor](/api-guide/pagination), up to 200 results per query.
+
+</Accordion>
+</AccordionGroup>
+
+## Related
 
 <CardGroup cols={2}>
   <Card title="Quickstart" href="/api-guide/india-case-law-quickstart">
-    Search, read, and resolve a judgment in six requests.
+    Search, read and resolve a judgment in six requests.
+  </Card>
+  <Card title="Legal translation" href="/api-guide/translation">
+    Translate judgments into the 22 Eighth Schedule languages.
+  </Card>
+  <Card title="US case law" href="/api-guide/case-law">
+    The separate US corpus of federal and state opinions.
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
     One `vq_key_` credential and one credit ledger serve every corpus.

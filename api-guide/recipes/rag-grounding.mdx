@@ -4,7 +4,15 @@ sidebarTitle: "Ground an LLM"
 description: "Retrieve US statutes and regulations, then make an LLM answer only from that text, with links to the official source"
 ---
 
-Answer legal questions from statute text instead of the model's memory. Each claim carries a citation and an official source link.
+## What you will build
+
+You will build an answer flow where a model replies only from retrieved statute text, with a citation and an official link on every claim. A researcher can check each statement against the law itself.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- Python 3 with `requests`, or JavaScript (Node 18+).
+- An LLM API key of your own for the answering step.
 
 Retrieve the governing sections and get their full text. Pass it to your LLM with strict rules: answer only from the sources, cite every claim, and link to the official source.
 
@@ -16,7 +24,7 @@ Vaquill AI supplies the text and links. Your LLM does the reasoning. Vaquill AI 
 
 1. **Retrieve.**
    Call `POST /us/statutes/search` with the user question.
-   Set `corpusType` and `state` when you know them (`USC` for federal statutes, or `STATE` with `state: "ca"`).
+   Set [`corpusType`](/api-guide/concepts/corpus-types) and `state` when you know them (`USC` for federal statutes, or `STATE` with `state: "ca"`).
    Take the top few results.
 2. **Fetch full text.**
    Search returns a short `excerpt` (500 characters by default, up to 600 with `excerptChars`). That ranks results but is too short to ground on.
@@ -29,7 +37,9 @@ Vaquill AI supplies the text and links. Your LLM does the reasoning. Vaquill AI 
 
 `includeBody` combines steps 1 and 2 in one call. See the one-call tab below.
 
-## Step 1 and 2: retrieve, then fetch full text
+<Steps>
+
+<Step title="Retrieve the sections and fetch full text">
 
 <CodeGroup>
 
@@ -53,7 +63,6 @@ import requests
 BASE = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"}
 
-
 def search(query, corpus_type=None, state=None, limit=3):
     body = {"query": query, "limit": limit}
     if corpus_type:
@@ -63,7 +72,6 @@ def search(query, corpus_type=None, state=None, limit=3):
     resp = requests.post(f"{BASE}/statutes/search", headers=HEADERS, json=body)
     resp.raise_for_status()
     return resp.json()["results"]
-
 
 def fetch_body(act_id):
     resp = requests.get(f"{BASE}/statutes/section/{act_id}/body", headers=HEADERS)
@@ -147,7 +155,9 @@ A trimmed search result for that query:
 
 `results` is cut to its first entry.
 
-## Step 3 and 4: build the grounded prompt and answer
+</Step>
+
+<Step title="Build the grounded prompt and answer">
 
 Give the model the retrieved text and a label per source. Set three rules: answer only from the sources, cite by citation and link, and refuse when the text does not answer.
 
@@ -178,7 +188,6 @@ def build_grounded_prompt(question, sources):
         f"Question: {question}\n"
     )
 
-
 def answer_question(question, corpus_type=None, state=None):
     results = search(question, corpus_type=corpus_type, state=state, limit=3)
 
@@ -202,15 +211,13 @@ def answer_question(question, corpus_type=None, state=None):
     prompt = build_grounded_prompt(question, sources)
     return call_llm(prompt)  # placeholder: your LLM call, prompt string in, answer text out
 
-
 def best_source_url(result):
     # First non-null link in the order sourceUrl, htmlUrl, textUrl, externalUrl.
-    # The full order is under Related, "Pick the best source URL".
+    # The full order is under Next steps, "Pick the best source URL".
     for field in ("sourceUrl", "htmlUrl", "textUrl", "externalUrl"):
         if result.get(field):
             return result[field]
     return None
-
 
 if __name__ == "__main__":
     print(answer_question(
@@ -218,6 +225,10 @@ if __name__ == "__main__":
         corpus_type="USC",
     ))
 ```
+
+</Step>
+
+</Steps>
 
 ## Scope
 
@@ -227,8 +238,19 @@ if __name__ == "__main__":
   Omit both to search everything.
 </Accordion>
 
-## Related
+## Next steps
 
-- [Grounding LLMs](/api-guide/grounding-llms): the concepts behind grounding.
-- [Pick the best source URL](/api-guide/concepts/formats#picking-the-best-available-format): the full preference order.
-- [Statute lookup chatbot](/api-guide/recipes/statute-chatbot) and [Vaquill MCP server](/integrations/mcp/vaquill): the same loop as a chatbot, or as tools for an AI agent.
+<CardGroup cols={2}>
+  <Card title="Grounding LLMs" href="/api-guide/grounding-llms">
+    The concepts behind grounding
+  </Card>
+  <Card title="Pick the best source URL" href="/api-guide/concepts/formats#picking-the-best-available-format">
+    The full preference order
+  </Card>
+  <Card title="Statute chatbot" href="/api-guide/recipes/statute-chatbot">
+    The same loop as a chatbot
+  </Card>
+  <Card title="Vaquill MCP server" href="/integrations/mcp/vaquill">
+    The same retrieval as tools for an AI agent
+  </Card>
+</CardGroup>

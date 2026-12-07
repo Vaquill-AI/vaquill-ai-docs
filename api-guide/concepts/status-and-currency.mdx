@@ -1,20 +1,47 @@
 ---
 title: "Status and currency"
-description: "Tell whether a section is still good law: actStatus, goodLawStatus, filtering on both, and move pointers."
+description: "Tell whether a section is still good law: what actStatus and goodLawStatus mean, how to filter on them, and move pointers."
 ---
 
 import GoodLawUnknown from '/snippets/good-law-unknown.mdx';
 
-Two fields answer "can I rely on this section today".
+Before you rely on a statute or rule, you need to know whether it is still law.
+Every section carries two answers: the publisher's own status, and our verdict built from it.
+For example, a section the code marks "Repealed" is dead, while a section that reads "Reserved" has a number but no text.
 
-- `actStatus` is the publisher's own status for the section, stored as printed.
-- `goodLawStatus` is our verdict, derived from `actStatus` and whether the jurisdiction publishes a repeal signal we trust.
+## What each verdict means
 
-Both appear on `POST /us/statutes/search`, `GET /us/statutes/section/{actId}`, and `POST /us/statutes/sections`.
+`goodLawStatus` is our verdict.
+It is conservative: we only say a section is good law when the jurisdiction publishes a repeal signal we trust.
 
-## actStatus
+| Verdict (`goodLawStatus`) | What it means for you |
+|---|---|
+| Good law (`good_law`) | In force and current. The jurisdiction records repeals, so a repeal would show. |
+| Not good law (`not_good_law`) | Repealed, held unconstitutional, or otherwise no longer operative. Do not cite it as current. |
+| Not operative (`not_operative`) | The number exists but has no operative text (reserved, vacant, omitted). |
+| Unknown (`unknown`) | The jurisdiction gives no reliable repeal signal. We make no claim either way. Check the official source. |
 
-The raw status of the section. It is the one you can filter on.
+<Warning>
+  <GoodLawUnknown />
+
+  The field is `null` when currency checking is disabled.
+</Warning>
+
+`actStatus` is the publisher's own status, stored as printed.
+`goodLawStatus` is derived from it.
+Both appear on `POST /us/statutes/search`, `GET /us/statutes/section/{actId}` and `POST /us/statutes/sections`.
+
+## Status values
+
+The raw status falls into three groups.
+
+- **Operative:** `in_force`.
+- **Dormant:** the section exists but does not apply today, such as `reserved`, `vacant`, `inactive`, `not_funded` and `not_yet_effective`.
+- **Dead:** the law ended or moved, such as `repealed`, `unconstitutional`, `expired`, `superseded`, `renumbered`, `transferred` and `vetoed`.
+
+We keep the publisher's own word instead of merging values, so a section whose whole body reads "Recompiled." is not served as live law.
+
+<Accordion title="All actStatus values">
 
 | Value | Group | Meaning |
 |-------|-------|---------|
@@ -41,49 +68,30 @@ The raw status of the section. It is the one you can filter on.
 | `vacated` | Dead | Set aside on review. |
 | `non_precedential` | Filterable only | A document the law forbids citing as precedent, such as an IRS private letter ruling. `excludeRepealed` never drops it. |
 
-Dead and dormant values are real answers about the law. We keep the publisher's own word instead of merging them, so a section whose whole body reads `Recompiled.` is not served as live law.
-
-## goodLawStatus
-
-A conservative verdict computed from `actStatus` and jurisdiction-specific repeal signals.
-
-| Value | Meaning |
-|-------|---------|
-| `good_law` | Operative and current, with a reliable repeal signal for its jurisdiction. |
-| `not_good_law` | Repealed, unconstitutional, or otherwise no longer operative. |
-| `not_operative` | Present but with no operative text (reserved, vacant, omitted). |
-| `unknown` | The jurisdiction has no reliable repeal signal, so we make no claim. |
-
-<Warning>
-  <GoodLawUnknown />
-
-  The field is `null` when currency checking is disabled.
-</Warning>
+</Accordion>
 
 ## Filtering on status
 
 `POST /us/statutes/search` has two filters, and they are not opposites.
 
-`excludeRepealed: true` drops every section whose own status is dead or dormant.
-The rest are not all good law. Read `goodLawStatus` on each result: `good_law` is checked, `unknown` is unchecked.
+- `excludeRepealed: true` drops every section whose own status is dead or dormant. The rest are not all good law: read `goodLawStatus` on each result, where `good_law` is checked and `unknown` is unchecked.
+- `actStatus` keeps only the statuses you name, as a string or a list. Use it for a compliance diff that asks what was lost, for example `{ "query": "security deposit", "state": "tx", "actStatus": ["repealed", "expired"] }`.
 
-`actStatus` keeps only the statuses you name, as a string or a list. Use it for a compliance diff that asks what was lost.
-
-```json
-{ "query": "security deposit", "state": "tx", "actStatus": ["repealed", "expired"] }
-```
-
-You can pass any value from the table above. An unrecognized value returns a 422. Combining a dead status with `excludeRepealed: true` also returns a 422.
+Any value from the table above is accepted. An unrecognized value returns a 422. Combining a dead status with `excludeRepealed: true` also returns a 422.
 
 ## Currency and move pointers
 
+When a section has moved, a pointer tells you where.
+
 - `currencyNote`: the source's own "current through ..." line, when the publisher gives one.
-- `renumberedTo`: when `actStatus` is `renumbered`, a pointer to the new location.
-- `transferredTo`: when `actStatus` is `transferred`, a pointer to the new code or title.
+- `renumberedTo`: when `actStatus` is `renumbered`, the new location.
+- `transferredTo`: when `actStatus` is `transferred`, the new code or title.
 
-## Using it
+The cross-reference fields and the Federal Register tracking fields (`frEffectiveOn`, `frCommentsCloseOn` and the rest) are on [Response fields](/api-guide/concepts/response-fields).
 
-Gate your product on `goodLawStatus`, show `currencyNote`, and follow a move pointer when a section has moved.
+<Accordion title="Example: warn on dead law and follow a renumbered section">
+
+Gate your product on `goodLawStatus`, show `currencyNote`, and follow a move pointer.
 
 <CodeGroup>
 ```python Python
@@ -137,11 +145,12 @@ console.log(sec.citation, "-", sec.currencyNote ?? "no currency note");
 ```
 </CodeGroup>
 
-The cross-reference fields (`statutoryAuthority`, `implementingRegulations`, `crossReferencesCfr`, `crossReferencesUsc`) and the Federal Register tracking fields (`frEffectiveOn`, `frCommentsCloseOn` and the rest) are described on [Response fields](/api-guide/concepts/response-fields).
+</Accordion>
 
-## goodLawStatus by corpus
+## Verdict by corpus
 
 The verdict depends on the publisher, because only a publisher that records a retirement lets us detect one.
+Filter on `source` if you need one behavior or the other.
 
 | Source | `goodLawStatus` served |
 |---|---|
@@ -152,8 +161,6 @@ The verdict depends on the publisher, because only a publisher that records a re
 | `AGENCY_ADJUDICATION`, every source except CFPB | `unknown` |
 | `ftc_administrative_decision`, `ftc_hsr_interpretation`, `ftc_advocacy_filing` | `unknown` |
 | CFPB enforcement actions | A real verdict. `actStatus` is `in_force` or `terminated`. |
-
-Filter on `source` if you need one behavior or the other.
 
 <AccordionGroup>
 
@@ -209,8 +216,17 @@ The terminated status covers several kinds of ending. Read the Bureau's raw stat
 
 ## Related
 
-- Time and versions: this page covers whether a section is still law, [Point-in-time law](/api-guide/point-in-time) covers past text with `asOf`, and [Amendment history](/api-guide/concepts/amendment-history) covers when a section changed.
-- [Section identifiers](/api-guide/concepts/section-ids): the `actId` handle and the search then section then body workflow.
-- [Response fields](/api-guide/concepts/response-fields): which fields each corpus populates.
-- [Grounding LLMs](/api-guide/grounding-llms): cite only good-law sections and link back to the official source.
-- [Coverage](/api-guide/coverage): which corpora are ingested and how often each refreshes.
+<CardGroup cols={2}>
+  <Card title="Point-in-time law" href="/api-guide/point-in-time">
+    Past text with `asOf`.
+  </Card>
+  <Card title="Amendment history" href="/api-guide/concepts/amendment-history">
+    When a section changed.
+  </Card>
+  <Card title="Grounding LLMs" href="/api-guide/grounding-llms">
+    Cite only good-law sections and link back to the official source.
+  </Card>
+  <Card title="Coverage" href="/api-guide/coverage">
+    Which corpora are held and how often each refreshes.
+  </Card>
+</CardGroup>

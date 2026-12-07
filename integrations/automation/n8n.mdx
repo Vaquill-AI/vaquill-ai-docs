@@ -7,9 +7,7 @@ keywords: ["n8n legal research", "make.com legal automation", "google sheets leg
 
 These templates run batch statute lookups from a Google Sheet. One is for [n8n](https://n8n.io) (open source, self-hostable) and one is for [Make.com](https://make.com) (cloud, no-code).
 
-```
-Google Sheet (queries) -> Vaquill statutes search API -> Google Sheet (matching sections)
-```
+The flow reads each new query from a Google Sheet, searches Vaquill statutes and writes the matching sections back to the sheet.
 
 Source: [github.com/Vaquill-AI/integrations/n8n](https://github.com/Vaquill-AI/integrations/tree/main/n8n).
 
@@ -18,7 +16,7 @@ Source: [github.com/Vaquill-AI/integrations/n8n](https://github.com/Vaquill-AI/i
 - `n8n-workflow.json`: import into any n8n instance
 - `make-blueprint.json`: import into any Make.com scenario
 - A trigger on new rows in a Google Sheet, with matching sections written back
-- Retry on 429 and 5xx, and a stop on 402 (insufficient credits)
+- Retry on 429 and 5xx, and a stop on 402 (insufficient credits). See [Errors](/api-guide/errors)
 - Per-query scoping by corpus or state through the request body
 - Paging for broad queries
 
@@ -46,52 +44,56 @@ Example rows:
 
 ## Vaquill API reference
 
-```
-POST https://api.vaquill.ai/api/v1/us/statutes/search
-Authorization: Bearer vq_key_YOUR_API_KEY
-Content-Type: application/json
-```
+The templates call the statutes search endpoint. Developers can check the request and response here.
 
-Request body:
+<Accordion title="Request, fields and example response">
+  ```
+  POST https://api.vaquill.ai/api/v1/us/statutes/search
+  Authorization: Bearer vq_key_...
+  Content-Type: application/json
+  ```
 
-```json
-{
-  "query": "civil action for deprivation of rights",
-  "corpusType": "USC",
-  "limit": 10
-}
-```
+  Request body:
 
-| Field | Type | Description |
-|---|---|---|
-| `query` | string | The statute search query |
-| `corpusType` | string or array | Which corpus to search, for example `"USC"` or `"CFR"`. Omit it to search every corpus. |
-| `state` | string or array | A state code such as `"ca"` or `"ny"` to restrict the search to that state |
-| `limit` | integer | Maximum sections to return (page through larger result sets) |
-
-The endpoint rejects unknown fields such as `jurisdiction`.
-
-A trimmed successful response (200):
-
-```json
-{
-  "data": {
-    "results": [
-      {
-        "actId": "USC_T42_C21_S1983",
-        "citation": "42 U.S.C. 1983",
-        "title": "Civil action for deprivation of rights"
-      }
-    ],
-    "count": 1
-  },
-  "meta": {
-    "creditsConsumed": 4
+  ```json
+  {
+    "query": "civil action for deprivation of rights",
+    "corpusType": "USC",
+    "limit": 10
   }
-}
-```
+  ```
 
-Each result has more fields than shown. See the [Statutes Search API reference](/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions) for the full response and filters, and [Errors](/api-guide/errors) for status codes.
+  | Parameter | Meaning |
+  |---|---|
+  | `query` | String. The statute search query |
+  | `corpusType` | String or array. Which corpus to search, for example `"USC"` or `"CFR"`. Omit it to search every corpus |
+  | `state` | String or array. A state code such as `"ca"` or `"ny"` to restrict the search to that state |
+  | `limit` | Integer. Maximum sections to return (page through larger result sets) |
+
+  The endpoint rejects unknown fields such as `jurisdiction`.
+
+  A trimmed successful response (200):
+
+  ```json
+  {
+    "data": {
+      "results": [
+        {
+          "actId": "USC_T42_C21_S1983",
+          "citation": "42 U.S.C. 1983",
+          "title": "Civil action for deprivation of rights"
+        }
+      ],
+      "count": 1
+    },
+    "meta": {
+      "creditsConsumed": 4
+    }
+  }
+  ```
+
+  Each result has more fields than shown. See the [Statutes Search API reference](/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions) for the full response and filters, and [Errors](/api-guide/errors) for status codes.
+</Accordion>
 
 ## Quickstart
 
@@ -117,7 +119,7 @@ Each result has more fields than shown. See the [Statutes Search API reference](
     3. Select **Header Auth**
     4. Set:
        - **Name**: `Authorization`
-       - **Value**: `Bearer vq_key_YOUR_ACTUAL_KEY`
+       - **Value**: `Bearer vq_key_...`
     5. Save
   </Step>
   <Step title="Point at your sheet">
@@ -133,19 +135,9 @@ Each result has more fields than shown. See the [Statutes Search API reference](
 
 **Workflow shape**
 
-```
-[New Query Added] -> [Filter Unanswered] -> [Vaquill Statutes Search] -> [Extract Response] -> [Write Results]
-                                                     |
-                                                 (on error)
-                                                     |
-                                            [Insufficient Credits?]
-                                              /              \
-                                        (yes: 402)       (other error)
-                                             |                |
-                                     [Stop Workflow]   [Write Error to Sheet]
-```
+A new row passes through a filter, the search call and a field extractor, and the results are written back. On an error, the workflow stops on 402 and writes an error to the sheet for anything else.
 
-| Node | Purpose |
+| Node | What it does |
 |---|---|
 | **New Query Added** | Triggers on new rows in the Google Sheet |
 | **Filter Unanswered** | Skips rows that already have an answer |
@@ -178,7 +170,7 @@ Each result has more fields than shown. See the [Statutes Search API reference](
     3. Replace `YOUR_VAQUILL_API_KEY` with your actual key:
 
        ```
-       Bearer vq_key_abc123...
+       Bearer vq_key_...
        ```
   </Step>
   <Step title="Wire the writer">
@@ -208,18 +200,18 @@ Set `corpusType` to `"USC"` or `"CFR"` for federal sources. Set `state` (for exa
 
 ### Page through large result sets
 
-For broad queries, raise the `limit` field and page through results:
+For broad queries, raise the `limit` field and increase `offset` in steps of `limit` to fetch later pages. See [Pagination](/api-guide/pagination).
 
-```json
-{
-  "query": "overtime exemption for executive employees",
-  "corpusType": "USC",
-  "limit": 25,
-  "offset": 0
-}
-```
-
-Increase `offset` in steps of `limit` to fetch subsequent pages.
+<Accordion title="Example: second page of 25 results">
+  ```json
+  {
+    "query": "overtime exemption for executive employees",
+    "corpusType": "USC",
+    "limit": 25,
+    "offset": 25
+  }
+  ```
+</Accordion>
 
 ### Rate-limit handling
 
@@ -251,7 +243,7 @@ The same `n8n-workflow.json` imports into both n8n options.
 | Google Sheets auth error | OAuth token expired | Re-authenticate the Google Sheets connection |
 | Workflow not triggering | Trigger not activated | In n8n, toggle the workflow to **Active**; in Make.com, click **Schedule** |
 
-## Related
+## Next steps
 
 <CardGroup cols={2}>
   <Card title="Statutes Search API" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
@@ -259,6 +251,9 @@ The same `n8n-workflow.json` imports into both n8n options.
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
     Generate and rotate API keys.
+  </Card>
+  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
+    Use the same data from an AI assistant instead.
   </Card>
   <Card title="GitHub" href="https://github.com/Vaquill-AI/integrations/tree/main/n8n">
     Template JSON files and issue tracker.

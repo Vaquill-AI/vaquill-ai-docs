@@ -3,7 +3,14 @@ title: "Map a compliance requirement to the governing law"
 description: "Turn a plain-language obligation into governing sections, grouped by jurisdiction, with citations and official source links"
 ---
 
-Map a plain-language obligation like "breach notification timelines" to the federal and state sections that govern it. Each section comes with its citation and an official source link.
+## What you will build
+
+You will build a map from a plain-language obligation, such as breach notification timelines, to the federal and state sections that govern it. A compliance lead gets each section with its citation and official link, grouped by jurisdiction.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- Python 3 with `requests`, or cURL.
 
 **Endpoints:** `POST /us/statutes/search`, `GET /us/statutes/section/{actId}/body`, and `GET /us/statutes/coverage` (free, lists the corpora a jurisdiction has).
 
@@ -16,14 +23,16 @@ Run `POST /us/statutes/search` once per corpus with the same plain-language quer
 - `STATE_AGENCY_GUIDANCE` for state insurance bulletins and circular letters, paired with a `state`.
 
 Add `"excludeRepealed": true` to drop repealed rules.
-Then fetch each section's text with `GET /us/statutes/section/{actId}/body`. Group by `corpusType` and jurisdiction. Show each section's `citation` and official URL.
+Then fetch each section's text with `GET /us/statutes/section/{actId}/body`. Group by [`corpusType`](/api-guide/concepts/corpus-types) and jurisdiction. Show each section's `citation` and official URL.
 
-## Step 1: search across the regulatory corpora
+<Steps>
+
+<Step title="Search across the regulatory corpora">
 
 ```bash cURL
 # Federal regulations (CFR)
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
-  -H "Authorization: Bearer vq_key_..." \
+  -H "Authorization: Bearer $VAQUILL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"query": "data breach notification timeline", "corpusType": "CFR", "limit": 5}'
 ```
@@ -41,7 +50,7 @@ Change `corpusType` and add the parameters for each corpus.
 To see which corpora a state has, call `GET /us/statutes/coverage` and read the jurisdiction's `corpora` keys.
 State regulations (`REGULATION`) cover only some states.
 
-## Narrowing the Federal Register sweep
+### Narrowing the Federal Register sweep
 
 Without filters, `FEDERAL_REGISTER` ranks your query against every rule and proposal from every agency. Use these filters.
 
@@ -68,7 +77,7 @@ Other corpora have no agency or publication date, so these filters return nothin
 
 Use `documentType: "final"` for obligations. Run a separate `proposed` pass for upcoming rules.
 
-## Narrowing to one named source
+### Narrowing to one named source
 
 `AGENCY_GUIDANCE` holds many named sources. If you know the source, such as CFTC staff letters, add `source` to skip the broad sweep:
 
@@ -98,15 +107,16 @@ See [Filtering to one named source](/api-guide/concepts/corpus-types#filtering-t
 
 </Accordion>
 
-## Step 2 and 3: collect, fetch text, and group
+</Step>
+
+<Step title="Collect, fetch text and group">
 
 ```python Python
 import requests
 from collections import defaultdict
 
 BASE = "https://api.vaquill.ai/api/v1/us"
-HEADERS = {"Authorization": "Bearer vq_key_..."}
-
+HEADERS = {"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"}
 
 def search(query, corpus_type, state=None, limit=5, **filters):
     body = {"query": query, "corpusType": corpus_type, "limit": limit}
@@ -117,13 +127,11 @@ def search(query, corpus_type, state=None, limit=5, **filters):
     resp.raise_for_status()
     return resp.json()["results"]
 
-
 def fetch_body(act_id):
     resp = requests.get(f"{BASE}/statutes/section/{act_id}/body", headers=HEADERS)
     resp.raise_for_status()
     data = resp.json()
     return data.get("plain") if data.get("available") else None
-
 
 # Canonical preference order from Text formats and source URLs (linked below).
 SOURCE_FIELDS = (
@@ -131,10 +139,8 @@ SOURCE_FIELDS = (
     "pdfUrl", "textUrl", "xmlUrl", "docxUrl", "externalUrl",
 )
 
-
 def best_source_url(result):
     return next((result[f] for f in SOURCE_FIELDS if result.get(f)), None)
-
 
 def map_requirement(obligation, states=None, limit=5):
     # Federal regulatory corpora, plus one REGULATION and one
@@ -176,7 +182,6 @@ def map_requirement(obligation, states=None, limit=5):
             )
     return grouped
 
-
 def render(obligation, grouped):
     print(f"Governing law for: {obligation}\n")
     for group, sections in grouped.items():
@@ -185,7 +190,6 @@ def render(obligation, grouped):
             print(f"  {s['citation']} - {s['title']}")
             print(f"    Source: {s['sourceUrl']}")
         print()
-
 
 if __name__ == "__main__":
     obligation = "data breach notification timeline"
@@ -213,6 +217,10 @@ Governing law for: data breach notification timeline
 
 Source URL fields can be null. `best_source_url()` uses the order in [Text formats and source URLs](/api-guide/concepts/formats#picking-the-best-available-format).
 
+</Step>
+
+</Steps>
+
 ## Notes for a production compliance map
 
 <AccordionGroup>
@@ -224,8 +232,19 @@ Source URL fields can be null. `best_source_url()` uses the order in [Text forma
 
 Vaquill AI returns the regulatory text and official source links. It does not make compliance determinations, so have qualified counsel review the map.
 
-## Related
+## Next steps
 
-- [Ground an LLM answer (RAG)](/api-guide/recipes/rag-grounding): summarize the mapped obligations with strict, cited grounding.
-- [Resolve a citation](/api-guide/recipes/citation-lookup): verify a specific regulation citation and pull its text.
-- [API coverage](/api-guide/coverage): which corpora and jurisdictions are ingested.
+<CardGroup cols={2}>
+  <Card title="Ground an LLM answer" href="/api-guide/recipes/rag-grounding">
+    Summarize the mapped obligations with strict, cited grounding
+  </Card>
+  <Card title="Resolve a citation" href="/api-guide/recipes/citation-lookup">
+    Verify a specific regulation citation and pull its text
+  </Card>
+  <Card title="API coverage" href="/api-guide/coverage">
+    Which corpora and jurisdictions are available
+  </Card>
+  <Card title="Compare states" href="/api-guide/recipes/multi-state-comparison">
+    Line up the same rule across several states
+  </Card>
+</CardGroup>

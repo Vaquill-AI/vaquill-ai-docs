@@ -1,6 +1,6 @@
 ---
 title: "API overview"
-description: "What the Vaquill Data API serves: US case law, statutes and regulations, with its endpoints and corpora"
+description: "What Vaquill is, what is in the data, and three ways to use it: the API, AI assistants and bulk files"
 ---
 
 import LivePricing from '/snippets/live-pricing.mdx';
@@ -15,51 +15,99 @@ import CreditsConsumed from '/snippets/credits-consumed.mdx';
   style={{ width: '100%', height: 'auto', borderRadius: '0.5rem', margin: '0 0 1.5rem' }}
 />
 
-The Vaquill Data API searches and retrieves US law:
+Vaquill is a research service for US law, available as an API and through AI assistants.
+It holds court opinions, statutes, regulations, bills and agency material, each with a citation and a link to the official source.
 
-- the US Code and the Code of Federal Regulations
-- statutory codes for all 50 states, DC and five US territories
-- state and US constitutions and court rules
-- executive orders, Federal Register agency rules and agency guidance
-- [case law](/api-guide/case-law) from federal, state, territorial, tribal and military courts
+## What is in the data
 
-Every statute or regulation section comes back with a citation, status and currency signals, full text in more than one format, and a link to the official source.
+<CardGroup cols={3}>
+  <Card title="Case law" href="/api-guide/case-law">
+    20M+ cases from federal, state, territorial, tribal and military courts.
+  </Card>
+  <Card title="Statutes and regulations" href="/api-guide/coverage">
+    7.4M+ sections of federal and state law, as of December 7, 2026.
+  </Card>
+  <Card title="Bills" href="/api-guide/bills">
+    4.0M+ bills from Congress and 55 state and territory legislatures.
+  </Card>
+  <Card title="State register notices" href="/api-guide/registers">
+    1.8M+ proposed and adopted state rules, across 55 jurisdictions.
+  </Card>
+  <Card title="Legislative history" href="/api-guide/legislative-history">
+    The Congressional Record, committee reports and governor executive orders.
+  </Card>
+  <Card title="Local law" href="/api-guide/local-law">
+    City and county codes.
+  </Card>
+</CardGroup>
 
-To start, make a first call with the [Quickstart](/api-guide/quickstart) and get a key from [Authentication](/api-guide/authentication).
-To pick a recipe by what you are building, see [Use cases](/api-guide/use-cases).
+See [Coverage](/api-guide/coverage) for what each jurisdiction holds.
 
-## Capabilities
+## Ways to use it
+
+<CardGroup cols={3}>
+  <Card title="The API" href="/api-guide/quickstart">
+    Search, look up citations and read full text from your own software.
+  </Card>
+  <Card title="AI assistants, no code" href="/integrations/mcp/vaquill">
+    Connect Claude, ChatGPT, Gemini or Cursor and ask questions in plain language. See [all integrations](/integrations), including n8n and Make.com.
+  </Card>
+  <Card title="Bulk files and SQL" href="/api-guide/bulk-and-sql">
+    Download the statute corpus and query it as a database.
+  </Card>
+</CardGroup>
+
+To pick a starting point by what you want to do, see [Use cases](/api-guide/use-cases).
+To be told when a law changes, see [Law change alerts](/api-guide/alerts).
+
+## Start here
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" href="/api-guide/quickstart">
+    Make your first call in a few minutes.
+  </Card>
+  <Card title="Authentication" href="/api-guide/authentication">
+    Get a key. New accounts include free trial credits.
+  </Card>
+  <Card title="Coverage" href="/api-guide/coverage">
+    What is in the data, by jurisdiction.
+  </Card>
+  <Card title="FAQ" href="/api-guide/faq">
+    Short answers to common integration questions.
+  </Card>
+</CardGroup>
+
+## For developers
 
 Every path is prefixed with `/api/v1`.
+Each statute or regulation section comes back with a citation, status and currency signals, full text in more than one format, and a link to the official source.
 
-| Capability | Endpoint |
+<AccordionGroup>
+
+<Accordion title="Endpoints by task">
+
+| Endpoint | What it does |
 |---|---|
-| Hybrid semantic and keyword search, scoped by corpus, jurisdiction, and code. `includeBody: true` returns each hit's text in the same call | `POST /us/statutes/search` |
-| Resolve a Bluebook citation to its exact section | `GET /us/statutes/resolve` |
-| Browse the hierarchy (titles to chapters or parts to sections) in statutory order | `GET /us/statutes/divisions` |
-| Section metadata, full text, and neighboring sections | `GET /us/statutes/section/{actId}`, `.../body`, `.../related` |
-| Defined terms resolved from the chapter's definitions section | `GET /us/statutes/section/{actId}/definitions` |
-| The same subject in other states, for a 50-state survey | `GET /us/statutes/section/{actId}/cross-state` |
-| Sections that cite this one, and observed changes to it | `GET /us/statutes/section/{actId}/cited-by`, `.../changes` |
-| Batch metadata for up to 50 sections in one call | `POST /us/statutes/sections` |
-| Live coverage: which jurisdictions hold which corpora | `GET /us/statutes/coverage` |
-| State session laws as enacted: list by state and date, search the text, fetch by id or citation, read the text | `GET /us/session-laws/list`, `POST /us/session-laws/search`, `GET /us/session-laws/{sessionLawId}`, `.../body` |
-| Legislative bills of Congress and the states: list, search, one bill with its actions, votes and versions, its text, a batch and a change feed | `GET /us/bills/list`, `POST /us/bills/search`, `GET /us/bills/{billId}`, `.../body`, `POST /us/bills/batch`, `GET /us/bills/changes` |
-| Search court opinions, look up case citations and check the citations in a brief | `POST /us/cases/search`, `POST /us/cases/resolve` |
-| Read opinions and follow the cases that cite them | `GET /us/opinions/{opinionId}`, `GET /us/cases/{caseId}/citations` |
-| Subscribe to a jurisdiction or corpus and get a webhook or email when it changes, section by section, with before/after text on amendments | `GET /boards`, `POST /watches`, `GET /watches/{id}/changes`, `.../diff` |
+| `POST /us/statutes/search` | Hybrid semantic and keyword search, scoped by corpus, jurisdiction, and code. `includeBody: true` returns each hit's text in the same call |
+| `GET /us/statutes/resolve` | Resolve a Bluebook citation to its exact section |
+| `GET /us/statutes/divisions` | Browse the hierarchy (titles to chapters or parts to sections) in statutory order |
+| `GET /us/statutes/section/{actId}`, `.../body`, `.../related` | Section metadata, full text, and neighboring sections |
+| `GET /us/statutes/section/{actId}/definitions` | Defined terms resolved from the chapter's definitions section |
+| `GET /us/statutes/section/{actId}/cross-state` | The same subject in other states, for a 50-state survey |
+| `GET /us/statutes/section/{actId}/cited-by`, `.../changes` | Sections that cite this one, and observed changes to it |
+| `POST /us/statutes/sections` | Batch metadata for up to 50 sections in one call |
+| `GET /us/statutes/coverage` | Live coverage: which jurisdictions hold which corpora |
+| `GET /us/session-laws/list`, `POST /us/session-laws/search`, `GET /us/session-laws/{sessionLawId}`, `.../body` | State session laws as enacted: list by state and date, search the text, fetch by id or citation, read the text |
+| `GET /us/bills/list`, `POST /us/bills/search`, `GET /us/bills/{billId}`, `.../body`, `POST /us/bills/batch`, `GET /us/bills/changes` | Legislative bills of Congress and the states: list, search, one bill with its actions, votes and versions, its text, a batch and a change feed |
+| `POST /us/cases/search`, `POST /us/cases/resolve` | Search court opinions, look up case citations and check the citations in a brief |
+| `GET /us/opinions/{opinionId}`, `GET /us/cases/{caseId}/citations` | Read opinions and follow the cases that cite them |
+| `GET /boards`, `POST /watches`, `GET /watches/{id}/changes`, `.../diff` | Subscribe to a jurisdiction or corpus and get a webhook or email when it changes, section by section, with before/after text on amendments |
 
-### What a call costs
+</Accordion>
 
-<LivePricing />
+<Accordion title="Corpus types you can filter on">
 
-<CreditsConsumed />
-
-A `404` on `/us/statutes/section/{actId}` is not charged.
-
-### Corpora
-
-Scope any search with the `corpusType` token. [Corpus types](/api-guide/concepts/corpus-types) lists what each holds.
+Scope any statute search with the `corpusType` token. [Corpus types](/api-guide/concepts/corpus-types) lists what each holds.
 
 | Scope | `corpusType` | What it is |
 |---|---|---|
@@ -86,21 +134,37 @@ Scope any search with the `corpusType` token. [Corpus types](/api-guide/concepts
 | State | `STATE_REGISTER` | State register notices (not codified law) |
 | State | `STATE_AGENCY_GUIDANCE` | State regulator guidance (insurance bulletins), not itself law |
 
-State session laws cover the 50 states, DC, Puerto Rico, Guam and the Northern Mariana Islands.
-How far back they go varies by state. They are served by `/us/session-laws`, not a `corpusType`.
-See [State session laws](/api-guide/session-laws).
+Session laws are served by `/us/session-laws` and bills by `/us/bills`, not by a `corpusType`.
+Case law has its own endpoints.
+See [State session laws](/api-guide/session-laws), [US legislative bills](/api-guide/bills) and [Case law](/api-guide/case-law).
 
-Legislative bills are proposals, not law, and are served by `/us/bills`, not a `corpusType`.
-See [US legislative bills](/api-guide/bills) and [Legislative bills coverage](/api-guide/coverage/bills).
+</Accordion>
 
-Case law is not a `corpusType`. It has its own endpoints. See [Case law coverage](/api-guide/coverage/case-law).
+</AccordionGroup>
 
-Coverage expands weekly. Call `GET /us/statutes/coverage` at runtime instead of hardcoding jurisdiction counts.
+### What a call costs
+
+<LivePricing />
+
+<CreditsConsumed />
+
+A `404` on `/us/statutes/section/{actId}` is not charged.
+
+Call `GET /us/statutes/coverage` at runtime instead of hardcoding jurisdiction counts.
 
 ## Related
 
-- [Use cases](/api-guide/use-cases): a recipe for grounding AI, citation checks, compliance mapping, chatbots and Law Change Alerts.
-- [Coverage](/api-guide/coverage): the jurisdiction matrix in human-readable form.
-- [Case law](/api-guide/case-law): quickstart, endpoints and prices.
-- [SDKs](/api-guide/sdks/overview): official Python and TypeScript clients, plus a CLI.
-- [Data and privacy](/api-guide/data-privacy): what the API stores about your requests, and for how long.
+<CardGroup cols={2}>
+  <Card title="Use cases" href="/api-guide/use-cases">
+    Grounding AI, citation checks, compliance mapping, chatbots and Law Change Alerts.
+  </Card>
+  <Card title="SDKs" href="/api-guide/sdks/overview">
+    Official Python and TypeScript clients, plus a CLI.
+  </Card>
+  <Card title="Data and privacy" href="/api-guide/data-privacy">
+    What the API stores about your requests, and for how long.
+  </Card>
+  <Card title="Law change alerts" href="/api-guide/alerts">
+    Get a webhook or email when a section changes.
+  </Card>
+</CardGroup>

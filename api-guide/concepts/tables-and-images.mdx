@@ -3,8 +3,14 @@ title: "Tables and images"
 description: "How section bodies carry tables, figures, equations and forms: where they appear, the fields that describe them, and the hosted image files"
 ---
 
-Section bodies keep the publisher's tables, figures, equations and forms.
-This page covers where they appear in the response, the fields that describe them and the hosted image files.
+Many regulations contain tables, diagrams, equations and forms, such as the noise-exposure tables in 29 CFR 1910.95 or the equations in 14 CFR 25.533.
+Section bodies (see [Section identifiers](/api-guide/concepts/section-ids)) keep them where the publisher printed them, so a reader sees the section as the official text does.
+
+The rules:
+
+- Tables and images sit between the paragraphs they belong to, not at the end.
+- Images are hosted by Vaquill. Loading one is free and needs no API key.
+- Not every code has a structured rendering. Read `source` and `hasFigures` on each response.
 
 <Note>
   Images come back in `html` on the default `format=both`.
@@ -42,9 +48,12 @@ When the publisher prints a table title, it is the table's `<caption>` in `html`
 
 ## Image fields
 
-Each entry in `figures` has these fields:
+Each entry in `figures` describes one image.
+`tables` lists each table's `tableId`, `order`, `caption`, `rows` and `cols`.
 
-| Field | Contains |
+<Accordion title="All fields on a figures entry">
+
+| Field | Meaning |
 |---|---|
 | `figureId` | A stable id, also carried on the `data-figure-id` attribute in `html` |
 | `kind` | `figure`, `equation`, `image` or `form` |
@@ -57,7 +66,7 @@ Each entry in `figures` has these fields:
 | `offsetMarkdown`, `offsetPlain` | Character offset of the image's position in `markdown` and in `plain` |
 | `status` | `hosted` or `unavailable` |
 
-`tables` lists each table's `tableId`, `order`, `caption`, `rows` and `cols`.
+</Accordion>
 
 ## Image files
 
@@ -87,19 +96,14 @@ Structured renderings are served for these codes.
 | State statutes | Maine, Minnesota |
 
 In these codes, sections with tables, images or equations come back with `source: "r2_render"`.
-Renderings for part of the Alabama, Illinois, Ohio and Washington regulations, the Minnesota statutes and the IRS written determinations are still being built, so some of their sections come back as text for now.
-
-In random samples of sections from the codes below, no section carried a table or an image, so tables there are rare or absent and bodies are text.
-
-| Jurisdiction | Codes where a sample found no tables or images |
-| --- | --- |
-| State statutes | Arizona, Delaware, District of Columbia, Hawaii, Kansas, Maryland, Massachusetts, Montana, Nevada, North Carolina, Oklahoma, Oregon, Puerto Rico, Rhode Island, South Carolina, South Dakota, Utah, Vermont, West Virginia |
-| State regulations | Idaho, Kentucky, Michigan, New Mexico, Wisconsin |
-
-Every other code returns text today, and renderings are being added.
+Some sections in these codes come back as text only, and every other code returns text.
 Read `source` and `hasFigures` on each response rather than assuming from the corpus.
 
-## Example
+## For developers
+
+<AccordionGroup>
+
+<Accordion title="Example: fetch a section with its images (14 CFR 25.533)">
 
 <CodeGroup>
 
@@ -158,9 +162,14 @@ The response, shortened:
 
 The section has two more equations, at later offsets, omitted here.
 
+</Accordion>
+
+</AccordionGroup>
+
 ## Display tables and images
 
 Pick the field that matches what your app shows.
+Each snippet below sits in a collapsed example.
 
 ### In a web page: insert `html`
 
@@ -168,6 +177,8 @@ When `source` is `r2_render`, `html` is an HTML fragment with no `<html>`, `<hea
 Its images load from the public image host, so they display with no work on your server.
 It carries no styles, so add a few rules for tables, captions and image width.
 Sanitize `html` before inserting it, as you would any HTML from outside your app, because for other values of `source` it can be the publisher's own markup.
+
+<Accordion title="Example: insert html safely, with CSS">
 
 <CodeGroup>
 
@@ -193,6 +204,8 @@ document.querySelector("#section").innerHTML = DOMPurify.sanitize(body.html ?? "
 
 </CodeGroup>
 
+</Accordion>
+
 Sections without a structured rendering also return `html`, so the same code displays their text.
 Hosted images, and the `tables` and `figures` lists, come only with a structured rendering.
 
@@ -200,6 +213,8 @@ Hosted images, and the `tables` and `figures` lists, come only with a structured
 
 Images are standard `![alt](url)` links and tables are GitHub-flavored pipe tables, so any Markdown renderer that supports tables shows the section with its images in place.
 A section with no structured rendering returns `plain` instead of `markdown`, so fall back to it.
+
+<Accordion title="Example: render markdown to a page">
 
 ```python Python
 import markdown  # pip install markdown
@@ -213,6 +228,8 @@ body = requests.get(
 
 page = markdown.markdown(body["markdown"] or body["plain"] or "", extensions=["tables"])
 ```
+
+</Accordion>
 
 To give a language model the section with its images, send it `markdown`.
 Each image is a link at the place it belongs, and a model that reads images can be given the file at `url`.
@@ -229,6 +246,8 @@ Download each hosted image once and keep it.
 The file name is the image's SHA-256 hash, so the bytes at a URL never change and the name works as a cache key.
 The image host needs no API key.
 
+<Accordion title="Example: download each hosted image once">
+
 ```python Python
 from pathlib import Path
 
@@ -240,6 +259,8 @@ for fig in body["figures"] or []:
             path.write_bytes(requests.get(fig["url"], timeout=30).content)
 ```
 
+</Accordion>
+
 ## Related
 
 <CardGroup cols={2}>
@@ -248,5 +269,11 @@ for fig in body["figures"] or []:
   </Card>
   <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
     How to get an actId and fetch a section's metadata and body.
+  </Card>
+  <Card title="Response fields" href="/api-guide/concepts/response-fields">
+    What each field on a section or search result means.
+  </Card>
+  <Card title="Pinpoints" href="/api-guide/concepts/pinpoints">
+    Get the text of one subsection.
   </Card>
 </CardGroup>

@@ -10,6 +10,8 @@ import PriceTable from '/snippets/price-table.mdx';
 
 {/* Every sample on this page is copied from the README, docs/OPERATIONS.md or examples/ of vaquill-python. The test suite runs the three examples against a fake server. */}
 
+This page is for developers who want to call Vaquill from Python. At the end you will have resolved a citation, searched statutes and read a section's text.
+
 The Python client needs Python 3.11 or later. It depends on `httpx` and `pydantic`.
 It has a sync client (`Vaquill`) and an async client (`AsyncVaquill`) with the same methods.
 For the options shared with the TypeScript client, see the [SDKs overview](/api-guide/sdks/overview).
@@ -26,9 +28,21 @@ pip install vaquill
 
 Source: [`Vaquill-AI/vaquill-sdks`, `python/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/python) on GitHub.
 
-## Quickstart
+## Authenticate
 
-Resolve a citation, then read the section text.
+Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. Keys start with `vq_key_`.
+Set it as an environment variable. The client reads it, and requests go to `https://api.vaquill.ai/api/v1`.
+
+```bash
+export VAQUILL_API_KEY="vq_key_..."
+```
+
+Or pass `api_key="vq_key_..."` to `Vaquill(...)`.
+See [Authentication](/api-guide/authentication) for key handling.
+
+## First call
+
+Resolve a citation to the section it names.
 
 ```python
 from vaquill import Vaquill
@@ -37,14 +51,12 @@ client = Vaquill()  # reads VAQUILL_API_KEY; VAQUILL_BASE_URL overrides the host
 
 # Charged. Even an unresolved citation is charged: the answer is what you pay for.
 result = client.statutes.resolve("42 U.S.C. 1983")
-if result.resolved and result.section:
-    body = client.statutes.get_section_body(result.section.act_id)  # charged at the text price
-    print(body.plain)
+print(result.resolved, result.section.act_id if result.section else None)
 ```
 
 An unresolved citation is a normal 200 response, not an exception. Check `result.resolved` before you rely on it. See [Citation quality](/api-guide/concepts/citation-quality).
 
-Search statutes.
+## Search
 
 ```python
 hits = client.statutes.search(
@@ -58,12 +70,84 @@ print(hits.credits_consumed, client.credits_spent)
 Required arguments come first and may be positional. Optional ones are keyword-only `snake_case` and are sent to the API as camelCase.
 Every method also accepts `timeout`, `max_retries`, `idempotency_key` and `headers` as keyword arguments.
 
-## Namespaces
+## Read a section
+
+```python
+if result.resolved and result.section:
+    body = client.statutes.get_section_body(result.section.act_id)  # charged at the text price
+    print(body.plain)
+```
+
+## Errors and retries
+Every failure is a `VaquillError`. Status errors carry `status_code`, `request_id` and the parsed body.
+
+```python
+import vaquill
+
+try:
+    client.statutes.resolve("42 U.S.C. 1983")
+except vaquill.InsufficientCreditsError:
+    ...  # never retried; top up credits
+except vaquill.RateLimitError as err:
+    print(err.retry_after_seconds)  # the client already retried with backoff
+except vaquill.APIStatusError as err:
+    print(err.status_code, err.request_id)
+```
+
+`ResponseParseError` is raised when a 2xx response is not the JSON the endpoint promises.
+Other classes: `APIConnectionError` and `APITimeoutError` (no response arrived), `AuthenticationError`, `PermissionDeniedError`, `NotFoundError`, `BadRequestError`, `UnprocessableEntityError`, `ConflictError`, `InternalServerError`, `SpendGuardExceeded` and `WebhookVerificationError`.
+`DailyCapExceededError` is a `RateLimitError`. Retrying cannot fix it until the cap resets.
+Idempotency failures are `IdempotencyConflictError` with `IdempotencyKeyReusedError`, `IdempotencyInProgressError` and `IdempotencyReplayUnavailableError`.
+
+Each status error also exposes `code`, `retryable` and `retry_after_seconds`. They are `None` when the server did not send them.
+The message of an `UnprocessableEntityError` (422) lists the first validation reasons, so the rejected field is in `str(err)`.
+
+### Retries and idempotency
+
+The [error guide](/api-guide/errors) describes the server side of retries and idempotency.
+
+<RetryRules />
+
+<IdempotencyKeys />
+
+- Set `max_retries=0` to turn retries off. Pass `idempotency_key="..."` (16 to 255 visible ASCII characters) to supply your own key.
+- With `idempotency_keys=False` on the client, or `with_options(idempotency_keys=False)`, charged calls are not retried after a timeout, connection error or 5xx. The [SDKs overview](/api-guide/sdks/overview#idempotency) has the details, including free `POST`s such as `watches.create`.
+- Every top-level response has `credits_consumed`, `request_id` and `idempotent_replayed`. A replayed response was stored and nothing new was charged.
+
+## Pagination
+
+`iter_*` helpers hide the offset, cursor and `sinceId`/`beforeId` styles behind one iterator.
+
+<Warning>
+  On a charged endpoint every page spends [credits](/api-guide/authentication). Iterating a whole result set can cost far more than one call, so always set `max_pages` or `max_items`.
+</Warning>
+
+```python
+pager = client.statutes.iter_search(
+    "negligence", state="ny", limit=10, max_pages=3
+)  # at most 3 charged pages
+for hit in pager:
+    print(hit.citation)
+print(pager.truncated)  # True when the guard stopped it with more available
+
+for page in client.statutes.iter_divisions("STATE", state="wa", max_items=100).pages():
+    ...  # whole pages, to control cost yourself
+```
+
+Iterate the pager for items, call `.pages()` for whole pages and read `.truncated` after iterating.
+Charged helpers: `statutes.iter_search`, `statutes.iter_divisions`, `statutes.iter_section_changes`, `session_laws.iter_search`, `session_laws.iter_list`, `session_laws.iter_changes`, `session_laws.iter_body`.
+Free helpers: `watches.iter_list`, `watches.iter_changes`, `boards.iter_list`.
+
+`truncated` is `True` when a limit left rows unread. `stuck` is `True` when the server repeats the offset or cursor it was just sent. The iterator then stops and does not fetch again.
+
+## Reference
+
+### Namespaces
 
 | Namespace | What it does |
 | --- | --- |
-| `client.statutes` | search, resolve, sections and their text, browse, changes, enactments, rulemaking, cross-references, citation extraction |
-| `client.session_laws` | acts as enacted: search, list, record, text, versions, changes |
+| `client.statutes` | search, resolve, sections and their text, browse, changes, enactments, [rulemaking](/api-guide/registers), cross-references, citation extraction |
+| `client.session_laws` | [session laws](/api-guide/session-laws), acts as enacted: search, list, record, text, versions, changes |
 | `client.watches` | law-change alerts by webhook or email |
 | `client.boards` | the sources a watch can follow |
 | `client.credits` | `balance()` |
@@ -71,7 +155,7 @@ Every method also accepts `timeout`, `max_retries`, `idempotency_key` and `heade
 
 Each method is the `operationId` with the namespace noun removed, so `search_statutes` is `statutes.search` and `get_session_law_body` is `session_laws.get_body`.
 
-## Case law
+### Case law
 
 Version 0.2.1 has no case law methods. Use `raw_request`, and set `charged=True` on paid calls.
 
@@ -90,7 +174,7 @@ print(found["results"][0]["status"])
 
 See [Case law](/api-guide/case-law) for every endpoint.
 
-## Which calls cost credits
+### Which calls cost credits
 
 <ChargedCallRule />
 
@@ -100,7 +184,7 @@ The [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits) has the f
 
 <PriceTable />
 
-## Credits and the spend guard
+### Credits and the spend guard
 
 ```python
 client = Vaquill(
@@ -128,68 +212,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-## Error handling
-
-Every failure is a `VaquillError`. Status errors carry `status_code`, `request_id` and the parsed body.
-
-```python
-import vaquill
-
-try:
-    client.statutes.resolve("42 U.S.C. 1983")
-except vaquill.InsufficientCreditsError:
-    ...  # never retried; top up credits
-except vaquill.RateLimitError as err:
-    print(err.retry_after_seconds)  # the client already retried with backoff
-except vaquill.APIStatusError as err:
-    print(err.status_code, err.request_id)
-```
-
-`ResponseParseError` is raised when a 2xx response is not the JSON the endpoint promises.
-Other classes: `APIConnectionError` and `APITimeoutError` (no response arrived), `AuthenticationError`, `PermissionDeniedError`, `NotFoundError`, `BadRequestError`, `UnprocessableEntityError`, `ConflictError`, `InternalServerError`, `SpendGuardExceeded` and `WebhookVerificationError`.
-`DailyCapExceededError` is a `RateLimitError`. Retrying cannot fix it until the cap resets.
-Idempotency failures are `IdempotencyConflictError` with `IdempotencyKeyReusedError`, `IdempotencyInProgressError` and `IdempotencyReplayUnavailableError`.
-
-Each status error also exposes `code`, `retryable` and `retry_after_seconds`. They are `None` when the server did not send them.
-The message of an `UnprocessableEntityError` (422) lists the first validation reasons, so the rejected field is in `str(err)`.
-
-## Retries and idempotency
-
-<RetryRules />
-
-<IdempotencyKeys />
-
-- Set `max_retries=0` to turn retries off. Pass `idempotency_key="..."` (16 to 255 visible ASCII characters) to supply your own key.
-- With `idempotency_keys=False` on the client, or `with_options(idempotency_keys=False)`, charged calls are not retried after a timeout, connection error or 5xx. The [SDKs overview](/api-guide/sdks/overview#idempotency) has the details, including free `POST`s such as `watches.create`.
-- Every top-level response has `credits_consumed`, `request_id` and `idempotent_replayed`. A replayed response was stored and nothing new was charged.
-
-## Pagination
-
-`iter_*` helpers hide the offset, cursor and `sinceId`/`beforeId` styles behind one iterator.
-
-<Warning>
-  On a charged endpoint every page spends credits. Iterating a whole result set can cost far more than one call, so always set `max_pages` or `max_items`.
-</Warning>
-
-```python
-pager = client.statutes.iter_search(
-    "negligence", state="ny", limit=10, max_pages=3
-)  # at most 3 charged pages
-for hit in pager:
-    print(hit.citation)
-print(pager.truncated)  # True when the guard stopped it with more available
-
-for page in client.statutes.iter_divisions("STATE", state="wa", max_items=100).pages():
-    ...  # whole pages, to control cost yourself
-```
-
-Iterate the pager for items, call `.pages()` for whole pages and read `.truncated` after iterating.
-Charged helpers: `statutes.iter_search`, `statutes.iter_divisions`, `statutes.iter_section_changes`, `session_laws.iter_search`, `session_laws.iter_list`, `session_laws.iter_changes`, `session_laws.iter_body`.
-Free helpers: `watches.iter_list`, `watches.iter_changes`, `boards.iter_list`.
-
-`truncated` is `True` when a limit left rows unread. `stuck` is `True` when the server repeats the offset or cursor it was just sent. The iterator then stops and does not fetch again.
-
-## Batch helpers
+### Batch helpers
 
 Each helper wraps one batch operation and splits the input at the per-call cap.
 It returns one flat list in input order.
@@ -206,7 +229,7 @@ It returns one flat list in input order.
 
 All three are charged and exist on `AsyncVaquill`.
 
-## Raw responses
+### Raw responses
 
 ```python
 raw = client.with_raw_response.request(
@@ -223,7 +246,7 @@ raw.request_id, raw.rate_limit.remaining, raw.credits_charged_this_call, raw.par
 It returns an `APIResponse`, not plain JSON, so call `.parse()` for the body.
 The TypeScript `rawRequest` returns the parsed value directly.
 
-## Alerts and webhook verification
+### Alerts and webhook verification
 
 Create a law change alert. Watches are free.
 
@@ -258,12 +281,29 @@ A failed signature raises `WebhookVerificationError`.
 
 See [Alerts](/api-guide/alerts) for the payload and delivery behavior.
 
-## Debug logging and custom HTTP client
+### Debug logging and custom HTTP client
 
 The client logs through the standard `logging` module under the `vaquill` logger. The API key never appears in a log line.
 Turn on debug output with `logging.getLogger("vaquill").setLevel(logging.DEBUG)`.
 Pass `http_client=` (an `httpx.Client`) to set a proxy or client certificate, or to inject a test double. The SDK does not close a client you pass.
 
-## Types
+### Types
 
 Responses are Pydantic v2 models in `vaquill.types`. Unknown fields are kept and unknown enum values never raise.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="TypeScript SDK" icon="js" href="/api-guide/sdks/typescript">
+    The same client for Node 20 and later
+  </Card>
+  <Card title="Command line" icon="terminal" href="/api-guide/sdks/cli">
+    Search and resolve from the shell with the CLI that ships in this package
+  </Card>
+  <Card title="Framework integrations" icon="plug" href="/api-guide/sdks/integrations">
+    LangChain and LlamaIndex tools built on this client
+  </Card>
+  <Card title="Recipes" icon="book-open" href="/api-guide/recipes/citation-lookup">
+    Resolve citations and ground an LLM step by step
+  </Card>
+</CardGroup>

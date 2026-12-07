@@ -4,45 +4,94 @@ sidebarTitle: "Subsections (pinpoints)"
 description: "Get the text of one subsection from a citation like 625 ILCS 5/11-601(c), and learn how far to trust it."
 ---
 
-A pinpoint citation such as `625 ILCS 5/11-601(c)` points at one unit inside a section: a subsection, paragraph or clause.
-"Pinpoint" is the name of the citation and of the response field. The unit it names is what most people call a subsection.
+A pinpoint is the part of a citation that points inside a section, such as the `(a)(1)` in `42 U.S.C. § 1983(a)(1)` or the `(c)` in `625 ILCS 5/11-601(c)`.
+It names a subsection, paragraph or clause.
 
-Add the pinpoint to a resolve call and the response has the whole section plus a `pinpoint` object for that unit, with its own text, the sentence it completes, the units around it and a quality grade.
+Add the pinpoint to a [citation lookup](/api-guide/concepts/citation-formats) and you get the whole section plus the text of that one unit, the sentence it completes, the units around it and a quality grade.
+Subsections are more reliable in some jurisdictions than others (see [Coverage by state](#coverage-by-state)).
 
-**Endpoints:** `GET` and `POST /us/statutes/resolve`, `POST /us/statutes/extract-citations`, `GET /us/statutes/section/{actId}/body`, `POST /us/statutes/search`.
-See [Resolve and verify a statute citation](/api-guide/recipes/citation-lookup) for batch resolve and unresolved citations.
-Subsections are more reliable in some jurisdictions than others. See [Coverage by state](#coverage-by-state).
+## The rules
+
+- Always check `matched`. A pinpoint can name a unit the section does not have, and the call still succeeds.
+- If the unit continues a sentence that starts above it, `leadIn` holds the opening words. Quote `leadIn` plus the unit's `text`.
+- `structure.quality` says how far to trust the split. Confirm a `heuristic` unit against the section text.
+- A pinpoint costs nothing extra. A resolve is 2 credits per citation and a body is 6 credits.
 
 ## Where it works
 
-| Route | How to ask | What you get |
+| Endpoint | How to ask | What you get |
 |---|---|---|
-| `GET /us/statutes/resolve`, `POST /us/statutes/resolve` | Put the pinpoint in the citation | `pinpoint` on the response, and on each item of a batch |
-| `POST /us/statutes/extract-citations` | Send `resolve: true` | `pinpointMatch` on each resolved row with a pinpoint, plus `charStart` / `charEnd` for its span in your text. A range returns its two ends (`rangeRole`, `rangePartner`) |
+| `GET /us/statutes/resolve` and `POST /us/statutes/resolve` | Put the pinpoint in the citation | `pinpoint` on the response, and on each item of a batch |
+| `POST /us/statutes/extract-citations` | Send `resolve: true` | `pinpointMatch` on each resolved row with a pinpoint, plus `charStart` and `charEnd` for its span in your text |
 | `GET /us/statutes/section/{actId}/body` | `pinpoint=(c)(1)` | `pinpoint` beside the full body |
 | `POST /us/statutes/search` | `includePinpoint: true` | `pinpoints`, keyed by `actId` |
 
-A pinpoint adds no cost on top of the route's own price: a resolve is 2 credits per citation and a body is 6 credits. See the [Errors table](#errors) for misses.
+See [Resolve and verify a statute citation](/api-guide/recipes/citation-lookup) for batch resolve and unresolved citations.
 
 ## Coverage by state
 
 In December 2026 we tested subsection lookups state by state, for statutes and regulations separately.
-A jurisdiction is listed here when at least 95 of 100 sampled sections had complete text and correctly split subsections.
-We then asked the live API for subsections from the sampled sections that passed review, and it returned the reviewed unit for each one.
-This is a sample. It does not mean that every section in a listed jurisdiction is right.
+A jurisdiction is listed when at least 95 of 100 sampled sections had complete text and correctly split subsections.
+This is a sample, not a promise for every section.
 
 | | Confirmed jurisdictions |
 |---|---|
 | **Statutes** (30) | Alabama, American Samoa, Arizona, California, Colorado, Delaware, District of Columbia, Florida, Georgia, Idaho, Indiana, Iowa, Kansas, Kentucky, Maryland, Michigan, Mississippi, Missouri, Montana, North Dakota, Oregon, Rhode Island, South Dakota, Tennessee, Texas, U.S. Virgin Islands, Vermont, West Virginia, Wisconsin, Wyoming |
 | **Regulations** (11) | Georgia, Kansas, Louisiana, Maryland, North Carolina, North Dakota, Oregon, Pennsylvania, South Dakota, Virginia, Washington |
 
-Pinpoints are accepted for every other jurisdiction too, including the U.S. Code and the C.F.R., and many of their sections answer correctly.
-Those jurisdictions did not reach the bar above, so check `matched` and `structure.quality`, and compare the unit with the section text before you rely on it.
-We are adding jurisdictions to this list as they pass.
+Pinpoints are accepted everywhere else too, including the U.S. Code and the C.F.R., and many sections answer correctly.
+Those jurisdictions did not reach the bar, so check `matched` and `structure.quality` before you rely on a unit.
 
-## Add a pinpoint to the resolve call
+## What a pinpoint can look like
 
-Put the pinpoint in the citation as a statute book prints it.
+The pinpoint is read from the end of the citation.
+Labels are in parentheses, outermost first. A label with a hyphen or a dot is one label.
+
+| You send | Path |
+|---|---|
+| `625 ILCS 5/11-601(c)(1)` | `["c", "1"]` |
+| `625 ILCS 5/11-601(d-1)` | `["d-1"]` |
+| `625 ILCS 5/11-601(f)(1.5)` | `["f", "1.5"]` |
+| `Minn. Stat. § 245D.10, subd. 2(1)` | `["2", "1"]` |
+| `Iowa Code § 88.9(1)(a)` | `["1", "a"]` |
+
+- Ranges and lists (`(a)-(c)`, `(a), (b)`) resolve to the first unit. `kind` says so, and `also` lists the others. Fetch each with `GET /us/statutes/section/{actId}/body?pinpoint=...`.
+- State forms are read too: Minnesota `subd.`, Kentucky `Section 8(2)(a)`, Wisconsin inserts such as `(am)` and `(1m)`, and Spanish forms for Puerto Rico.
+- The `subsection` string on the section is dot-joined (`f.1.5`). Read `pinpoint.path` for the exact unit.
+
+## When the unit does not exist: `matched`
+
+| `matchLevel` | Meaning | What the block describes |
+|---|---|---|
+| `exact` | The whole path exists | The unit you asked for |
+| `ancestor` | Only a leading part of the path exists | The deepest unit that does. `unmatched` lists what is missing, for example `["7"]` when you asked for `(c)(7)` and the section ends at `(c)(4)` |
+| `none` | Not even the first label exists, or no outline could be recovered | Nothing. Read `reason` |
+
+On a miss, `available` lists the labels that exist where the lookup stopped.
+`reason` is `no_such_subsection` or `no_structure`. With `no_structure` the section text is still at `/body`.
+If the pinpoint could not be looked up at all, the response has `pinpointNote` instead of `pinpoint`. Retrying usually works.
+
+On an `ancestor` match, `text` is real but belongs to the closest unit. Do not present it as the answer to what you asked.
+
+## How far to trust it: `structure`
+
+| `structure.quality` | Meaning |
+|---|---|
+| `native` | Built from the publisher's own markup |
+| `verified` | Parsed from the text and passed every check |
+| `heuristic` | Parsed from the text and failed a check. Confirm against the text |
+| `none` | No outline could be recovered. Read it as "unknown", not "no subsections" |
+
+`structure.source` is `artifact` for a pre-built outline and `request_time` for one parsed on this request. It says how the outline was obtained, not how good it is.
+`structure.textSha256` is the SHA-256 of the `plain` text that `charStart` and `charEnd` index into. Hash your stored copy to confirm the offsets still apply.
+If a unit's `text` is empty and `children` is not, read the children.
+
+## For developers
+
+<AccordionGroup>
+
+<Accordion title="Example: look up 625 ILCS 5/11-601(c)">
+
 A resolve with a pinpoint costs 2 credits per citation.
 
 <CodeGroup>
@@ -73,7 +122,6 @@ elif "pinpoint" in data:
     print(pin["matched"], pin["matchLevel"], pin["structure"]["quality"])
     print(pin["text"])
 else:
-    # The section resolved but the unit could not be looked up this time.
     print(data.get("pinpointNote"))
 ```
 
@@ -91,17 +139,15 @@ const data = await resp.json();
 if (!data.resolved) {
   console.warn("Unverified citation:", data.inputCitation);
 } else if (data.pinpoint) {
-  const pin = data.pinpoint;
-  console.log(pin.matched, pin.matchLevel, pin.structure.quality);
-  console.log(pin.text);
+  console.log(data.pinpoint.matched, data.pinpoint.structure.quality);
+  console.log(data.pinpoint.text);
 } else {
-  // The section resolved but the unit could not be looked up this time.
   console.log(data.pinpointNote);
 }
 ```
 </CodeGroup>
 
-A trimmed response (the `section` object is cut to two fields):
+A trimmed response (`section` is cut to two fields):
 
 ```json
 {
@@ -118,7 +164,7 @@ A trimmed response (the `section` object is cut to two fields):
     "matchLevel": "exact",
     "text": "Unless some other speed restriction is established under this Chapter, the maximum speed limit in an urban district for all vehicles is:",
     "leadIn": [],
-    "fullText": "(c) Unless some other speed restriction is established under this Chapter, the maximum speed limit in an urban district for all vehicles is: 1. 30 miles per hour; and 2. 15 miles per hour in an alley.",
+    "fullText": "(c) Unless some other speed restriction ... 1. 30 miles per hour; and 2. 15 miles per hour in an alley.",
     "children": [
       { "path": ["c", "1"], "label": "1.", "level": "paragraph", "text": "30 miles per hour; and" },
       { "path": ["c", "2"], "label": "2.", "level": "paragraph", "text": "15 miles per hour in an alley." }
@@ -126,124 +172,69 @@ A trimmed response (the `section` object is cut to two fields):
     "siblings": { "previous": "b", "next": "d" },
     "charStart": 1493,
     "charEnd": 1693,
-    "structure": {
-      "source": "request_time",
-      "quality": "verified",
-      "builder": "text-grammar/1:il",
-      "textSha256": "dfbee96a02574de186178e776364f8557f6e2ed760a31ae5df7232d1f27104b0"
-    }
+    "structure": { "source": "request_time", "quality": "verified", "builder": "text-grammar/1:il", "textSha256": "dfbee9..." }
   },
   "creditsConsumed": 2.0
 }
 ```
 
-`subsection` echoes the dot-joined pinpoint (`c`). Read `pinpoint.path` for the unit itself.
-`textSha256` is the hash of the text the offsets index into.
-`creditsConsumed` is a float in every response.
+</Accordion>
 
-## Read the result
+<Accordion title="All pinpoint fields">
 
 | Field | Meaning |
 |---|---|
 | `requested`, `path`, `label`, `level` | The pinpoint as sent, its path (outermost label first), the unit's own label and its level |
-| `matched`, `matchLevel` | Whether the unit exists. See [Always read `matched`](#always-read-matched) |
-| `text`, `leadIn`, `fullText` | The unit's own text, the text it completes, and the unit as printed with its sub-units |
+| `matched`, `matchLevel` | Whether the unit exists |
+| `text`, `leadIn`, `fullText` | The unit's own text, the text it completes (outermost first), and the unit as printed with its sub-units |
 | `children`, `siblings` | The sub-units, and the labels of the previous and next unit at the same level |
 | `charStart`, `charEnd` | The unit's character offsets in the section `plain` text |
-| `structure` | Where the outline came from. See [How far to trust it](#how-far-to-trust-it-structure) |
+| `unmatched`, `available`, `reason`, `note` | Present on a miss |
+| `structure` | Where the outline came from and its grade |
 
-Some units finish a sentence that starts above them.
-`leadIn` holds those parent sentences, outermost first. To quote the unit in full, join the `leadIn` text and the unit's `text`.
+</Accordion>
 
-<Expandable title="Example with a lead-in: Mo. Rev. Stat. 565.021.1(1)">
-The first paragraph of Missouri murder in the second degree:
+<Accordion title="Example: a lead-in, Mo. Rev. Stat. 565.021.1(1)">
+
+The first paragraph of Missouri murder in the second degree.
+Join the `leadIn` text and `text` to quote it in full.
 
 ```json
 {
   "requested": "(1)(1)",
   "path": ["1", "1"],
-  "label": "(1)",
-  "level": "paragraph",
   "matched": true,
   "matchLevel": "exact",
   "text": "Knowingly causes the death of another person or, with the purpose of causing serious physical injury to another person, causes the death of another person; or",
   "leadIn": [
-    {
-      "path": ["1"],
-      "label": "1.",
-      "text": "A person commits the offense of murder in the second degree if he or she:"
-    }
-  ],
-  "fullText": "(1) Knowingly causes the death of another person or, with the purpose of causing serious physical injury to another person, causes the death of another person; or",
-  "children": [],
-  "siblings": { "previous": null, "next": "2" },
-  "charStart": 120,
-  "charEnd": 282,
-  "structure": {...}
+    { "path": ["1"], "label": "1.", "text": "A person commits the offense of murder in the second degree if he or she:" }
+  ]
 }
 ```
-</Expandable>
 
-<Expandable title="Three more citations, all exact matches">
-| Citation | `path` | `structure.quality` | `structure.source` |
-|---|---|---|---|
-| `Wis. Stat. 940.01(1)(a)` | `["1", "a"]` | `verified` | `artifact` |
-| `Iowa Code 422.5(1)(b)` | `["1", "b"]` | `verified` | `artifact` |
-| `Minn. Stat. 609.02 subd. 2` | `["2"]` | `verified` | `request_time` |
+</Accordion>
 
-The Wisconsin unit has `leadIn` text `Offenses.`, the heading of subsection (1).
-The Iowa unit (b) opens with two numbered paragraphs, so its `text` is empty and the content is in `children`.
-The Minnesota unit is a whole subdivision, `Subd. 2.` with the heading `Felony.`
-</Expandable>
+<Accordion title="Example: a miss, Minn. Stat. 609.02 subd. 2(1)">
 
-## Always read `matched`
-
-A pinpoint can name a unit the section does not have.
-The call still succeeds because the section resolved.
-
-| `matchLevel` | Meaning | What the block describes |
-|---|---|---|
-| `exact` | The whole path exists | The unit you asked for |
-| `ancestor` | Only a leading part of the path exists | The deepest unit that does. `unmatched` lists the part that did not exist, for example `["7"]` when you asked for `(c)(7)` and the section ends at `(c)(4)` |
-| `none` | Not even the first label exists, or the outline could not be recovered | Nothing. Read `reason` |
-
-On a miss, `available` lists the labels that exist at the level where the lookup stopped.
-`reason` is `no_such_subsection` or `no_structure`. With `no_structure` the section text is still at `/body`.
-
-If the pinpoint could not be looked up at all, the response has `pinpointNote` instead of `pinpoint`. Retrying usually works.
-
-<Expandable title="Example miss: Minn. Stat. 609.02 subd. 2(1)">
-Subdivision 2 has no paragraph (1). This is the `pinpoint` object from `POST /us/statutes/resolve`:
+Subdivision 2 has no paragraph (1), so the block describes subdivision 2.
 
 ```json
 {
   "requested": "(2)(1)",
   "path": ["2"],
   "label": "Subd. 2.",
-  "level": "subdivision",
   "matched": false,
   "matchLevel": "ancestor",
   "text": "Felony.\n\n\"Felony\" means a crime for which a sentence of imprisonment for one year or more may be imposed.",
-  "leadIn": [],
-  "fullText": "Subd. 2.Felony.\n\n\"Felony\" means a crime for which a sentence of imprisonment for one year or more may be imposed.",
-  "children": [],
-  "siblings": { "previous": "1", "next": "2a" },
-  "charStart": 179,
-  "charEnd": 292,
   "unmatched": ["1"],
   "reason": "no_such_subsection",
-  "note": "This section has no (2)(1). The text returned is (2), the deepest unit that exists; (1) was not found.",
-  "structure": {
-    "source": "request_time",
-    "quality": "verified",
-    "builder": "text-grammar/1:mn",
-    "textSha256": "e7680f0496f501770039546a696ba5f0581dfbb2db461e71448843e307a69d3b"
-  }
+  "note": "This section has no (2)(1). The text returned is (2), the deepest unit that exists; (1) was not found."
 }
 ```
-</Expandable>
 
-Here `matched` is `false` but `text` is real. It is the deepest unit that exists (`path` is `["2"]`). Do not present it as the answer to `(2)(1)`.
+</Accordion>
+
+<Accordion title="Handle every outcome in code">
 
 <CodeGroup>
 ```python Python
@@ -251,12 +242,9 @@ pin = data["pinpoint"]
 if pin["matched"]:
     use(pin["text"], pin["leadIn"])
 elif pin["matchLevel"] == "ancestor":
-    # The section has a unit above the one requested. Show it as context
-    # and tell the reader which part was not found.
     print("Not found:", pin["unmatched"], "-", pin["note"])
     print("Closest unit:", pin["label"])
 elif pin["reason"] == "no_structure":
-    # We could not recover this section's outline. The text is still at /body.
     fetch_full_body(data["section"]["actId"])
 else:
     print("No such subsection. Labels that exist:", pin.get("available"))
@@ -267,12 +255,9 @@ const pin = data.pinpoint;
 if (pin.matched) {
   use(pin.text, pin.leadIn);
 } else if (pin.matchLevel === "ancestor") {
-  // The section has a unit above the one requested. Show it as context
-  // and tell the reader which part was not found.
   console.warn("Not found:", pin.unmatched, "-", pin.note);
   console.log("Closest unit:", pin.label);
 } else if (pin.reason === "no_structure") {
-  // We could not recover this section's outline. The text is still at /body.
   await fetchFullBody(data.section.actId);
 } else {
   console.warn("No such subsection. Labels that exist:", pin.available);
@@ -280,61 +265,11 @@ if (pin.matched) {
 ```
 </CodeGroup>
 
-## How far to trust it: `structure`
+</Accordion>
 
-Every pinpoint says where its outline came from.
+<Accordion title="Pinpoints in a document: extract-citations">
 
-| `structure.quality` | Meaning |
-|---|---|
-| `native` | Built from the publisher's own markup |
-| `verified` | Parsed from the text and passed every check |
-| `heuristic` | Parsed from the text and failed a check. Confirm against the text |
-| `none` | No outline could be recovered |
-
-`structure.source` is `artifact` for a pre-built outline and `request_time` for one parsed on this request.
-`structure.textSha256` is the SHA-256 of the `plain` text that `charStart` and `charEnd` index into.
-Hash your copy of `plain` to confirm the offsets apply to it.
-
-`structure.source` says how the outline was obtained, not how good it is. `structure.quality` is the grade.
-Confirm a `heuristic` unit against the text. Read `none` as "unknown", not "no subsections".
-
-If a unit's `text` is empty and `children` is not, read the children.
-
-## What a pinpoint can look like
-
-The pinpoint is read from the end of the citation.
-Labels are in parentheses, outermost first. A label with a hyphen or a dot is one label.
-
-| You send | Path |
-|---|---|
-| `625 ILCS 5/11-601(c)(1)` | `["c", "1"]` |
-| `625 ILCS 5/11-601(d-1)` | `["d-1"]` |
-| `625 ILCS 5/11-601(f)(1.5)` | `["f", "1.5"]` |
-| `Minn. Stat. § 245D.10, subd. 2(1)` | `["2", "1"]` |
-| `Iowa Code § 88.9(1)(a)` | `["1", "a"]` |
-| `Mo. Rev. Stat. § 556.061(2)(a)` | `["2", "a"]` |
-| `Wis. Stat. § 48.02(1)(a)` | `["1", "a"]` |
-
-`(f)(1.5)` is the unit `1.5` inside `(f)`.
-
-Ranges and lists (`(a)-(c)`, `(a), (b)`) resolve to the first unit.
-`kind` says so, and `also` lists the others.
-Fetch each one with `GET /us/statutes/section/{actId}/body?pinpoint=...`.
-
-State forms are read too, such as Minnesota `subd.`, Kentucky `Section 8(2)(a)`, Wisconsin inserts like `(am)` and `(1m)`, and Spanish forms for Puerto Rico.
-
-The `subsection` string on the section is dot-joined (`f.1.5`). Read `pinpoint.path` for the exact unit.
-
-## The other three routes
-
-They return the same `pinpoint` object.
-
-### Pinpoints in a document
-
-`POST /us/statutes/extract-citations` finds every citation in a block of text. With `resolve: true`, it resolves each one.
-It is priced per distinct citation.
-
-<Accordion title="Request, response and range rules">
+`POST /us/statutes/extract-citations` finds every citation in a block of text. With `resolve: true` it resolves each one, priced per distinct citation.
 The two citations below cost 4 credits.
 
 ```bash
@@ -347,115 +282,50 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/extract-citations \
   }'
 ```
 
-A trimmed response, keeping the fields used here:
+A trimmed response:
 
 ```json
 {
   "citations": [
-    {
-      "citation": "Wis. Stat. 940.01",
-      "raw": "Wis. Stat. 940.01(1)(a)",
-      "pinpoint": "(1)(a)",
-      "resolved": true,
-      "actId": "STATE_WI_C940_S940.01"
-    },
-    {
-      "citation": "625 ILCS 5/11-601",
-      "raw": "625 ILCS 5/11-601(c)",
-      "pinpoint": "(c)",
-      "resolved": true,
-      "actId": "STATE_IL_C625_A5_S11-601"
-    }
+    { "citation": "625 ILCS 5/11-601", "raw": "625 ILCS 5/11-601(c)", "pinpoint": "(c)", "resolved": true, "actId": "STATE_IL_C625_A5_S11-601" }
   ],
   "counts": { "found": 2, "distinctSections": 2, "resolved": 2, "unresolved": 0, "skipped": 0 },
   "creditsConsumed": 4.0
 }
 ```
 
-Each row has `pinpoint` (as printed in your text) and `raw` (the full citation as printed).
-A row also has `pinpointMatch`, the same block as `pinpoint` above, when the unit was found in the same call. Read `pinpointMatch.matched` first.
+- Each row has `pinpoint` (as printed) and `raw` (the full citation as printed). A row also has `pinpointMatch`, the same block as `pinpoint` above, when the unit was found in the same call. Read `pinpointMatch.matched` first.
+- `charStart` and `charEnd` are the span of the first mention of `raw` in your `text`, so `text[charStart:charEnd] == raw`. They count Unicode code points. Both are null for a row with no span of its own, such as one section from `§§ 1981, 1983`.
+- A range returns its two ends as resolved rows (`rangeRole` `start` and `end`, each with `rangePartner`), and each end is charged as its own section. For a range written with a word (`§§ 101 through 105`), the sections between come back as `interior` rows with `skipped: "range_interior"`. Interior rows are never resolved or charged. At most 25 are listed per range and 500 per call.
+- `counts.found` counts rows. `counts.distinctSections` counts sections, which sets the price and the per-call cap.
+- If the corpus is unavailable, or half or more of the citations cannot be read, the call returns 503 and is fully refunded.
+- When a row has no `pinpointMatch`, resolve its `raw`. Send the raw values in one batch of up to 50 (see [batch resolve](/api-guide/recipes/citation-lookup)).
 
-Each row has `charStart` and `charEnd`, the span of the first mention of `raw` in your `text`, so `text[charStart:charEnd] == raw`.
-Offsets count Unicode code points. Both are null for a row with no span of its own, such as one section from a list like `§§ 1981, 1983`.
-
-A range returns its two ends as resolved rows, and the sections between them as `interior` rows.
-`18 U.S.C. §§ 2510 through 2523` gives rows with `rangeRole` `start` and `end`. Each has `rangePartner` naming the other end, and each end is charged as its own section.
-For a range written with a word (`§§ 101 through 105`), the sections between come back with `rangeRole` `interior`, `skipped` `range_interior` and `rangePartner` set to the range start.
-Interior rows are never resolved or charged. At most 25 are listed per range and 500 per call.
-`counts.found` counts rows. `counts.distinctSections` counts sections, which sets the price and the per-call cap.
-
-If the corpus is unavailable, or half or more of the citations cannot be read, the call returns 503 and is fully refunded.
-
-When a row has no `pinpointMatch`, resolve its `raw` to get the unit. Send the raw values in one batch of up to 50 (see [batch resolve](/api-guide/recipes/citation-lookup#resolve-a-whole-documents-citations-at-once)).
 </Accordion>
 
-### Pinpoints from an act ID you already hold
+<Accordion title="Pinpoints from an act ID: the body route">
 
-If you have an `actId`, ask the body route for the unit. You get the full body and the unit together.
-A body with a pinpoint costs 6 credits.
+With an `actId`, ask the body route for the unit. You get the full body and the unit together, for 6 credits.
 
-<Accordion title="Request, response and offset check">
 ```bash
 curl -G https://api.vaquill.ai/api/v1/us/statutes/section/STATE_IL_C625_A5_S11-601/body \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
   --data-urlencode "pinpoint=(c)(1)"
 ```
 
-A trimmed response (`html` and `plain` carry the whole section and are cut here):
+The response has `plain` (the whole section), `sourceUrl`, `available` and a `pinpoint` block like the one above.
+`charStart` and `charEnd` index into `plain` in the same response, so `plain[1634:1659]` is the unit's `fullText`.
+Compare `structure.textSha256` with the SHA-256 of your stored `plain` to see whether the section changed since you saved it. If it did, fetch the body again.
 
-```json
-{
-  "actId": "STATE_IL_C625_A5_S11-601",
-  "plain": "(625 ILCS 5/11-601) (from Ch. 95 1/2, par. 11-601) Sec. 11-601. General speed restrictions. ...",
-  "sourceUrl": "https://www.ilga.gov/legislation/ilcs/documents/062500050K11-601.htm",
-  "available": true,
-  "pinpoint": {
-    "requested": "(c)(1)",
-    "path": ["c", "1"],
-    "label": "1.",
-    "level": "paragraph",
-    "matched": true,
-    "matchLevel": "exact",
-    "text": "30 miles per hour; and",
-    "leadIn": [
-      {
-        "path": ["c"],
-        "label": "(c)",
-        "text": "Unless some other speed restriction is established under this Chapter, the maximum speed limit in an urban district for all vehicles is:"
-      }
-    ],
-    "fullText": "1. 30 miles per hour; and",
-    "children": [],
-    "siblings": { "previous": null, "next": "2" },
-    "charStart": 1634,
-    "charEnd": 1659,
-    "structure": {...}
-  },
-  "creditsConsumed": 6.0
-}
-```
+A malformed `pinpoint`, or a `pinpoint` sent with `asOf` (see [Point-in-time law](/api-guide/point-in-time)), returns `422` and is not charged.
 
-`charStart` and `charEnd` index into `plain` in the same response. Here `plain[1634:1659]` is the unit's `fullText`.
-`structure.textSha256` is the SHA-256 of `plain`. Use it to check that stored text still matches the offsets:
-
-```python
-import hashlib
-
-if hashlib.sha256(plain.encode("utf-8")).hexdigest() != pin["structure"]["textSha256"]:
-    # The section text changed since you stored it. Fetch the body again
-    # and use the new offsets.
-    refresh()
-```
-
-A malformed `pinpoint`, or a `pinpoint` sent with `asOf`, returns `422` and is not charged.
 </Accordion>
 
-### Which subsection did a search hit match
+<Accordion title="Which subsection did a search hit match: includePinpoint">
 
 Search ranks whole sections.
-Set `includePinpoint: true` to name the matched subsection of each hit, in a `pinpoints` object keyed by `actId`. It adds no cost.
+Set `includePinpoint: true` to name the matched subsection of each hit, in a `pinpoints` object keyed by `actId`. It adds no cost and does not change which sections return or their order.
 
-<Accordion title="Request, response and how to read it">
 ```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
@@ -463,46 +333,32 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -d '{"query": "30 mph urban district speed limit", "state": "il", "includePinpoint": true, "limit": 2}'
 ```
 
-The first of the two hits, trimmed to the `pinpoints` entry that goes with it:
+An entry in `pinpoints`:
 
 ```json
 {
-  "results": [
-    { "actId": "STATE_IL_C625_A5_S11-601", "citation": "625 ILCS 5/11-601" }
-  ],
-  "pinpoints": {
-    "STATE_IL_C625_A5_S11-601": {
-      "located": true,
-      "path": ["c", "1"],
-      "label": "1.",
-      "level": "paragraph",
-      "pinpoint": "(c)(1)",
-      "citation": "625 ILCS 5/11-601(c)(1)",
-      "text": "30 miles per hour; and",
-      "leadIn": [
-        {
-          "path": ["c"],
-          "label": "(c)",
-          "text": "Unless some other speed restriction is established under this Chapter, the maximum speed limit in an urban district for all vehicles is:"
-        }
-      ],
-      "charStart": 1634,
-      "charEnd": 1659,
-      "matchedBy": "passage",
-      "scope": "unit",
-      "matchedTerms": ["30", "urban", "district", "speed", "limit"],
-      "structure": {...}
-    }
-  }
+  "located": true,
+  "path": ["c", "1"],
+  "pinpoint": "(c)(1)",
+  "citation": "625 ILCS 5/11-601(c)(1)",
+  "text": "30 miles per hour; and",
+  "leadIn": [{ "path": ["c"], "label": "(c)", "text": "Unless some other speed restriction ..." }],
+  "charStart": 1634,
+  "charEnd": 1659,
+  "matchedBy": "passage",
+  "scope": "unit",
+  "matchedTerms": ["30", "urban", "district", "speed", "limit"]
 }
 ```
 
 The `citation` can go straight into `/us/statutes/resolve`.
-`matchedBy: "passage"` means the unit lies inside the matched passage. `scope: "unit"` means one unit matched best.
-The second hit, `625 ILCS 5/11-604`, has `scope: "parent"`. Several sub-units matched about equally, so the block names their common parent, `(b)`.
+`matchedBy: "passage"` means the unit lies inside the matched passage.
+`scope: "unit"` means one unit matched best. `scope: "parent"` means several sub-units matched about equally, so the block names their common parent.
+A hit that cannot be named says why in `reason`.
 
-A hit that cannot be named says why in `reason`. This does not change which sections are returned or their order.
 </Accordion>
+
+</AccordionGroup>
 
 ## Errors
 
@@ -514,5 +370,17 @@ A hit that cannot be named says why in `reason`. This does not change which sect
 
 ## Related
 
-- [Resolve and verify a statute citation](/api-guide/recipes/citation-lookup): the resolve call itself, batch resolve and unresolved citations.
-- [Citation formats](/api-guide/concepts/citation-formats): which citation strings resolve.
+<CardGroup cols={2}>
+  <Card title="Resolve and verify a statute citation" href="/api-guide/recipes/citation-lookup">
+    The resolve call itself, batch resolve and unresolved citations.
+  </Card>
+  <Card title="Citation formats" href="/api-guide/concepts/citation-formats">
+    Which citation strings resolve.
+  </Card>
+  <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
+    The `actId` behind every section.
+  </Card>
+  <Card title="Errors" href="/api-guide/errors">
+    Status codes and what to do about each.
+  </Card>
+</CardGroup>

@@ -3,26 +3,49 @@ title: "Case law coverage"
 description: "US case law totals, the courts covered with their court codes, the citation formats accepted, and what is not held yet"
 ---
 
-**20M+ cases and 20M+ opinions**, from federal, state, territorial, tribal and military courts, agencies and attorneys general.
+We hold decisions from federal, state, territorial, tribal and military courts, plus agencies, boards and attorneys general.
+You can search them by words, look up a case by its citation, and follow which cases cite which (see the [case law guide](/api-guide/case-law)).
 
-| What | Held |
-|---|---:|
-| Case records | 20M+ |
-| Opinions | 20M+ |
-| Courts with records | 2,400+ |
-| Judges | 16,000+ |
+<Columns cols={4}>
+  <Card title="20M+">Cases</Card>
+  <Card title="20M+">Opinions</Card>
+  <Card title="2,400+">Courts</Card>
+  <Card title="16,000+">Judges</Card>
+</Columns>
 
 Totals as of November 26, 2026.
+A court can be listed before it has any decisions, so check a court's coverage before you rely on it.
 
-For live figures by court, call the courts endpoint. It is free.
+## What is covered
 
+| Source | What it holds |
+|---|---|
+| US Supreme Court | Opinions and orders |
+| Federal appeals and district courts | Published and unpublished decisions, bankruptcy courts and specialty courts |
+| State courts | Highest, appeals, trial and special courts in all 50 states and DC |
+| Territories | Puerto Rico, Guam, the Northern Mariana Islands, the Virgin Islands and American Samoa |
+| Agencies and boards | Federal and state agency decisions, such as labor, tax, utility and benefits boards |
+| Attorney general opinions | Federal and many state opinions, which are persuasive authority and not binding law |
+| Tribal and military courts | A selection of tribal courts and the military courts |
+
+## Not held yet
+
+- Docket entries and filed documents.
+- Oral argument recordings.
+- Financial disclosure files. The report records are held.
+
+## For developers
+
+For live figures by court, call the courts endpoint (`GET /us/courts`). It is free.
+
+<Accordion title="Example: coverage for each court">
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/courts?include=coverage&limit=100" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
 Add `include=coverage.years` for a count per year.
-A listed court can have no decisions yet, so check its coverage before you rely on it.
+</Accordion>
 
 ## Court codes
 
@@ -38,6 +61,8 @@ Every court has a `courtId`, such as `US_FED_CA9` or `US_CA_SUPREME`.
 ## Types of court
 
 Pass the filter to `GET /us/courts` to list the courts of that type.
+
+<Accordion title="All court types and their filters">
 
 | Court type | Filter | Case records |
 |---|---|---:|
@@ -59,7 +84,11 @@ Pass the filter to `GET /us/courts` to list the courts of that type.
 | Tribal courts | `system=tribal` | 6,400+ |
 | Military courts | `system=military` | 45,000+ |
 
+</Accordion>
+
 ## Federal courts
+
+<Accordion title="All federal courts and codes">
 
 | Court | `courtId` | Abbreviation | Case records |
 |---|---|---|---:|
@@ -83,12 +112,16 @@ Pass the filter to `GET /us/courts` to list the courts of that type.
 | Court of Appeals for Veterans Claims | `US_FED_CAVC` | Vet. App. | 53,000+ |
 | Panel on Multidistrict Litigation | `US_FED_JPML` | J.P.M.L. | 2,200+ |
 
+</Accordion>
+
 ## States and territories
 
 Main appeals courts sitting today.
 For every court, call `GET /us/courts?state=CA` with the state you need. The list includes federal courts in that state.
 
 Records cover every state court and body in that jurisdiction.
+
+<Accordion title="All states and territories">
 
 | Jurisdiction | `state` | Case records | Highest court | Appeals courts |
 |---|---|---:|---|---|
@@ -149,6 +182,8 @@ Records cover every state court and body in that jurisdiction.
 | Puerto Rico | `PR` | 61,000+ | `US_PR_SUPREME` | `US_PR_TRIBUNAL_DE_APELACIONES_DE_APPEALS` |
 | US Virgin Islands | `VI` | 2,500+ | `US_VI_SUPREME` | - |
 
+</Accordion>
+
 {/* END court-tables */}
 
 ## Agencies, boards and other sources
@@ -158,6 +193,8 @@ Their records are in the totals and tables above.
 Figures are rounded down.
 
 ### Federal agencies and boards
+
+<Accordion title="Largest federal agencies and boards">
 
 | Source | `courtId` | Years | Case records |
 |---|---|---|---:|
@@ -182,12 +219,16 @@ Figures are rounded down.
 | Federal Labor Relations Authority | `US_FED_FLRA` | 1979 on | 10,000+ |
 | HHS Departmental Appeals Board | `US_FED_HHS_DAB` | 1974 on | 10,000+ |
 
+</Accordion>
+
 Also held: the Securities and Exchange Commission, Federal Trade Commission, Occupational Safety and Health Review Commission, Civilian Board of Contract Appeals, Federal Power Commission, Interstate Commerce Commission, Indian Claims Commission, US International Trade Commission, Foreign Claims Settlement Commission, Federal Mine Safety and Health Review Commission, National Transportation Safety Board, Nuclear Regulatory Commission, National Mediation Board, the Department of Energy and HUD hearing offices, the EPA judges and appeals board, the Coast Guard, and the FAA civil penalty decisions.
 List them all with `GET /us/courts?system=federal&level=agency`.
 
 The Board of Veterans' Appeals (`US_FED_BVA`) has 1.6M+ decisions.
 
 ### State agencies and boards
+
+<Accordion title="Largest state agencies and boards">
 
 | Source | `courtId` | Years | Case records |
 |---|---|---|---:|
@@ -207,6 +248,8 @@ The Board of Veterans' Appeals (`US_FED_BVA`) has 1.6M+ decisions.
 | New York City OATH, Hearings Division | `US_NY_NYC_OATH_HEARINGS_APPEALS` | 2012 on | 18,000+ |
 | New York Unemployment Insurance Appeal Board | `US_NY_UNEMPLOYMENT_INSURANCE_APPEAL_BOARD` | 2008 to 2015 | 18,000+ |
 | New York State Tax Commission | `US_NY_STATE_TAX_COMMISSION` | 1965 to 1997 | 16,000+ |
+
+</Accordion>
 
 Also held: public utility commissions, workers' compensation boards, tax tribunals, labor relations boards, open records and ethics bodies, and administrative hearing offices across most states.
 List a state's agencies with `GET /us/courts?state=NY&system=state&level=agency`.
@@ -263,11 +306,7 @@ Spacing and periods in common reporters can vary: `U.S.`, `U. S.` and `US` are t
 
 In a list of citations, write a hyphenated citation with spaces: `2019 Ohio 1234`.
 
-## Not held yet
-
-- Docket entries and filed documents.
-- Oral argument recordings.
-- Financial disclosure files. The report records are held.
+## Related
 
 <CardGroup cols={2}>
   <Card title="Case law API" href="/api-guide/case-law">
@@ -275,5 +314,11 @@ In a list of citations, write a hyphenated citation with spaces: `2019 Ohio 1234
   </Card>
   <Card title="Search and read cases" href="/api-guide/case-law-search">
     Search, citation lookup and opinion text.
+  </Card>
+  <Card title="Coverage" href="/api-guide/coverage">
+    What else is in the data, by kind of law.
+  </Card>
+  <Card title="Case law citator" href="/api-guide/case-law-citator">
+    Follow which cases cite a decision.
   </Card>
 </CardGroup>

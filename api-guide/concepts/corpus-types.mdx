@@ -5,85 +5,112 @@ description: "What each corpusType token covers, which tokens need a state, and 
 
 import GoodLawUnknown from '/snippets/good-law-unknown.mdx';
 
-`corpusType` chooses which body of law a search runs against.
+A corpus is one body of law, such as the US Code, state statutes or federal regulations.
+`corpusType` is the filter that picks which body a search runs against.
 It is the most important filter in the API.
-Pass one token or a list.
+For how much data sits behind each one, see [API Coverage](/api-guide/coverage).
 
-For how much data sits behind each token, see [API Coverage](/api-guide/coverage).
+For example, asking about "security deposit return" against California statutes means choosing the state statutes body and the state of California.
 
 ## Scoping rules
 
-- **Federal token:** send only `corpusType`, such as `{"query": "civil rights under color of law", "corpusType": "USC"}`.
-- **State token:** send `corpusType` and `state`.
-  Without `state`, the search spans every jurisdiction that has that corpus.
-  `state` also accepts a list.
-- **Source:** where a token folds in several bodies, narrow with `source`, such as `{"query": "tip credit", "corpusType": "AGENCY_GUIDANCE", "source": "whd_foh"}`.
+- Federal bodies need only the `corpusType`.
+- State bodies need the `corpusType` and a `state` (see [Jurisdictions and state codes](/api-guide/concepts/jurisdictions)).
+  Without `state`, the search spans every jurisdiction that has that body.
+- Some bodies fold in several named sources.
+  Narrow them with `source`.
+- Pass one token or a list.
+
+<Accordion title="Example: California statutes on security deposits">
 
 ```json
 { "query": "security deposit return", "corpusType": "STATE", "state": "ca" }
 ```
 
+</Accordion>
+
+<Accordion title="Example: one named agency source">
+
+```json
+{ "query": "tip credit", "corpusType": "AGENCY_GUIDANCE", "source": "whd_foh" }
+```
+
+</Accordion>
+
 <Note>
   `titleNumber` is only valid with `corpusType` `USC` or `CFR`. Any other token returns a `422`.
 </Note>
 
-## Tokens
+## The tokens
 
+Each row leads with a plain name and then gives the token you send.
 Call `GET /us/statutes/coverage` for live counts and for which tokens have data in which jurisdiction.
 The Source codes column lists the values each token accepts in the `source` filter (see [Filtering to one named source](#filtering-to-one-named-source)).
 
-| Token | Scope | Contains | Source codes |
+<Accordion title="Federal tokens">
+
+| Body of law | Token | Contains | Source codes |
 |---|---|---|---|
-| `USC` | Federal | United States Code, the codified federal statutes | - |
-| `SESSION_LAW` | Federal | Statutes at Large: public and private laws as enacted, 1789-2026 | - |
-| `STATUTE_COMPILATION` | Federal | An act's own text as amended through a stated later public law | - |
-| `CFR` | Federal | Code of Federal Regulations, the current compilation | `far` (48 C.F.R. ch. 1), `dfars` (ch. 2). Other CFR results have a null `source` |
-| `CFR_ANNUAL` | Federal | GPO's annual editions of the CFR, 1996-2026 | - |
-| `FEDERAL_REGISTER` | Federal | Federal Register agency rules, final and proposed | - |
-| `FEDERAL_REGISTER_NOTICE` | Federal | A curated set of Federal Register notices that act on a rulemaking | - |
-| `EXECUTIVE_ACTION` | Federal | Executive orders, proclamations and memoranda | - |
-| `AGENCY_GUIDANCE` | Federal | Sub-regulatory guidance from named agency sources | See the [source registry](/api-guide/coverage/agency-guidance) |
-| `AGENCY_ADJUDICATION` | Federal | Federal matters decided by an agency | See [Federal coverage](/api-guide/coverage/federal) |
-| `US_TAX_TREATY` | Federal | Bilateral income tax treaties and Treasury technical explanations. See [Treaty coverage](/api-guide/coverage/treaties) | `us_tax_treaty`, `us_tax_treaty_technical_explanation` |
-| `US_TREATY` | Federal | Treaty and international agreement text, one document per article, plus the Senate treaty record. See [Treaty coverage](/api-guide/coverage/treaties) | `us_treaty`, `senate_treaty`, `senate_treaty_resolution`, `senate_treaty_document`, `senate_executive_report` |
-| `SENTENCING_GUIDELINES` | Federal | US Sentencing Guidelines, current sections plus former text in Appendix B | - |
-| `FEDERAL_RULES` | Federal | Federal Rules of Civil, Criminal, Appellate and Bankruptcy Procedure, Evidence, and Supreme Court Rules | `frcp`, `frcrp`, `fre`, `frap`, `frbp`, `sct` |
-| `FEDERAL_RULES_ANNUAL` | Federal | Past texts of the national Federal Rules. Opt in only. Not current law | - |
-| `FEDERAL_RULES_PROPOSED` | Federal | Proposed amendments to the national Federal Rules. Opt in only | - |
-| `FEDERAL_LOCAL_RULES` | Federal | A federal court's own rules: courts of appeals, habeas rules, national courts and district courts | - |
-| `CONSTITUTION` | Federal | US Constitution, Articles and Amendments | - |
-| `STATE` | State | State statutory codes | - |
-| `REGULATION` | State | State administrative codes | - |
-| `STATE_RULES` | State | State court rules, including professional conduct and trial-court local rules | - |
-| `STATE_AGENCY_GUIDANCE` | State | State regulator guidance, mostly insurance bulletins | `state_insurance_bulletin`, `state_financial_bulletin` |
-| `STATE_AG_OPINION` | State | State Attorney General opinions. Persuasive authority, not binding law | `state_ag_opinion` |
-| `STATE_CONSTITUTION` | State | State constitutions | - |
-| `STATE_REGISTER` | State | State register notices: proposed, adopted and emergency rules as printed. Not codified law | - |
-| `JURY_INSTRUCTION` | State | Pattern civil and criminal jury instruction sets. Rows are being added, and a search can return no results until they are loaded | - |
-| `ETHICS_OPINION` | State | Formal opinions of bar associations and judicial ethics committees. Persuasive, not binding. Rows are being added, and a search can return no results until they are loaded | - |
-| `STATE_EXECUTIVE_ORDER` | State | Orders issued by a governor. Federal orders are under `EXECUTIVE_ACTION`. Rows are being added, and a search can return no results until they are loaded | - |
-| `MUNICIPAL_CODE` | State | Codes of ordinances as codified by a city or county. Rows are being added, and a search can return no results until they are loaded | - |
+| US Code | `USC` | The codified federal statutes | - |
+| Statutes at Large | `SESSION_LAW` | Public and private laws as enacted, 1789 to 2026 | - |
+| Amended acts | `STATUTE_COMPILATION` | An act's own text as amended through a stated later public law | - |
+| Code of Federal Regulations | `CFR` | The current compilation | `far` (48 C.F.R. ch. 1), `dfars` (ch. 2). Other CFR results have a null `source` |
+| CFR past editions | `CFR_ANNUAL` | The annual printed editions of the CFR, 1996 to 2026 | - |
+| Federal Register rules | `FEDERAL_REGISTER` | Agency rules, final and proposed | - |
+| Federal Register rulemaking notices | `FEDERAL_REGISTER_NOTICE` | A curated set of notices that act on a rulemaking | - |
+| Executive orders and proclamations | `EXECUTIVE_ACTION` | Executive orders, proclamations and memoranda | - |
+| Agency guidance | `AGENCY_GUIDANCE` | Sub-regulatory guidance from named agency sources | See the [source registry](/api-guide/coverage/agency-guidance) |
+| Agency decisions | `AGENCY_ADJUDICATION` | Federal matters decided by an agency | See [Federal coverage](/api-guide/coverage/federal) |
+| Income tax treaties | `US_TAX_TREATY` | Bilateral income tax treaties and Treasury technical explanations. See [Treaty coverage](/api-guide/coverage/treaties) | `us_tax_treaty`, `us_tax_treaty_technical_explanation` |
+| Treaties | `US_TREATY` | Treaty text, one document per article, plus the Senate treaty record. See [Treaty coverage](/api-guide/coverage/treaties) | `us_treaty`, `senate_treaty`, `senate_treaty_resolution`, `senate_treaty_document`, `senate_executive_report` |
+| Sentencing Guidelines | `SENTENCING_GUIDELINES` | Current sections plus former text in Appendix B | - |
+| Federal Rules | `FEDERAL_RULES` | Civil, Criminal, Appellate and Bankruptcy Procedure, Evidence, and Supreme Court Rules | `frcp`, `frcrp`, `fre`, `frap`, `frbp`, `sct` |
+| Federal Rules, past texts | `FEDERAL_RULES_ANNUAL` | Past texts of the national rules. Opt in only. Not current law | - |
+| Federal Rules, proposed changes | `FEDERAL_RULES_PROPOSED` | Proposed amendments to the national rules. Opt in only | - |
+| Federal court local rules | `FEDERAL_LOCAL_RULES` | A federal court's own rules: appeals courts, habeas rules, national courts and district courts | - |
+| US Constitution | `CONSTITUTION` | Articles and Amendments | - |
+| Federal bills | `FEDERAL_BILL` | Text of Congressional bills. Proposed, never law. Opt in only | - |
+| Military justice | `MILITARY_JUSTICE` | Manuals, regulations and benchbooks for courts-martial. Returns no results in statute search today | - |
+| Uniform and model acts | `UNIFORM_ACT` | Uniform and model acts, and the states that enacted them. Returns no results in statute search today | - |
 
-`JURY_INSTRUCTION`, `ETHICS_OPINION`, `STATE_EXECUTIVE_ORDER` and `MUNICIPAL_CODE` are new tokens.
-Like the other state tokens, each takes `corpusType` plus `state`.
-Their data is being added, so check `GET /us/statutes/coverage` to see which jurisdictions hold rows under a token before you depend on it.
-More court rules, session laws and register notices are also being added under tokens that already exist.
-See the [roadmap](/api-guide/roadmap) for what is being added.
+</Accordion>
 
-You can walk the tokens with `browsable: true` in the coverage legend using `/us/statutes/divisions`: `USC`, `CFR`, `STATE`, `REGULATION`, `STATE_RULES`, `CONSTITUTION`, `STATE_CONSTITUTION` and `FEDERAL_RULES`.
+<Accordion title="State tokens">
+
+| Body of law | Token | Contains | Source codes |
+|---|---|---|---|
+| State statutes | `STATE` | State statutory codes | - |
+| State regulations | `REGULATION` | State administrative codes | - |
+| State court rules | `STATE_RULES` | Court rules, including professional conduct and trial-court local rules | - |
+| State agency guidance | `STATE_AGENCY_GUIDANCE` | Regulator guidance, mostly insurance bulletins and circular letters. Interprets the law, is not itself law | `state_insurance_bulletin`, `state_financial_bulletin` |
+| Attorney General opinions | `STATE_AG_OPINION` | Persuasive authority, not binding law | `state_ag_opinion` |
+| State constitutions | `STATE_CONSTITUTION` | State constitutions | - |
+| State register notices (older copy) | `STATE_REGISTER` | Proposed, adopted and emergency rules as printed. Not codified law. An older, partial copy: see [below](#tokens-that-are-not-current-law) | - |
+| Governor executive orders | `STATE_EXECUTIVE_ORDER` | Orders issued by a governor. Early coverage, a few states so far. Federal orders are under `EXECUTIVE_ACTION` | - |
+| Jury instructions | `JURY_INSTRUCTION` | Pattern civil and criminal instruction sets. Early coverage, a few states so far | - |
+| Bar ethics opinions | `ETHICS_OPINION` | Formal opinions of bar associations and judicial ethics committees. Persuasive, not binding. Early coverage | - |
+| City and county codes | `MUNICIPAL_CODE` | Served by its own local law API: see [US local law](/api-guide/local-law) | - |
+| Ethics and discipline decisions | `STATE_ETHICS_DISCIPLINE` | Judicial conduct and attorney discipline decisions. See [Long-tail sources](/api-guide/coverage/long-tail-sources). Returns no results in statute search today | - |
+| Utility commission orders | `STATE_PUC_ORDER` | Orders of public utility commissions. See [Long-tail sources](/api-guide/coverage/long-tail-sources). Returns no results in statute search today | - |
+| Licensing board actions | `STATE_LICENSING_ACTION` | Disciplinary actions of professional licensing boards. See [Long-tail sources](/api-guide/coverage/long-tail-sources). Returns no results in statute search today | - |
+| Court forms | `COURT_FORM` | Forms from federal courts and the states. See [Long-tail sources](/api-guide/coverage/long-tail-sources). Returns no results in statute search today | - |
+
+</Accordion>
+
+Like the other state tokens, the early-coverage ones take `corpusType` plus `state`.
+
+The tokens marked "returns no results in statute search today" are accepted, but their documents are served through [legislative history](/api-guide/legislative-history) for now. See [long-tail sources](/api-guide/coverage/long-tail-sources) for what is held.
+Check `GET /us/statutes/coverage` to see which jurisdictions hold rows under a token before you depend on it.
+For what is coming next, see the [roadmap](/api-guide/roadmap).
+
+You can walk a token level by level with `/us/statutes/divisions` when its coverage legend entry has `browsable: true`: `USC`, `CFR`, `STATE`, `REGULATION`, `STATE_RULES`, `CONSTITUTION`, `STATE_CONSTITUTION` and `FEDERAL_RULES`.
 
 State session laws have no `corpusType`.
 They are served by [`/us/session-laws`](/api-guide/session-laws).
 `SESSION_LAW` is the federal Statutes at Large only.
 
-The OpenAPI enum also accepts two values that are not searchable tokens today:
-
-- `USC_ANNUAL` is GPO's retired annual edition of the US Code.
-- `FEDERAL_BILL` holds text of Congressional bills, which is proposed text and never law. It is opt in only and never part of an unscoped search.
-
-`STATE_AGENCY_GUIDANCE` holds state Department of Insurance bulletins and circular letters.
-A bulletin interprets the law and is not itself the law, so it has its own token rather than sharing `REGULATION`.
-Use it for insurance compliance and 50-state survey questions.
+The OpenAPI enum also accepts `USC_ANNUAL`, the retired annual edition of the US Code.
+It is not a searchable token today.
 
 ### Tokens that are not current law
 
@@ -108,13 +135,14 @@ Use it for insurance compliance and 50-state survey questions.
   </Accordion>
   <Accordion title="STATE_REGISTER">
     A state's official register prints each proposed, adopted or emergency rule as a notice on a date.
-    `STATE_REGISTER` holds one document per printed item, cited by register volume and page (`36 Pa. Bull. 510`).
-    See [Register citations](/api-guide/concepts/citation-formats#register-citations).
+    `STATE_REGISTER` is an older, partial copy of those notices, kept for meaning-based search and not kept in step with the source.
+    For the complete, refreshed registers, use the register API: see [State administrative registers](/api-guide/registers).
 
+    Each item is cited by register volume and page (`36 Pa. Bull. 510`).
+    See [Register citations](/api-guide/concepts/citation-formats#register-citations).
     The codified rule under `REGULATION` is the operative text.
     Every item is served with `goodLawStatus: "unknown"`, and `year` is the year of the issue it was printed in.
     Register notices rank below binding law in search.
-    The states loaded are listed on [State and territory coverage](/api-guide/coverage/states#state-administrative-registers).
   </Accordion>
   <Accordion title="STATE_AG_OPINION">
     A formal written opinion in which a state's chief legal officer construes that state's laws for a state officer, legislator or local government.
@@ -149,18 +177,34 @@ For asking any corpus what it said on a past date, see [Point-in-time law](/api-
 ## Filtering to one named source
 
 `AGENCY_GUIDANCE`, `AGENCY_ADJUDICATION`, `FEDERAL_RULES`, `CFR`, `US_TAX_TREATY`, `US_TREATY` and `STATE_AGENCY_GUIDANCE` each fold several independently filterable bodies into one token.
-Every result carries a `source` field. Pass that value back as the `source` filter to scope to it.
+Every result carries a `source` field.
+Pass that value back as the `source` filter to scope to it.
+
+<Accordion title="Example: Supreme Court Rules only">
 
 ```json
 { "query": "petition for writ of certiorari", "corpusType": "FEDERAL_RULES", "source": "sct" }
 ```
 
+</Accordion>
+
 `source` accepts a single value or a list, such as `source: ["frcp", "sct"]`.
 An unrecognized value returns `422`, and the error names every valid code.
-The codes for each token are in the [token table](#tokens).
+The codes for each token are in the [token table](#the-tokens).
 
 ## Related
 
-- [API Coverage](/api-guide/coverage): how much sits behind each token.
-- [Jurisdictions and state codes](/api-guide/concepts/jurisdictions): the 56 jurisdictions and how to find live coverage.
-- [Status and currency](/api-guide/concepts/status-and-currency): what `goodLawStatus` means per corpus.
+<CardGroup cols={2}>
+  <Card title="API Coverage" href="/api-guide/coverage">
+    How much sits behind each token.
+  </Card>
+  <Card title="Jurisdictions and state codes" href="/api-guide/concepts/jurisdictions">
+    The 56 states and territories plus federal.
+  </Card>
+  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
+    What goodLawStatus means per corpus.
+  </Card>
+  <Card title="How search works" href="/api-guide/concepts/search">
+    Ranking, matchType and filters.
+  </Card>
+</CardGroup>

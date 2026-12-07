@@ -3,30 +3,36 @@ title: "Citation formats"
 description: "Which citation strings resolve, why the form your state prints is the safest to send, and which forms are refused on purpose."
 ---
 
-`GET /us/statutes/resolve` turns a citation string into one exact section.
-`POST /us/statutes/resolve` does the same for up to 50 at a time.
-It covers statutes, regulations, constitutions and court rules. It does not resolve case citations. Use [case citation lookup](/api-guide/case-law-search#look-up-citations) for those.
+Citation resolution turns a citation such as `42 U.S.C. § 1983` or `Ga. Code Ann. § 51-1-6` into the one section it names.
+It covers statutes, regulations, constitutions and court rules.
+It does not resolve case citations. Use [case citation lookup](/api-guide/case-law-search#look-up-citations) for those.
+
+The single lookup is `GET /us/statutes/resolve`.
+The batch lookup (`POST /us/statutes/resolve`) takes up to 50 citations at a time.
+
+## The rules
+
+- Bluebook form and the form a state's own courts use resolve to the same section.
+- Some acronyms belong to two or more states (`G.S.`, `CR`, `RAP`). Pass `state` or the lookup is refused.
+- `state` and [`corpusType`](/api-guide/concepts/corpus-types) narrow a lookup. They never redirect one.
+- A flagged answer (`matchLevel` present) is not an exact match. For strict verification, accept only responses with none.
+- The safest string to send is the `citation` we returned for that section.
 
 ## Send back the citation we gave you
 
-Every section we return has a `citation` field.
+Every section we return has a `citation` field, such as `O.C.G.A. § 51-1-6`.
 Sending that string back always resolves to the same section.
+Store the `citation` value we return rather than a form you build.
 
-```json Result from /us/statutes/search
-{
-  "actId": "STATE_GA_T51_C1_S51-1-6",
-  "citation": "O.C.G.A. § 51-1-6",
-  "sectionTitle": "Recovery of damages upon breach of legal duty."
-}
-```
+<Accordion title="Example: resolve a citation from a search result">
 
-```bash Feed it straight back
+```bash
 curl -G https://api.vaquill.ai/api/v1/us/statutes/resolve \
   -H "Authorization: Bearer vq_key_..." \
   --data-urlencode "cite=O.C.G.A. § 51-1-6"
 ```
 
-Store the `citation` value we return rather than a form you build.
+</Accordion>
 
 ## Accepted variants
 
@@ -46,7 +52,7 @@ Bluebook and the form a state's own courts use resolve to the same section.
 ## Forms that are refused
 
 Some acronyms belong to two or more jurisdictions.
-When the number after the acronym fits more than one, `resolve` returns `resolved: false`.
+When the number after the acronym fits more than one, the lookup returns `resolved: false`.
 Pass `state` and it resolves.
 
 | Acronym | Kind | Claimed by | Resolves without `state` when the number settles it |
@@ -61,16 +67,8 @@ Pass `state` and it resolves.
 | `TCR` | Court rule | Oregon and West Virginia | Never. Pass `state` |
 | `M. R. Civ. P.` | Court rule | Montana and Maine | Never. Pass `state` |
 
-```bash
-# resolved: false - G.S. 52-577 fits North Carolina AND Connecticut
---data-urlencode "cite=G.S. 52-577"
-
-# resolves - Conn. Gen. Stat. § 52-577
---data-urlencode "cite=G.S. 52-577" -d "state=ct"
-
-# resolves - CR is KY and WA, so scope it: Washington Superior Court Civil Rule 56 (SRULES_WA_CR_R56)
---data-urlencode "cite=CR 56" -d "state=wa"
-```
+For example, `G.S. 52-577` fits North Carolina and Connecticut, so it is refused until you add `state=ct`.
+`CR 56` is Kentucky or Washington, so add `state=wa` for Washington Superior Court Civil Rule 56.
 
 <Accordion title="Forms that name no jurisdiction">
   Virginia's in-state form is the bare word `Code`, so `cite=Code § 8.01-243&state=va` resolves.
@@ -138,7 +136,6 @@ These optional fields appear on `GET` and `POST /us/statutes/resolve` only when 
 
 <Warning>
   A flagged answer is the first of several sections, or a correction of what you wrote.
-  For strict verification, accept only responses with no `matchLevel`.
 </Warning>
 
 <AccordionGroup>
@@ -146,14 +143,10 @@ These optional fields appear on `GET` and `POST /us/statutes/resolve` only when 
     `container` carries `kind` (`chapter`, `subchapter`, `series`, `article`, `section` or `amendment`), `label`, `childCount`, `children` (`actId`, `citation`, `status`, in document order) and `truncated`.
     `truncated` is true when `children` lists fewer than `childCount`. At most 50 are listed.
 
-    ```bash container
-    # Mo. Code Regs. Ann. tit. 10, § 40-6 is a chapter, not a section
-    curl -G https://api.vaquill.ai/api/v1/us/statutes/resolve \
-      -H "Authorization: Bearer vq_key_..." \
-      --data-urlencode "cite=Mo. Code Regs. Ann. tit. 10, § 40-6"
-    ```
+    For example, `Mo. Code Regs. Ann. tit. 10, § 40-6` is a chapter, not a section.
+    These fields come back beside `resolved` and `section`:
 
-    ```json container (fields beside resolved and section)
+    ```json
     {
       "matchLevel": "container",
       "container": {
@@ -177,7 +170,9 @@ These optional fields appear on `GET` and `POST /us/statutes/resolve` only when 
   <Accordion title="repaired: a recognized miscite of a code name">
     `repair` has `kind` (only `code_name`), `cited` (the part we corrected), `interpretedAs`, and `alternatives` (other sections the code name could mean, often empty).
 
-    ```json repaired (N.Y. Jud. Ct. Acts Law § 475)
+    Example for `N.Y. Jud. Ct. Acts Law § 475`:
+
+    ```json
     {
       "matchLevel": "repaired",
       "repair": {
@@ -203,7 +198,9 @@ The answer depends on whether we hold that register:
   `registerReference` has `citation`, `state`, `kind`, `ruleCount`, `rules` (`actId`s, at most 25) and `registerItemHeld`.
   `kind` is `page`, `range`, `issue` or `filing`.
 
-  ```json register item held (36 Pa. Bull. 510)
+  Item held (`36 Pa. Bull. 510`):
+
+  ```json
   {
     "matchLevel": "register_reference",
     "registerReference": {
@@ -217,7 +214,9 @@ The answer depends on whether we hold that register:
   }
   ```
 
-  ```json register item not held (17 Ill. Reg. 10414)
+  Item not held (`17 Ill. Reg. 10414`):
+
+  ```json
   {
     "matchLevel": "register_reference",
     "registerReference": {
@@ -236,8 +235,10 @@ The answer depends on whether we hold that register:
 
 ## Checking a whole document: `POST /us/statutes/resolve`
 
-The batch route takes up to **50 citations** per call and returns the same verdict for each.
+The batch route takes up to 50 citations per call and returns the same verdict for each.
 Use it to check the citations in a brief, a memo or a model's output.
+
+<Accordion title="Example: check three citations in one call">
 
 <CodeGroup>
 
@@ -273,6 +274,8 @@ print(resp["resolvedCount"], "of", resp["count"], "resolved")
 ```
 
 </CodeGroup>
+
+</Accordion>
 
 | Behavior | Rule |
 |---|---|
@@ -316,10 +319,10 @@ See [Treaty coverage](/api-guide/coverage/treaties).
 
 ## When something does not resolve
 
-1. Check the shared-acronym table above. If the citation is on it, add `state`.
+1. If the acronym is in the [shared-acronym table](#forms-that-are-refused), add `state`.
 2. Retry without `state` and `corpusType`. A scope that disagrees with the citation returns `resolved: false`.
-3. Search for it with `POST /us/statutes/search`, using the citation as the `query`.
-4. If a jurisdiction prints the form and we cannot read it, send it to [contact@vaquill.ai](mailto:contact@vaquill.ai).
+3. Search with `POST /us/statutes/search`, using the citation as the `query`.
+4. If a jurisdiction prints a form we cannot read, send it to [contact@vaquill.ai](mailto:contact@vaquill.ai).
 
 ### Miss reasons
 
@@ -336,3 +339,20 @@ An unresolved answer can carry a `missReason`.
 | `index_warming` | Batch only. No verdict yet. Not billed | Send it again in a few seconds |
 | `lookup_failed` | Batch only. We failed to load the section. Refunded | Retry it |
 | `miss_reason_unavailable` | The check that explains a miss failed. The unresolved verdict is unchanged | Resend it |
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Subsections and pinpoints" href="/api-guide/concepts/pinpoints">
+    Get the text of one subsection from a citation.
+  </Card>
+  <Card title="Resolve and verify a statute citation" href="/api-guide/recipes/citation-lookup">
+    A worked example of single and batch resolve.
+  </Card>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    The `corpusType` values that scope a lookup.
+  </Card>
+  <Card title="Citation quality" href="/api-guide/concepts/citation-quality">
+    What is refused on purpose, and where coverage is thinner.
+  </Card>
+</CardGroup>

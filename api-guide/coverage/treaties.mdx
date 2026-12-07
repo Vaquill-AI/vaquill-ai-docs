@@ -1,12 +1,25 @@
 ---
 title: "Treaty coverage"
-description: "The two treaty corpus tokens: US_TAX_TREATY for IRS income tax treaties, US_TREATY for treaty text and the Senate treaty record"
+description: "US treaties: IRS income tax treaties, treaty text from 1776, and the Senate record of each treaty"
 ---
 
-Treaty material sits behind two `corpusType` tokens.
-`US_TAX_TREATY` holds the IRS income tax treaties.
-`US_TREATY` holds treaty and international agreement text, and the Senate treaty record.
-A search for one never returns the other.
+Treaties the United States has signed, in two sets: income tax treaties with the IRS's explanations, and treaty and international agreement text with the Senate's record of each treaty.
+A search over one set never returns the other.
+
+<Columns cols={3}>
+  <Card title="135K+">
+    treaty sections, one document per article
+  </Card>
+  <Card title="1776 to now">
+    treaty text, from the Statutes at Large to current agreements
+  </Card>
+  <Card title="Since 1949">
+    a Senate record for each treaty the Senate has considered
+  </Card>
+</Columns>
+
+Figures are as of December 7, 2026.
+The two sets are `corpusType=US_TREATY` (treaty text and the Senate record) and `corpusType=US_TAX_TREATY` (IRS income tax treaties).
 
 ## What the two tokens hold
 
@@ -36,50 +49,77 @@ Treaty text is served one document per article, so one instrument is many docume
 
 A Bevans citation to an instrument also printed in the Statutes at Large answers with the Statutes at Large printing.
 
-## Searching and filtering
+## Not covered
+
+- Text printed only in U.N.T.S. or L.N.T.S., and Senate Executive Reports.
+- A T.S., E.A.S. or pre-1984 T.I.A.S. number resolves only where we hold the instrument's Statutes at Large or U.S.T. printing.
+- Some Senate records are metadata with no instrument text. `source` tells you which.
+- [`goodLawStatus`](/api-guide/concepts/status-and-currency) is `unknown` on every treaty document, and `US_TAX_TREATY` covers income tax only.
+
+New treaties are added as they are signed.
+
+## For developers
+
+### Searching and filtering
 
 Both tokens use the same search route, `POST /us/statutes/search`, and the same `corpusType` and `source` filters described in [Corpus types](/api-guide/concepts/corpus-types).
 `corpusType` also accepts a list, so one call can search both tokens.
 
-<Tabs>
-  <Tab title="Treaty text">
-    Find an article of a treaty by what it says:
+<AccordionGroup>
 
-    ```json
-    { "query": "service of judicial documents by postal channels", "corpusType": "US_TREATY", "source": "us_treaty" }
-    ```
-  </Tab>
-  <Tab title="Income tax treaty">
-    Find a withholding rule in the text of an IRS income tax treaty or protocol, leaving out the Technical Explanations:
+<Accordion title="Example: find a treaty article by what it says">
 
-    ```json
-    { "query": "dividends withholding rate limitation on benefits", "corpusType": "US_TAX_TREATY", "source": "us_tax_treaty" }
-    ```
-  </Tab>
-  <Tab title="Technical Explanation">
-    Read the Treasury's explanation of a treaty instead of the treaty itself:
+Find an article of a treaty by what it says:
 
-    ```json
-    { "query": "Technical Explanation permanent establishment", "corpusType": "US_TAX_TREATY", "source": "us_tax_treaty_technical_explanation" }
-    ```
-  </Tab>
-  <Tab title="Senate resolution">
-    Find the reservations and understandings the Senate attached to its consent:
+```json
+{ "query": "service of judicial documents by postal channels", "corpusType": "US_TREATY", "source": "us_treaty" }
+```
 
-    ```json
-    { "query": "understanding declaration extradition", "corpusType": "US_TREATY", "source": "senate_treaty_resolution" }
-    ```
-  </Tab>
-  <Tab title="Both tokens">
-    Search both tokens in one call:
+</Accordion>
 
-    ```json
-    { "query": "double taxation relief", "corpusType": ["US_TAX_TREATY", "US_TREATY"] }
-    ```
-  </Tab>
-</Tabs>
+<Accordion title="Example: find a withholding rule in an income tax treaty">
 
-## Citations
+Find a withholding rule in the text of an IRS income tax treaty or protocol, leaving out the Technical Explanations:
+
+```json
+{ "query": "dividends withholding rate limitation on benefits", "corpusType": "US_TAX_TREATY", "source": "us_tax_treaty" }
+```
+
+</Accordion>
+
+<Accordion title="Example: read the Treasury explanation of a treaty">
+
+Read the Treasury's explanation of a treaty instead of the treaty itself:
+
+```json
+{ "query": "Technical Explanation permanent establishment", "corpusType": "US_TAX_TREATY", "source": "us_tax_treaty_technical_explanation" }
+```
+
+</Accordion>
+
+<Accordion title="Example: find Senate reservations and understandings">
+
+Find the reservations and understandings the Senate attached to its consent:
+
+```json
+{ "query": "understanding declaration extradition", "corpusType": "US_TREATY", "source": "senate_treaty_resolution" }
+```
+
+</Accordion>
+
+<Accordion title="Example: search both sets in one call">
+
+Search both tokens in one call:
+
+```json
+{ "query": "double taxation relief", "corpusType": ["US_TAX_TREATY", "US_TREATY"] }
+```
+
+</Accordion>
+
+</AccordionGroup>
+
+### Citations
 
 A treaty citation is always recognized as a treaty.
 It is never read as a U.S. Code section or a Public Law.
@@ -102,12 +142,19 @@ The full list of accepted forms is in [Treaty citations](/api-guide/concepts/cit
 The `missReasonHint` lists the treaty material we hold.
 A citation that two instruments share is refused, never answered with one of them.
 
-## Limits
+## Related
 
-- Text printed only in U.N.T.S. or L.N.T.S. is not held, and neither are Senate Executive Reports.
-- A T.S., E.A.S. or pre-1984 T.I.A.S. number resolves only where we hold the instrument's Statutes at Large or U.S.T. printing.
-- Some Senate records are metadata with no instrument text. `source` tells you which.
-- `goodLawStatus` is `unknown` on every treaty document.
-- `US_TAX_TREATY` covers income tax only.
-
-For the other federal tokens, see [Federal coverage](/api-guide/coverage/federal).
+<CardGroup cols={2}>
+  <Card title="Federal coverage" href="/api-guide/coverage/federal">
+    The other federal corpus tokens.
+  </Card>
+  <Card title="Citation formats" href="/api-guide/concepts/citation-formats#treaty-citations">
+    Every accepted treaty citation form.
+  </Card>
+  <Card title="Coverage" href="/api-guide/coverage">
+    All the kinds of law Vaquill holds.
+  </Card>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    Every `corpusType` token.
+  </Card>
+</CardGroup>

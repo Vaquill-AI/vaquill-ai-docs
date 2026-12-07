@@ -4,7 +4,14 @@ sidebarTitle: "Subject corpus"
 description: "Assemble every statute and regulation on one subject across jurisdictions, then keep it current"
 ---
 
-Build a complete set of the sections on one subject, and get notified when any of them change.
+## What you will build
+
+You will build a complete set of the sections on one subject across jurisdictions, and get notified when any of them change. A research team gets a corpus it can trust to be whole.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- A terminal with cURL, and Python 3 if you script the walk.
 
 Ranked search returns the most relevant matches, not all of them. This recipe lists the corpus by enumeration and uses search only to narrow it.
 
@@ -95,7 +102,7 @@ Rows with `body: null` are not charged. Read `creditsConsumed` on each response.
 
 <Step title="Subscribe, then re-hydrate">
 
-Create a board watch for each `(corpusType, state)` pair in scope. Poll `GET /api/v1/watches/{id}/changes` with `sinceId` paging on your own schedule.
+Create a board watch for each `(corpusType, state)` pair in scope. Poll `GET /watches/{watchId}/changes` with `sinceId` paging on your own schedule.
 Re-fetch only the `actId` values that appear.
 
 ```bash
@@ -128,8 +135,16 @@ Compare the new enumeration with the stored one:
 | In both | Compare `lastAmendedYear` to decide whether to re-hydrate |
 | In the old spine, not the new | Repealed, renumbered, or recodified. An `actId` changes when a section is renumbered, so re-resolve by citation through `GET /us/statutes/resolve` before you retire a record |
 
-## Related
+## Next steps
 
-- [Browse the hierarchy](/api-guide/recipes/browse-hierarchy): the divisions endpoint in detail.
-- [Section identifiers](/api-guide/concepts/section-ids): why an `actId` changes on renumbering.
-- [Compliance mapping](/api-guide/recipes/compliance-mapping): map obligations onto the corpus you have built.
+<CardGroup cols={2}>
+  <Card title="Browse the hierarchy" href="/api-guide/recipes/browse-hierarchy">
+    The divisions endpoint in detail
+  </Card>
+  <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
+    Why an `actId` changes on renumbering
+  </Card>
+  <Card title="Compliance mapping" href="/api-guide/recipes/compliance-mapping">
+    Map obligations onto the corpus you have built
+  </Card>
+</CardGroup>

@@ -9,6 +9,8 @@ import ChargedCallRule from '/snippets/charged-call-rule.mdx';
 
 {/* Samples are copied from the README of vaquill-js, apart from the resolve and watch samples, which use the argument shapes its resource tests execute (statutes.resolve({ cite }), watches.create({ corpusType, state, channel, webhookUrl })). */}
 
+This page is for developers who want to call Vaquill from TypeScript or Node. At the end you will have resolved a citation, searched statutes and read a section's text.
+
 The TypeScript client needs Node 20 or later. It is built on standard `fetch`, has no runtime dependencies, and is tested on Node 20, 22 and 24.
 For the options shared with the Python client, see the [SDKs overview](/api-guide/sdks/overview).
 
@@ -24,94 +26,55 @@ npm install @vaquill-ai/sdk
 
 Source: [`Vaquill-AI/vaquill-sdks`, `js/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/js) on GitHub.
 
-## Quickstart
+## Authenticate
+
+Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. Keys start with `vq_key_`.
+Set it as an environment variable. The client reads it, and requests go to `https://api.vaquill.ai/api/v1`.
+
+```bash
+export VAQUILL_API_KEY="vq_key_..."
+```
+
+Or pass `apiKey: "vq_key_..."` to `new Vaquill(...)`. `baseURL` defaults to `https://api.vaquill.ai`.
+See [Authentication](/api-guide/authentication) for key handling.
+
+## First call
+
+Resolve a citation to the section it names.
 
 ```ts
 import { Vaquill } from "@vaquill-ai/sdk";
 
 const client = new Vaquill(); // reads VAQUILL_API_KEY (must start with vq_key_)
 
-const res = await client.statutes.search({ query: "assault with a deadly weapon", state: "tx" });
-console.log(res.results?.length, res.creditsConsumed);
-
-const { data, meta } = await client.statutes.getSection("USC_T42_C21_S1983").withResponse();
-console.log(meta.requestId, meta.creditsConsumed, meta.rateLimit.remainingDay);
-```
-
-Resolve a citation, then read the section text.
-
-```ts
 const result = await client.statutes.resolve({ cite: "42 U.S.C. 1983" });
-if (result.resolved && result.section) {
-  const body = await client.statutes.getSectionBody(result.section.actId);
-  console.log(body.plain);
-}
+console.log(result.resolved, result.section?.actId);
 ```
 
 An unresolved citation is a normal 200 response, not an error. Check `result.resolved` before you rely on it. See [Citation quality](/api-guide/concepts/citation-quality).
 
 Path parameters are positional arguments. Query and body fields keep the camelCase wire names.
 
-## Client options
-
-`new Vaquill({ apiKey, baseURL, timeout, maxRetries, defaultHeaders, fetch, maxCredits, idempotencyKeys, logger, logLevel })`
-
-- `apiKey` defaults to `VAQUILL_API_KEY`. Keys that do not start with `vq_key_` are rejected.
-- `baseURL` defaults to `VAQUILL_BASE_URL`, then `https://api.vaquill.ai`.
-- `timeout` is per attempt, in milliseconds (default 60000). `maxRetries` defaults to 2.
-- `fetch` injects a custom implementation, for a proxy or a test double.
-- `maxCredits` is the spend guard, described below. `client.creditsSpent` shows the running total.
-- `logger` is where log lines go, defaulting to `console`. `logLevel` is the minimum level, default `warn`. The API key is always redacted.
-- `client.withOptions({ ... })` returns a derived client that shares the key and the spend counter.
-- Every method takes `{ timeout, maxRetries, headers, signal, idempotencyKey }` as its last argument.
-
-## Namespaces and credits
-
-<ChargedCallRule />
-
-| Namespace | Charged methods | Free methods | Paging helpers |
-| --- | --- | --- | --- |
-| `statutes` | `search`, `getSection`, `getSectionBody`, `getSectionNeighbors`, `getSections`, `count`, `listDivisions`, `getSectionChanges`, `getSectionEnactments`, `getSectionRulemaking`, `getPartRulemaking`, `getSectionCitedBy`, `getSectionDefinitions`, `getSectionCrossState`, `resolve`, `resolveBatch`, `extractCitations` | `coverage` | `searchAll`, `listDivisionsAll`, `getSectionChangesAll` |
-| `sessionLaws` | `search`, `list`, `get`, `getBody`, `getVersions`, `getChanges`, `getBatch` | none | `searchAll`, `listAll`, `getChangesAll` |
-| `watches` | `getChangeDiff` | `list`, `create`, `update`, `delete`, `test`, `listChanges`, `listDeliveries` | `listAll`, `listChangesAll` |
-| `boards` | none | `list` | `listAll` |
-| `credits` | none | `balance` | none |
-| `pricing` | none | `get` | none |
-
-Each method maps to one `operationId`, so `search_statutes` is `statutes.search` and `get_section_body` is `statutes.getSectionBody`.
-Case law, rulemaking and agent signup routes have no method yet. The [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits) lists them.
-`client.pricing.get()` returns the live price list.
-
-## Case law
-
-Version 0.2.1 has no case law methods. Use `rawRequest`, and set `charged: true` on paid calls.
-
-```typescript
-import { Vaquill } from "@vaquill-ai/sdk";
-
-const client = new Vaquill();
-const found = await client.rawRequest<{ results: { status: string }[] }>(
-  "POST",
-  "/api/v1/us/cases/resolve",
-  { body: { citations: ["347 F.3d 1000"] }, charged: true },
-);
-console.log(found.results[0]?.status);
-```
-
-See [Case law](/api-guide/case-law) for every endpoint.
-
-## Spend guard
-
-Pass `maxCredits` to the constructor. Once responses on this client report that many credits, charged calls throw `SpendGuardExceededError` before sending anything.
-It checks what is already spent, not the cost of the next call. See the [SDKs overview](/api-guide/sdks/overview#spend-guard).
+## Search
 
 ```ts
-const client = new Vaquill({ maxCredits: 500 });
-console.log(client.creditsSpent);
+const res = await client.statutes.search({ query: "assault with a deadly weapon", state: "tx" });
+console.log(res.results?.length, res.creditsConsumed);
 ```
 
-## Error handling
+## Read a section
 
+```ts
+if (result.resolved && result.section) {
+  const body = await client.statutes.getSectionBody(result.section.actId);
+  console.log(body.plain);
+}
+
+const { data, meta } = await client.statutes.getSection("USC_T42_C21_S1983").withResponse();
+console.log(meta.requestId, meta.creditsConsumed, meta.rateLimit.remainingDay);
+```
+
+## Errors and retries
 `VaquillError` is the base. `APIConnectionError` (with `APITimeoutError` and `APIUserAbortError`) means no response arrived.
 `ResponseParseError` is thrown when a success response is not valid JSON.
 `APIStatusError` carries `status`, `requestId`, `code`, `retryable`, `retryAfterSeconds` and `body`.
@@ -146,7 +109,9 @@ Subclasses of `APIStatusError`: `BadRequestError`, `AuthenticationError`, `Insuf
 Fields the server did not send come back as `null`.
 The message of an `UnprocessableEntityError` (422) lists the first validation reasons, so the rejected field is in `err.message`.
 
-## Retries and idempotency
+### Retries and idempotency
+
+The [error guide](/api-guide/errors) describes the server side of retries and idempotency.
 
 <RetryRules />
 
@@ -167,10 +132,70 @@ for await (const s of client.statutes.searchAll({ query: "negligence" }, { maxPa
 ```
 
 <Warning>
-  Charged endpoints spend credits on every page. Set `maxPages`, `maxItems` or a client `maxCredits`. Without one, an iterator runs until the data ends.
+  Charged endpoints spend [credits](/api-guide/authentication) on every page. Set `maxPages`, `maxItems` or a client `maxCredits`. Without one, an iterator runs until the data ends.
 </Warning>
 
-## Batch helpers
+## Reference
+
+### Client options
+
+`new Vaquill({ apiKey, baseURL, timeout, maxRetries, defaultHeaders, fetch, maxCredits, idempotencyKeys, logger, logLevel })`
+
+- `apiKey` defaults to `VAQUILL_API_KEY`. Keys that do not start with `vq_key_` are rejected.
+- `baseURL` defaults to `VAQUILL_BASE_URL`, then `https://api.vaquill.ai`.
+- `timeout` is per attempt, in milliseconds (default 60000). `maxRetries` defaults to 2.
+- `fetch` injects a custom implementation, for a proxy or a test double.
+- `maxCredits` is the spend guard, described below. `client.creditsSpent` shows the running total.
+- `logger` is where log lines go, defaulting to `console`. `logLevel` is the minimum level, default `warn`. The API key is always redacted.
+- `client.withOptions({ ... })` returns a derived client that shares the key and the spend counter.
+- Every method takes `{ timeout, maxRetries, headers, signal, idempotencyKey }` as its last argument.
+
+### Namespaces and credits
+
+<ChargedCallRule />
+
+| Namespace | Charged methods | Free methods | Paging helpers |
+| --- | --- | --- | --- |
+| `statutes` | `search`, `getSection`, `getSectionBody`, `getSectionNeighbors`, `getSections`, `count`, `listDivisions`, `getSectionChanges`, `getSectionEnactments`, `getSectionRulemaking`, `getPartRulemaking`, `getSectionCitedBy`, `getSectionDefinitions`, `getSectionCrossState`, `resolve`, `resolveBatch`, `extractCitations` | `coverage` | `searchAll`, `listDivisionsAll`, `getSectionChangesAll` |
+| `sessionLaws` | `search`, `list`, `get`, `getBody`, `getVersions`, `getChanges`, `getBatch` | none | `searchAll`, `listAll`, `getChangesAll` |
+| `watches` | `getChangeDiff` | `list`, `create`, `update`, `delete`, `test`, `listChanges`, `listDeliveries` | `listAll`, `listChangesAll` |
+| `boards` | none | `list` | `listAll` |
+| `credits` | none | `balance` | none |
+| `pricing` | none | `get` | none |
+
+Each method maps to one `operationId`, so `search_statutes` is `statutes.search` and `get_section_body` is `statutes.getSectionBody`.
+Case law, rulemaking and agent signup routes have no method yet. The [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits) lists them.
+`client.pricing.get()` returns the live price list.
+
+### Case law
+
+Version 0.2.1 has no case law methods. Use `rawRequest`, and set `charged: true` on paid calls.
+
+```typescript
+import { Vaquill } from "@vaquill-ai/sdk";
+
+const client = new Vaquill();
+const found = await client.rawRequest<{ results: { status: string }[] }>(
+  "POST",
+  "/api/v1/us/cases/resolve",
+  { body: { citations: ["347 F.3d 1000"] }, charged: true },
+);
+console.log(found.results[0]?.status);
+```
+
+See [Case law](/api-guide/case-law) for every endpoint.
+
+### Spend guard
+
+Pass `maxCredits` to the constructor. Once responses on this client report that many credits, charged calls throw `SpendGuardExceededError` before sending anything.
+It checks what is already spent, not the cost of the next call. See the [SDKs overview](/api-guide/sdks/overview#spend-guard).
+
+```ts
+const client = new Vaquill({ maxCredits: 500 });
+console.log(client.creditsSpent);
+```
+
+### Batch helpers
 
 Each helper wraps one batch operation and splits the input at the per-call cap.
 It returns one flat array in input order.
@@ -185,7 +210,7 @@ It returns one flat array in input order.
 - The spend guard is checked before each chunk, and exact repeats in the input are sent once.
 - All three are charged.
 
-## Raw responses
+### Raw responses
 
 `.withResponse()` returns the parsed `data`, the raw `response` and a `meta` object with `status`, `headers`, `requestId`, `creditsConsumed`, `idempotentReplayed`, `rateLimit` and `retries`.
 
@@ -197,7 +222,7 @@ console.log(meta.requestId, meta.creditsConsumed, meta.rateLimit.remainingDay);
 `client.rawRequest(method, path, { query, body, charged })` reaches endpoints newer than this SDK and returns the parsed value.
 The Python `raw_request` returns an `APIResponse` instead, so it needs `.parse()`.
 
-## Alerts and webhook verification
+### Alerts and webhook verification
 
 Create a law change alert. Watches are free.
 
@@ -227,3 +252,20 @@ A `whsec_` secret must be valid base64. An empty secret, a bad secret or a faile
 </Warning>
 
 See [Alerts](/api-guide/alerts) for the payload and delivery behavior.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
+    The same client for Python 3.11 and later
+  </Card>
+  <Card title="Framework integrations" icon="plug" href="/api-guide/sdks/integrations">
+    Vercel AI SDK tools built on this client
+  </Card>
+  <Card title="Go SDK" icon="code" href="/api-guide/sdks/go">
+    A typed client for Go 1.23 and later
+  </Card>
+  <Card title="Alerts" icon="bell" href="/api-guide/alerts">
+    Webhook payloads and delivery behavior
+  </Card>
+</CardGroup>

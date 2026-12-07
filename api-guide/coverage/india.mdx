@@ -1,62 +1,133 @@
 ---
 title: "India legislation coverage"
 sidebarTitle: "India (separate API)"
-description: "What the India legislation API covers, its amendment and repeal data, and the routes you can call."
+description: "What the India legislation API covers: Central and State acts, regulator instruments, amendments and repeals."
 ---
 
 import LivePricing from '/snippets/live-pricing.mdx';
 
-<Info>
-  India legislation, served by a separate API.
-  US customers: see [Coverage](/api-guide/coverage).
-</Info>
+<Note>
+  This page is about **India** legislation, served by a separate India API.
+  For US statutes, see [US coverage](/api-guide/coverage).
+</Note>
 
-**64,000+ acts and 745,000+ sections.**
-That covers Union legislation, the legislation of every State and Union Territory we hold, and instruments issued by statutory regulators.
+India legislation covers Union (Central) acts, the acts of every State and Union Territory we hold, and the rules and notices issued under them.
+It also covers instruments issued by statutory regulators.
+You can search down to a single section, read its text, follow what it cites, and see what has been repealed.
+
+<Columns cols={3}>
+  <Card title="64,000+">acts</Card>
+  <Card title="745,000+">sections</Card>
+  <Card title="Central, State, regulator">three categories</Card>
+</Columns>
+
+## What is included
+
+A section is one provision of an act.
+Subordinate instruments are rules, regulations, notifications and orders made under a parent act.
+
+| Category (`category`) | What it covers |
+|---|---|
+| Central (`central`) | Acts of the Union Parliament, and central rules and notifications made under them. |
+| State (`state`) | Acts of a State or Union Territory legislature, and state subordinate instruments. The `state` filter narrows within this. |
+| Regulatory (`regulatory`) | Instruments issued by a statutory regulator such as SEBI, RBI, MCA, TRAI or IRDAI. The `department` filter narrows within this. |
+
+The corpus is built from India Code, the Government of India's official repository of Central and State legislation, and from regulators' own publications.
+Acts the publisher records as repealed or spent can be selected with `category=repealed` or `category=spent`.
+
+## Not covered yet
+
+- Point-in-time text. Amendments are not applied to the served text, so there is no [`asOf`](/api-guide/point-in-time) parameter.
+- Amendment history for every act. It exists only for some acts, so an empty list can mean we have no record.
+- Case law, regulator publications and tribunal matters. These are separate corpora: see [India case law](/api-guide/coverage/india-case-law), [India regulatory publications](/api-guide/coverage/india-regulatory) and [India tribunals](/api-guide/coverage/india-tribunals).
+- Translation of acts into other Indian languages is a separate service: see [Legal translation](/api-guide/translation).
+
+## How fresh is it
+
+The free coverage route (`GET /in/acts/coverage`) gives the live figures and is authoritative over this page.
+`GET /in/acts/list` is a dated snapshot, so a newly added act may appear in search first.
+
+## For developers
+
+The base URL is `https://api.vaquill.ai/api/v1`, and every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)).
+`GET /in/api-credits/pricing` is free and needs no key.
+No US [`corpusType`](/api-guide/concepts/corpus-types) token applies here.
+Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
+
+<AccordionGroup>
+<Accordion title="Routes and credits">
+
+The Credits column is a snapshot. The live pricing matrix is authoritative.
+
+<LivePricing />
+
+| Endpoint | What it does | Credits |
+|---|---|---:|
+| `GET /in/acts/coverage` | What the corpus holds, by jurisdiction, regulator and status. Add `include=filters` for live filter values with counts. | **0** |
+| `POST /in/acts/search` | Search Central, State and regulator legislation down to the section. | 2 |
+| `GET /in/acts/list` | Browse enactments by jurisdiction, regulator, year and status. | 1 |
+| `GET /in/acts/{actId}` | One act's record, its standing, links to its text, and counts. | 1 |
+| `GET /in/acts/corresponding-provisions/{actCode}` | IPC to BNS and CrPC to BNSS mapping. Narrow with `section` (old code) or `newSection` (new code). | 1 |
+| `GET /in/acts/{actId}/structure` | The act's table of contents. | 2 |
+| `GET /in/acts/{actId}/sections/{n}` | One provision: citation, place in the act, what it refers to. `include=history,references` adds amendments and resolved citations at no extra cost. | 2 |
+| `GET /in/acts/{actId}/sections/{n}/body` | Full text of one provision. Refunded when the text cannot be reproduced. | 3 |
+| `GET /in/acts/{actId}/amendments` | The amendment history recorded for a whole act. | 5 |
+| `GET /in/acts/resolve` | Resolve a citation string (`u/s 302 IPC`, `Art. 21 Constitution`) to provisions. | 2 |
+| `POST /in/acts/resolve` | The same, in batch. An unresolvable citation is refunded. | 2 each |
+| `GET /in/acts/{actId}/cited-by` | Provisions elsewhere in the corpus that cite this act. | 2 |
+| `GET /in/acts/{actId}/subordinate` | Rules, regulations and notifications recorded under this act. | 2 |
+| `GET /in/acts/{actId}/definitions` | Defined terms in the act, and the provisions that define them. | 2 |
+
+Five older routes still answer at their old prices and are deprecated: `GET /filters`, `GET /{actId}/status`, `GET /{actId}/text`, `GET /{actId}/sections/{n}/history` and `GET /{actId}/sections/{n}/references`.
+Each names its replacement in the API reference, and none is an MCP tool.
+A filter value outside the published vocabulary returns 422 and costs nothing.
+
+</Accordion>
+<Accordion title="Example: check coverage">
 
 ```bash
-# The live answer. Free, and authoritative over this page.
 curl https://api.vaquill.ai/api/v1/in/acts/coverage \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-No `corpusType` token from the US API applies here.
+</Accordion>
+<Accordion title="Filters and jurisdictions">
 
-A section is one provision of an act.
-Passage counts on `GET /acts/coverage` count retrieval chunks, not sections.
+`isSubordinate` includes or excludes subordinate instruments on search.
+A response that names a parent resolves it by title match and says so in `matchBasis`.
+Acts under `category=regulatory` have no jurisdiction value, so reach them with `category`.
 
-## What the corpus holds
+Three jurisdictions are stored under two slugs each. A single-slug filter misses the other half, so pass both.
 
-`category` is the top-level split. Use it to filter a whole class of instrument.
-
-| `category` | What it covers |
+| Jurisdiction | Slugs |
 |---|---|
-| `state` | Legislation of a State or Union Territory legislature, and state subordinate instruments. The `state` filter narrows within this. |
-| `central` | Legislation of the Union Parliament, and central subordinate instruments made under it. |
-| `regulatory` | Instruments issued by a statutory regulator (SEBI, RBI, MCA, TRAI, IRDAI and others). The `department` filter narrows within this. |
+| Jammu and Kashmir | `jammu-kashmir`, `jammu-and-kashmir` |
+| Andaman and Nicobar Islands | `andaman-and-nicobar-islands`, `andaman-nicobar` |
+| Dadra and Nagar Haveli | `dadra-and-nagar-haveli-and-daman-and-diu`, `dadra-nagar-haveli` |
 
-`repealed` and `spent` are also accepted as `category` values. They select acts the publisher records as repealed or spent in any jurisdiction.
-`GET /acts/coverage?include=filters` returns the live filter values with counts, free.
+Every other jurisdiction is the lowercase name with hyphens, for example `tamil-nadu` or `west-bengal`, and Union legislation is `central`.
+`GET /in/acts/coverage?include=filters` returns the full list of live values.
 
-Subordinate instruments are rules, regulations, notifications and orders made under a parent act.
-Include or exclude them with the `isSubordinate` filter on search.
-Each response that names a parent resolves it by title match and says so in `matchBasis`.
+</Accordion>
+<Accordion title="Amendments and status fields">
 
-## Jurisdictions
+`GET /in/acts/{actId}` states an act's standing three ways:
 
-The `state` column is the value to pass to the `state` filter.
-Acts filed under `category=regulatory` have no jurisdiction value, so reach them with `category`.
+| Field | Meaning |
+|---|---|
+| `publisherStatus` | The stored status. It is the publisher's word unless a status repair set it from evidence, in which case `repealClaim.source` starts with `status_repeal:`. |
+| `servedStatus` | Our serving decision. For a retired act it is `retired`, with a reason. |
+| `repealClaim` | Who repealed the act, where the record comes from (`source`, explained in `note`), and `commencementVerified`. |
 
-<Warning>
-  Three jurisdictions are stored under two slugs each. A single-slug filter misses the other half, so pass both.
+`commencementVerified` is `true` only when we hold the date the repealing instrument came into force, from its official commencement notification. The record serves it as `repealEffectiveDate`.
+A repeal by an instrument not yet in force has no effect.
+[`goodLawStatus`](/api-guide/concepts/status-and-currency) is `unknown` when a repeal is on record but the act still reads in force, or when `statusConflict` is `true`. `goodLawReason` says which evidence produced it.
 
-  | Jurisdiction | Slugs |
-  |---|---|
-  | Jammu and Kashmir | `jammu-kashmir`, `jammu-and-kashmir` |
-  | Andaman and Nicobar Islands | `andaman-and-nicobar-islands`, `andaman-nicobar` |
-  | Dadra and Nagar Haveli | `dadra-and-nagar-haveli-and-daman-and-diu`, `dadra-nagar-haveli` |
-</Warning>
+The record also carries `links` to the act's text, PDF and HTML, and `counts` of its sections and subordinate instruments. A `subordinateCount` of `null` means it could not be counted, never zero.
+For one provision, `include=history` on `GET /in/acts/{actId}/sections/{n}` lists up to 100 amendment events, with an exact `total` and `hasMore`.
+One act's change events are on `GET /in/changes?actId=`. Each row has `origin` (`sweep` for a publisher sweep, `repair` for a correction to our own data) and, for repairs, a short `reason`.
 
+</Accordion>
 <Accordion title="Every `state` value">
 
 | Jurisdiction | `state` |
@@ -103,82 +174,25 @@ Acts filed under `category=regulatory` have no jurisdiction value, so reach them
 | West Bengal | `west-bengal` |
 
 </Accordion>
-
-## Amendments and status
-
-Amendment history exists only for some acts.
-Amendments are not applied to the served text, so there is no point-in-time text and no `asOf` parameter.
-An empty event list can mean we have no record, so check the `coverage` block in the response.
-
-`GET /acts/{actId}` returns one act's record. Its standing is three separate statements:
-
-| Field | What it is |
-|---|---|
-| `publisherStatus` | The stored status. It is the publisher's word unless our status repair set it from evidence, in which case `repealClaim.source` starts with `status_repeal:`. |
-| `servedStatus` | Our serving decision. For a retired act it is `retired`, with a reason. |
-| `repealClaim` | The repeal record: who repealed the act, where that record comes from (`source`, explained in `note`), and `commencementVerified`. |
-
-`commencementVerified` is `true` only when we hold the date the repealing instrument came into force, taken from its official commencement notification. The act record serves that date as `repealEffectiveDate`.
-A repeal by an instrument that is not yet in force has no effect.
-
-`goodLawStatus` is `unknown` when a repeal is on record but the act's own status still reads in force, or when `statusConflict` is `true`.
-`goodLawReason` says which evidence produced the verdict.
-
-The same record carries `links` to the act's text, PDF and HTML, and `counts` of its sections and of the subordinate instruments made under it.
-A `subordinateCount` of `null` means the count could not be made. It never stands in for zero.
-
-For one provision, add `include=history` to `GET /acts/{actId}/sections/{n}`.
-`section.history` lists the amendments recorded against it, up to 100 events, with an exact `total` and `hasMore`.
-
-## Known limits
+<Accordion title="Known limits">
 
 - Status is the publisher's claim. A recorded repeal may never have commenced.
-- `GET /acts/list` is a dated snapshot. A newly added act may appear in `POST /acts/search` first.
 - Citation-graph counts are a floor. Read `totalIsExact`.
 - The IPC to BNS mapping is not exhaustive. An absent section is not necessarily unchanged.
+- Passage counts on `GET /in/acts/coverage` count retrieval chunks, not sections.
 
-## Endpoints and what they cost
+</Accordion>
+</AccordionGroup>
 
-All routes are under `https://api.vaquill.ai/api/v1/in/acts`.
-`GET /api/v1/in/api-credits/pricing` is free and needs no key.
-The Credits column is a snapshot. The live pricing matrix is authoritative.
-
-<LivePricing />
-
-| Route, under `/api/v1/in/acts` | Credits | What it answers |
-|---|---:|---|
-| `GET /coverage` | **0** | What the corpus holds, by jurisdiction, regulator and status. Add `include=filters` for the live filter values with counts. |
-| `POST /search` | 2 | Search Central, State and regulator legislation down to the section. |
-| `GET /list` | 1 | Browse enactments by jurisdiction, regulator, year and status. |
-| `GET /{actId}` | 1 | One enactment's record: what it is, whether it is still law as three separate statements, links to its text, and counts. |
-| `GET /corresponding-provisions/{actCode}` | 1 | IPC to BNS and CrPC to BNSS section mapping. Narrow it with `section` (the old code) or `newSection` (the new one). |
-| `GET /{actId}/structure` | 2 | The act's table of contents. |
-| `GET /{actId}/sections/{n}` | 2 | One provision: its citation, its place in the act, and what it refers to. Add `include=history,references` for its recorded amendments and the resolved acts and sections it cites, at no extra cost. |
-| `GET /{actId}/sections/{n}/body` | 3 | The full text for one provision. Refunded when the text cannot be reproduced. |
-| `GET /{actId}/amendments` | 5 | The amendment history recorded for a whole enactment. |
-| `GET /resolve` | 2 | Resolve a citation string (`u/s 302 IPC`, `Art. 21 Constitution`) to provisions. |
-| `POST /resolve` | 2 each | The same, in batch. An unresolvable citation is refunded. |
-| `GET /{actId}/cited-by` | 2 | Provisions elsewhere in the corpus that cite this act. |
-| `GET /{actId}/subordinate` | 2 | Rules, regulations and notifications recorded under this act. |
-| `GET /{actId}/definitions` | 2 | Defined terms in the act, and the provisions that define them. |
-
-Five older routes still answer at their old prices and are marked deprecated: `GET /filters`, `GET /{actId}/status`, `GET /{actId}/text`, `GET /{actId}/sections/{n}/history` and `GET /{actId}/sections/{n}/references`.
-Each names its replacement in the API reference. They are no longer MCP tools.
-
-One act's change events are on `GET /api/v1/in/changes?actId=`.
-Each row carries `origin`, which is `sweep` for a publisher sweep and `repair` for a correction we made to our own data.
-Repair rows also carry a short `reason`.
-
-A filter value outside the published vocabulary returns 422 and costs nothing.
-The response names the parameter and the accepted values.
-
-Full request and response shapes are in the India API Reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
-
-## Sources
-
-The corpus is built from India Code, the Government of India's official repository of Central and State legislation, and from statutory regulators' own publications.
+## Related
 
 <CardGroup cols={2}>
+  <Card title="India case law" href="/api-guide/coverage/india-case-law">
+    Supreme Court and High Court judgments, a separate corpus.
+  </Card>
+  <Card title="Legal translation" href="/api-guide/translation">
+    Translate acts and orders into the 22 Eighth Schedule languages.
+  </Card>
   <Card title="US coverage" href="/api-guide/coverage">
     The separate US statutes corpus: federal, all 56 state and territory jurisdictions, and agency guidance.
   </Card>

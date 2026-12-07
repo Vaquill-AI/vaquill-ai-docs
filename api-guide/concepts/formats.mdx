@@ -3,12 +3,30 @@ title: "Response formats"
 description: "The text formats the body endpoint returns, the tables and images inside them, and the source URL fields that link back to official text"
 ---
 
-The API returns rendered text from the body endpoint, plus links to the original files the publisher hosts.
-Any field may be `null` when the source does not offer that format.
+A section of law comes back as readable text in several formats, plus links to the official copy the publisher hosts.
+You choose the format that suits your use: a web page, a plain-text feed, or Markdown for an AI model.
+Any field can be empty when the source does not offer that format.
 
-## Text from the body endpoint
+For example, ask for the body of 42 U.S.C. § 1983 and you get the text as HTML and plain text, a link to the government's own page and a flag for any tables inside.
+
+The rules in short:
+
+- Cite the official link (`sourceUrl`), not our storage identifier.
+- Every format costs the same.
+  The choice only changes payload size.
+- For US Code sections, use the operative text field when you feed a model.
+
+## For developers
+
+The body endpoint is `GET /us/statutes/section/{actId}/body`.
+
+### Text from the body endpoint
 
 `GET /us/statutes/section/{actId}/body` returns the section's text in several forms at once.
+
+The body endpoint returns the text in several forms plus flags and links. Open the table for every field.
+
+<Accordion title="All body fields">
 
 | Field | Contains |
 |---|---|
@@ -29,9 +47,11 @@ Any field may be `null` when the source does not offer that format.
 | `bodyUnavailable` | `true` when the publisher prints the section as images. Omitted otherwise. |
 | `bodyUnavailableReason` | Present with `bodyUnavailable`. The only value is `image_only_source`. |
 
+</Accordion>
+
 Check `available` first.
 
-### When `bodyUnavailable` is `true`
+#### When `bodyUnavailable` is `true`
 
 - `html`, `plain` and `content` are `null` and `available` is `false`.
 - `sourceUrl` points at the official copy where we may link to it.
@@ -39,7 +59,7 @@ Check `available` first.
 
 Search results and batch rows carry the same two fields, with `body` set to `null`.
 
-### Law and notes in USC
+#### Law and notes in USC
 
 For USC sections, `plain` and `html` hold the operative text, then the credit line, then the notes (historical notes, committee reports, amendments). Most of the body is often notes.
 Use `content` for the operative text only, `sourceCredit` for the credit line and `notes` for the rest.
@@ -50,7 +70,7 @@ Use `content` for the operative text only, `sourceCredit` for the credit line an
   CFR and the state corpora have no such split. All three fields are null there, and `plain` is the whole body.
 </Warning>
 
-### Choosing what comes over the wire: `format`
+#### Choosing what comes over the wire: `format`
 
 `format` selects which representations are returned.
 Every value costs the same. The choice only changes payload size.
@@ -72,22 +92,22 @@ Ask for it when you want images and tables as Markdown, for example to feed a mo
 
 Check `content` for null and fall back to `plain` if you are not sure which corpus you have.
 
-### Citing where the text came from
+#### Citing where the text came from
 
 Cite `sourceUrl`, not `source`. It is null when we hold no official link for the section.
 
-## Tables and images
+### Tables and images
 
 When `source` is `r2_render`, tables and images stay where the publisher printed them, in `html`, `markdown` and `plain`, and `tables` and `figures` list them.
 See [Tables and images](/api-guide/concepts/tables-and-images) for where they appear, the image fields and the hosted image files.
 
-## Point-in-time text: `asOf`
+### Point-in-time text: `asOf`
 
 Pass `asOf=YYYY-MM-DD` to get the text as it stood on that date, at the same price.
 The response has an `asOf` block that says which version you hold.
 See [Point-in-time law](/api-guide/point-in-time) for how to read `asOf.isBounded` before citing the text.
 
-## Structured text and pincites
+### Structured text and pincites
 
 Pass `?structured=true` to `GET /us/statutes/section/{actId}/body` for two more fields, at no extra cost:
 
@@ -106,6 +126,8 @@ Each node in `subsections` has these fields:
 | `citation` | The full pinpoint citation when known, e.g. `42 U.S.C. § 1981(a) (2026)` |
 | `text` | The node's own text, excluding nested children |
 | `children` | Nested subsections one level deeper (same shape) |
+
+<Accordion title="Example: read the subsection tree of 42 U.S.C. § 1981">
 
 <CodeGroup>
 
@@ -133,9 +155,11 @@ walk(data["subsections"] or [])
 
 </CodeGroup>
 
+</Accordion>
+
 A section with no marked subsections returns `subsections: []`, and `markdown` equals the plain text.
 
-## Source URL fields
+### Source URL fields
 
 Search results, section records and batch items carry these link fields. Any may be `null`.
 
@@ -159,7 +183,7 @@ Where a state publishes its official text only through a commercial platform, `s
   To confirm a Texas section without a browser, use `adoptingCitations` (for example `50 TexReg 8285`) and read the text at `textUrl`.
 </Accordion>
 
-## Picking the best available format
+### Picking the best available format
 
 Use the first field that is present, in this order: `sourceUrl`, `govInfoHtmlUrl`, `stateHtmlUrl`, `htmlUrl`, `govInfoPdfUrl`, `pdfUrl`, `textUrl`, `xmlUrl`, `docxUrl`, `externalUrl`.
 
@@ -216,7 +240,13 @@ Use the first field that is present, in this order: `sourceUrl`, `govInfoHtmlUrl
   <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
     How to get an actId and fetch a section's metadata and body.
   </Card>
-  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
-    The corpusType tokens you filter a search by.
+  <Card title="Tables and images" href="/api-guide/concepts/tables-and-images">
+    Where tables and images appear and how to read them.
+  </Card>
+  <Card title="Point-in-time law" href="/api-guide/point-in-time">
+    Read the text as it stood on a past date.
+  </Card>
+  <Card title="Response fields" href="/api-guide/concepts/response-fields">
+    Which fields each corpus carries.
   </Card>
 </CardGroup>

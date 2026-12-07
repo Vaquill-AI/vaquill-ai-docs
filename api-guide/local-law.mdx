@@ -6,17 +6,27 @@ description: "City and county codes, charters and local rules: what we hold, whe
 Local law is the law a city, county, town or other local body makes for itself.
 It covers everyday questions that state and federal law leave to local government: noise limits, short-term rentals, zoning, parking, animals, building permits, business licences and many more.
 
-We collect it from public sources, keep each section with its place, code and outline, and let you:
+We hold city and county codes of ordinances, charters and local rules, each section kept with its place, code and outline.
+Local codes cite the state law they rest on, and we link those citations to the statute sections they name: see [state coverage](/api-guide/coverage/states).
 
-- see which places we hold and walk through a code's table of contents,
-- search the text of every code at once, or of one place, state or kind of code,
-- fetch sections with their text, the state and federal law they cite, and the terms they define.
+<Columns cols={3}>
+  <Card title="1,402" icon="city">places</Card>
+  <Card title="800,372" icon="file-lines">sections of law</Card>
+  <Card title="37" icon="map">states</Card>
+</Columns>
 
-Coverage is being loaded now and grows every day.
+## What you can do
 
-## What we hold
+- See which places we hold and walk through a code's table of contents.
+- Search the text of every code at once, or of one place, state or kind of code.
+- Compare how different places in a state treat the same topic.
+- Fetch sections with their text, the state and federal law they cite, and the terms they define.
+- Find every local ordinance that rests on a given state statute.
+- List what was added, changed or removed since a date.
 
-Figures as of 7 December 2026.
+## Coverage
+
+Figures as of December 7, 2026.
 
 | | Held |
 |---|---:|
@@ -39,7 +49,8 @@ We do not copy notes, annotations or cross-references written by a publisher, on
 | State publications of town and city charters (Virginia, Maryland and Delaware) | 430 | 21,258 | 3 |
 | The city's, county's or agency's own website | 29 | 47,728 | 23 |
 
-A place can appear under two sources, for example its charter from the state and its code from its own website, so the places column adds up to more than 1,402.
+A place can appear under two sources, such as its charter from the state and its code from its own website.
+So the places column adds up to more than 1,402.
 
 ### What kinds of law
 
@@ -56,7 +67,10 @@ Places held, by type: 362 cities, 340 towns, 264 municipalities, 123 boroughs, 1
 
 The largest single places include New York City (21,403 sections), Baltimore (6,584), Anchorage (3,650), Jackson County, Missouri (3,551) and King County, Washington (3,001).
 
+Open the table for places, codes and sections in each of the 37 states.
+
 <Accordion title="Coverage by state (37 states)">
+
 | State | Places | Codes | Sections |
 |---|---:|---:|---:|
 | Alaska | 5 | 5 | 7,139 |
@@ -96,29 +110,39 @@ The largest single places include New York City (21,403 sections), Baltimore (6,
 | Wisconsin | 53 | 53 | 36,987 |
 | West Virginia | 1 | 1 | 6 |
 | Wyoming | 1 | 1 | 401 |
-</Accordion>
 
-These figures move every day.
-For the current list, call `GET /us/local-law/places`, which is free.
+</Accordion>
 
 ### Things to know
 
-- **Check before you quote.** A section does not carry a "current through" date, so compare it with the official copy before you rely on it.
+- **Check before you quote.** A section does not carry a "current through" date. Compare it with the official copy before you rely on it.
 - **Source links.** Each section links to the public page it came from when that page is on a government website. When the only copy is on a code publisher's website, the link is left empty.
 - **Text as printed.** Text, headings and amendment history are served as the place prints them.
-- **Removed sections.** When a code no longer carries a section (it was repealed or renumbered), we keep it and mark it with the date we saw it go.
+- **Removed sections.** When a code drops a section, because it was repealed or renumbered, we keep it.
+  We mark it with the date we saw it go.
 
-## The three endpoints
+## How fresh it is
+
+Coverage grows every day, and the figures move with it.
+For the current list, call `GET /us/local-law/places`, which is free.
+Its counts can be up to 10 minutes behind a load.
+Each section carries `firstSeenAt` and `updatedAt`.
+A section the code no longer carries is kept and marked with `withdrawnAt`.
+
+## For developers
+
+### Endpoints
 
 | Endpoint | What it does | Credits |
 |---|---|---:|
-| `GET /us/local-law/places` | Lists places and their codes, and walks a code's table of contents | 0, or 1 per table-of-contents level |
-| `POST /us/local-law/search` | Searches the text, or lists sections that changed since a date | 4 per page, +6 per row with full text |
-| `GET /us/local-law/sections` | Fetches 1 to 20 sections with their text, outline, dates and links | 6 per section, 2 without the text |
+| `GET /us/local-law/places` | Lists places and their codes, and walks a code's table of contents | Free, or 1 per table-of-contents level |
+| `POST /us/local-law/search` | Searches the text, or lists sections that changed since a date | 4 per page, +6 per row with `includeBody` |
+| `GET /us/local-law/sections` | Fetches 1 to 20 sections with their text, outline, dates and links | 6 per section, 2 with `fields=metadata` |
 
 Local law is not in the MCP server yet.
-All requests take `Authorization: Bearer vq_key_...` and an optional `Idempotency-Key` header.
+All requests take `Authorization: Bearer vq_key_...` and an optional `Idempotency-Key` header, as described in [Errors](/api-guide/errors).
 Repeating a request with the same key replays the first successful answer for 24 hours without charging again.
+Prices are in [credits](/api-guide/authentication).
 
 ### How things are named
 
@@ -130,27 +154,29 @@ Every place, code and section has a short, stable, readable id.
 | Code id | `MUNI_MD_BALTIMORE_CODE` | One code, charter or rule set of a place |
 | Section id | `MUNI_CA_AMADORCOUNTY_CODE_12.44.140` | The code id, then the section number as printed |
 
-## List places and codes
+### List places and codes
 
 `GET /us/local-law/places` answers four questions, depending on what you pass:
 
 - **What do you hold in each state?** Pass nothing. You get one row per state with its places, codes, sections and kinds of code. Free.
 - **Which places do you hold?** Pass a `state`, or the start of a name in `q`. Free.
 - **Which codes does this place have?** Pass a `place`. Free.
-- **What is in this code?** Pass a `code` to get its top level (titles or chapters), then add each level you choose to `path` to go one step deeper, until you reach its sections. 1 credit per level.
+- **What is in this code?** Pass a `code` to get its top level (titles or chapters).
+  Then add each level you choose to `path` to go one step deeper, until you reach its sections. 1 credit per level.
 
-| Parameter | Example | Meaning |
-|---|---|---|
-| `state` | `md` | `md`, `MD` or `Maryland` |
-| `q` | `balt` | Start of a place name, 1 to 100 characters |
-| `place` | `md/baltimore` | A place id or exact name |
-| `code` | `MUNI_MD_BALTIMORE_CODE` | A code id |
-| `path` | `Title 1` | The outline levels already walked, in order. Repeat the parameter |
-| `limit` | `50` | Places per page, 1 to 200 (default 50) |
-| `cursor` | | The `nextCursor` of the previous page of places, with the same `state` and `q`. See [Paging](#paging) |
-| `offset` | `0` | Places to skip, at most 10000. Cannot be combined with `cursor` |
+| Parameter | Meaning |
+|---|---|
+| `state` | `md`, `MD` or `Maryland`. Example: `md`. |
+| `q` | Start of a place name, 1 to 100 characters. Example: `balt`. |
+| `place` | A place id or exact name. Example: `md/baltimore`. |
+| `code` | A code id. Example: `MUNI_MD_BALTIMORE_CODE`. |
+| `path` | The outline levels already walked, in order. Repeat the parameter. Example: `Title 1`. |
+| `limit` | Places per page, 1 to 200 (default 50). Example: `50`. |
+| `cursor` | The `nextCursor` of the previous page of places, with the same `state` and `q`. See [Paging](#paging) |
+| `offset` | Places to skip, at most 10000. Cannot be combined with `cursor`. Example: `0`. |
 
 <Accordion title="Example: a summary per state">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/local-law/places" \
   -H "Authorization: Bearer vq_key_..."
@@ -170,11 +196,12 @@ curl "https://api.vaquill.ai/api/v1/us/local-law/places" \
 }
 ```
 
-The example shows three of the 41 states it listed on 7 December 2026.
+The example shows three of the 41 states it listed on December 7, 2026.
 The counts can be up to 10 minutes behind a load.
 </Accordion>
 
 <Accordion title="Example: list places in a state">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/local-law/places?state=md&limit=3" \
   -H "Authorization: Bearer vq_key_..."
@@ -195,9 +222,11 @@ curl "https://api.vaquill.ai/api/v1/us/local-law/places?state=md&limit=3" \
   "creditsConsumed": 0
 }
 ```
+
 </Accordion>
 
 <Accordion title="Example: list the codes of one place">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/local-law/places?place=md/baltimore" \
   -H "Authorization: Bearer vq_key_..."
@@ -215,6 +244,7 @@ curl "https://api.vaquill.ai/api/v1/us/local-law/places?place=md/baltimore" \
   "creditsConsumed": 0
 }
 ```
+
 </Accordion>
 
 When you walk a code, each answer carries either `levels` (each with a `name` and `sectionCount`) or, at the bottom, `sections` (each with `id`, `number` and `heading`).
@@ -276,7 +306,7 @@ curl -G "https://api.vaquill.ai/api/v1/us/local-law/places" \
 A `path` that matches nothing in the code is refunded, and `notes` says so.
 </Accordion>
 
-## Search
+### Search
 
 `POST /us/local-law/search` finds sections by their words, the way a search box does.
 You can search every place at once, or narrow to a state, a place, a type of place, a kind of code or one code.
@@ -289,25 +319,32 @@ Four ways to use it:
 - **Follow changes.** Pass `changedSince` with no query to list sections added, changed or removed since a date.
 - **Find what rests on a state law.** Pass `citesStatute` with no query to list every local section that cites a state or federal section. See [Laws that cite a statute](#laws-that-cite-a-statute).
 
-| Field | Example | Meaning |
-|---|---|---|
-| `query` | `short-term rental` | Words, a phrase, a Boolean expression or a section number, up to 500 characters. Optional only when `changedSince` or `citesStatute` is set |
-| `matchType` | `all` | `any` word, `all` words (default), the exact `phrase`, or a `boolean` expression |
-| `state` | `md` | `md`, `MD` or `Maryland`. One value or a list |
-| `place` | `md/baltimore` | A place id or exact name. A name that matches several places returns a `422` listing them |
-| `placeType` | `city` | `city`, `town`, `village`, `borough`, `township`, `charter_township`, `municipality`, `county`, `parish`, `district`, `authority`, `agency` or `other`. One value or a list |
-| `kind` | `zoning` | `code`, `charter`, `local_law`, `zoning`, `rules`, `private_act` or `other`. One value or a list |
-| `code` | `MUNI_MD_BALTIMORE_CODE` | A code id from `/places`. One value or a list |
-| `groupBy` | `place` | `section` (default), or `place` for the best section per place |
-| `changedSince` | `2026-11-01` | A date. See [Changes](#changes) |
-| `citesStatute` | `STATE_NJ_T40_C55D_S55D-70` | Statutes `sectionId` values, 1 to 20. See [Laws that cite a statute](#laws-that-cite-a-statute) |
-| `includeBody` | `false` | Full text on each row, priced per row |
-| `excerptChars` | `300` | Excerpt length, 100 to 600. A value out of range is adjusted and said so in `notes` |
-| `limit` | `10` | Rows per page, 1 to 50 (default 10) |
-| `cursor` | | The `nextCursor` of the previous page. See [Paging](#paging) |
-| `offset` | `0` | Rows to skip, at most 10000. Cannot be combined with `cursor` |
+Most searches need only `query`, plus `state`, `place` or `kind` to narrow it.
+
+<Accordion title="All search fields">
+
+| Parameter | Meaning |
+|---|---|
+| `query` | Words, a phrase, a Boolean expression or a section number, up to 500 characters. Optional only when `changedSince` or `citesStatute` is set. Example: `short-term rental`. |
+| `matchType` | `any` word, `all` words (default), the exact `phrase`, or a `boolean` expression. Example: `all`. |
+| `state` | `md`, `MD` or `Maryland`. One value or a list. Example: `md`. |
+| `place` | A place id or exact name. A name that matches several places returns a `422` listing them. Example: `md/baltimore`. |
+| `placeType` | `city`, `town`, `village`, `borough`, `township`, `charter_township`, `municipality`, `county`, `parish`, `district`, `authority`, `agency` or `other`. One value or a list. Example: `city`. |
+| `kind` | `code`, `charter`, `local_law`, `zoning`, `rules`, `private_act` or `other`. One value or a list. Example: `zoning`. |
+| `code` | A code id from `/places`. One value or a list. Example: `MUNI_MD_BALTIMORE_CODE`. |
+| `groupBy` | `section` (default), or `place` for the best section per place. Example: `place`. |
+| `changedSince` | A date. See [Changes](#changes). Example: `2026-11-01`. |
+| `citesStatute` | Statutes `sectionId` values, 1 to 20. See [Laws that cite a statute](#laws-that-cite-a-statute). Example: `STATE_NJ_T40_C55D_S55D-70`. |
+| `includeBody` | Full text on each row, priced per row. Example: `false`. |
+| `excerptChars` | Excerpt length, 100 to 600. A value out of range is adjusted and said so in `notes`. Example: `300`. |
+| `limit` | Rows per page, 1 to 50 (default 10). Example: `10`. |
+| `cursor` | The `nextCursor` of the previous page. See [Paging](#paging) |
+| `offset` | Rows to skip, at most 10000. Cannot be combined with `cursor`. Example: `0`. |
+
+</Accordion>
 
 <Accordion title="Example: search every place for “noise”">
+
 ```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
   -H "Authorization: Bearer vq_key_..." \
@@ -344,24 +381,24 @@ curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
 ```
 
 The example shows one of its two rows.
-`totalHits` was 990 when it ran on 6 December 2026 and grows as places load.
+`totalHits` was 990 when it ran on December 6, 2026 and grows as places load.
 Matching words in `excerpt` are wrapped in `<b>` tags.
 </Accordion>
 
-### Section numbers
+#### Section numbers
 
 A query that looks like a section number, such as `§ 1-101`, `Sec. 50-75` or `C1-1`, puts the section with that number first and marks it `exactMatch: true`.
 Add `place` or `code` to pin it to one code, because many codes use the same numbers.
 
-### Changes
+#### Changes
 
 With `changedSince` and no `query`, the search lists sections first seen, changed or removed on or after that date, oldest change first.
 Each row says what happened (`change`: `added`, `changed` or `withdrawn`) and when it last changed (`changedAt`).
-Page through it with `cursor` to keep a copy in sync: save the `changedAt` of the last row you read and pass it as the next `changedSince`.
+Page through it with `cursor` to keep a copy in sync, as in [Pagination](/api-guide/pagination): save the `changedAt` of the last row you read and pass it as the next `changedSince`.
 With a `query` as well, `changedSince` keeps only the hits added or changed since the date.
 Removed sections never appear as hits in a word search.
 
-### Paging
+#### Paging
 
 Every search, and every list of places, returns `nextCursor` while there are more rows.
 Send it back as `cursor`, with the rest of the body unchanged, for the next page; it is absent on the last page.
@@ -370,12 +407,12 @@ A `changedSince` or `citesStatute` listing with no `query` pages this way to its
 A ranked word search stops at 10,000 rows; narrow it instead of paging further.
 `offset` still works up to 10,000 rows, but not together with `cursor`.
 
-### Vocabularies
+#### Vocabularies
 
 `kind` and `placeType` are closed lists that end in `other`.
 Every code we add is filed under one of these values, so a filter you write today keeps its meaning as coverage grows.
 
-| `kind` | What it is |
+| `kind` | Meaning |
 |---|---|
 | `code` | A codified municipal or county code: code of ordinances, administrative or building code |
 | `charter` | A city or county charter |
@@ -388,7 +425,7 @@ Every code we add is filed under one of these values, so a filter you write toda
 `placeType` is `city`, `town`, `village`, `borough`, `township`, `charter_township`, `municipality`, `county`, `parish`, `district`, `authority`, `agency` or `other`.
 `municipality` is a place its source calls a municipality without saying city, town or village.
 
-### Laws that cite a statute
+#### Laws that cite a statute
 
 Local codes cite the state and federal law they rest on, and we resolve those citations to statutes `sectionId` values (the `statuteLinks` of [Get sections](#get-sections)).
 `citesStatute` turns that around: give it up to 20 statutes sections, and the search lists the local sections that cite any of them.
@@ -398,6 +435,7 @@ With a `query` as well, it keeps only the hits that cite one of the sections, ra
 A typical use is impact: when a state amends its land use law, find every local ordinance built on the section that changed.
 
 <Accordion title="Example: local sections that cite N.J.S.A. 40:55D-70">
+
 ```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
   -H "Authorization: Bearer vq_key_..." \
@@ -439,29 +477,25 @@ curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
 ```
 
 The rows are trimmed to their main fields.
-`totalHits` was 146 sections in 56 New Jersey places on 7 December 2026.
+`totalHits` was 146 sections in 56 New Jersey places on December 7, 2026.
 </Accordion>
 
-### Billing
-
-A page of results costs 4 credits.
-`includeBody` adds 6 credits for each row returned with its full text.
-A filtered search that finds nothing is refunded, and `notes` says so.
-
-## Get sections
+### Get sections
 
 `GET /us/local-law/sections` fetches one to 20 sections by id.
-Each comes with its full text, where it sits in the code, when we first saw it and last saw it change, and two kinds of links read from its text:
+Each comes with its full text and where it sits in the code.
+It also carries when we first saw it and last saw it change, and two kinds of links read from its text:
 
 - **The state and federal law it cites.** When a section cites a state statute, a state regulation, the U.S. Code or the CFR, we link the citation to that section, which you can then fetch from the statutes API.
 - **The terms it defines, and the definitions that apply to it.** When a chapter defines "aircraft", every section of that chapter that uses the word comes with the definition.
 
-| Parameter | Example | Meaning |
-|---|---|---|
-| `ids` | `MUNI_CA_AMADORCOUNTY_CODE_12.44.140` | Required. 1 to 20 section ids, repeated or comma separated |
-| `fields` | `full` | `full` (default), or `metadata` to leave out the text at a lower price |
+| Parameter | Meaning |
+|---|---|
+| `ids` | Required. 1 to 20 section ids, repeated or comma separated. Example: `MUNI_CA_AMADORCOUNTY_CODE_12.44.140`. |
+| `fields` | `full` (default), or `metadata` to leave out the text at a lower price. Example: `full`. |
 
 <Accordion title="Example: fetch one section">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/local-law/sections?ids=MUNI_CA_AMADORCOUNTY_CODE_12.44.140" \
   -H "Authorization: Bearer vq_key_..."
@@ -507,7 +541,7 @@ The example is shortened.
 The full answer also carries a `levels` object, and `history` where the code prints one.
 </Accordion>
 
-### Fields of a section
+#### Fields of a section
 
 | Field | Meaning |
 |---|---|
@@ -527,11 +561,11 @@ Each entry of `statuteLinks` has:
 
 - `text`: the citation as printed,
 - `citation`: its normal form,
-- `sectionId`: the statute section it links to (pass it to `GET /us/statutes/sections`),
+- `sectionId`: the statute section it links to (pass it to `POST /us/statutes/sections`),
 - `kind`: `state_statute`, `state_regulation`, `state_constitution`, `state_rules`, `usc` or `cfr`,
 - `jurisdiction`: the two-letter state (such as `MD`), or `US` for federal law,
 - `matchLevel`: `exact` for the cited section, `container` when the citation names a chapter or article and `sectionId` is its first section, `multiple` when it names several sections and `sectionId` is the first,
-- `pinpoint`: when the citation names a subsection,
+- `pinpoint`: when the citation names a [pinpoint](/api-guide/concepts/pinpoints) such as a subsection,
 - `start` and `end`: where the citation sits in `body`, as character positions.
 
 Only citations that link to a section we hold are listed.
@@ -539,16 +573,37 @@ Only citations that link to a section we hold are listed.
 Each entry of `definedTerms` has the `term`, its `definition` as printed, the `scope` the section declares (such as `chapter` or `code`) with its `scopeValue`, and `start` and `end`.
 </Accordion>
 
-## Credits
+### Charges
 
-| Call | Credits |
-|---|---:|
-| `GET /us/local-law/places` with `state`, `q` or `place` | 0 |
-| `GET /us/local-law/places` with `code` (one table-of-contents level) | 1 |
-| `POST /us/local-law/search`, per page | 4 |
-| `POST /us/local-law/search` with `includeBody`, per row returned with text | +6 |
-| `GET /us/local-law/sections`, per section with text | 6 |
-| `GET /us/local-law/sections` with `fields=metadata`, per section | 2 |
-
+Prices are in the [endpoint table](#endpoints).
 Every response reports `creditsConsumed`.
+A filtered search that finds nothing is refunded, and `notes` says so.
+A `path` that matches nothing in a code is refunded.
+An id listed in `notFound` is not charged.
 If the local-law database is unavailable or the query times out, you are not charged and can retry.
+
+### Errors
+
+| Status | Meaning |
+|---|---|
+| 422 | A `place` name that matches several places (the answer lists them), a cursor used with a different search, `offset` together with `cursor`, or a body that does not validate |
+| 503 | The local-law database is unavailable or the query timed out. Not charged, so retry |
+
+Codes and retry rules are in [Errors](/api-guide/errors).
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="State and territory coverage" icon="map" href="/api-guide/coverage/states">
+    The state codes that local ordinances cite.
+  </Card>
+  <Card title="State session laws" icon="scroll" href="/api-guide/session-laws">
+    State acts as enacted.
+  </Card>
+  <Card title="Citation formats" icon="quote-right" href="/api-guide/concepts/citation-formats">
+    How citations to state and federal law are read.
+  </Card>
+  <Card title="Law change alerts" icon="bell" href="/api-guide/alerts">
+    Be told when a source changes.
+  </Card>
+</CardGroup>

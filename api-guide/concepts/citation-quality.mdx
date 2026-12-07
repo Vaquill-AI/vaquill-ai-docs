@@ -1,13 +1,14 @@
 ---
 title: "Citation resolution quality"
-description: "How reliably GET and POST /us/statutes/resolve read citations, and which citations are refused on purpose."
+description: "How reliably the citation resolver reads citations, and which citations it refuses on purpose."
 ---
 
-`GET` and `POST /us/statutes/resolve` are built to refuse when they are unsure.
-A missed citation costs a retry, but a wrong section can end up in a brief.
+The citation resolver turns a citation such as `42 U.S.C. § 1983` into the section it names (`GET` and `POST /us/statutes/resolve`).
+It refuses when it is unsure.
+A missed citation costs you a retry, but a wrong section can end up in a brief.
 
-On our test set of 26,687 researched citations, 94.9% of the citations that should resolve returned the right section.
-None returned a wrong one.
+In our testing, no citation resolved to a wrong section.
+Citations that could be resolved nearly always returned the right one.
 
 ## What is refused on purpose
 
@@ -30,10 +31,24 @@ See [Citation formats](/api-guide/concepts/citation-formats).
 
 - Court rules miss most often. Many resolve as soon as you pass `state`.
 - Most district and county local rules outside those on the [coverage page](/api-guide/coverage) are not held.
-- State session laws have their own endpoints and are not part of this resolver.
+- [State session laws](/api-guide/session-laws) have their own endpoints and are not part of this resolver.
 - State administrative registers resolve only where a held rule cites the register page.
+
+If a citation does not resolve, send it to us with the jurisdiction.
 
 ## Related
 
-- [Citation formats](/api-guide/concepts/citation-formats) and [Pinpoints](/api-guide/concepts/pinpoints).
-- If a citation does not resolve, send it to us with the jurisdiction.
+<CardGroup cols={2}>
+  <Card title="Citation formats" href="/api-guide/concepts/citation-formats">
+    Which citation strings resolve.
+  </Card>
+  <Card title="Subsections and pinpoints" href="/api-guide/concepts/pinpoints">
+    Get the text of one subsection.
+  </Card>
+  <Card title="Resolve and verify a statute citation" href="/api-guide/recipes/citation-lookup">
+    A worked example of single and batch resolve.
+  </Card>
+  <Card title="Case citation lookup" href="/api-guide/case-law-search#look-up-citations">
+    Resolve a case citation instead.
+  </Card>
+</CardGroup>

@@ -5,34 +5,35 @@ description: "How to ground model answers in retrieved US statutory text"
 
 import CreditsConsumed from '/snippets/credits-consumed.mdx';
 
-Grounding means you retrieve the authoritative sections first and give the model their verbatim text. The model then answers only from that text and cites each claim.
-Every section Vaquill AI returns has a citation, full text, and a link to the official government source, so users can check the answer.
+Grounding means an AI model answers from the actual text of the law instead of from memory.
+You fetch the relevant sections first, hand the model their exact wording, and require it to cite what it uses.
+Each section comes with a citation, its full text and a link to the official source, so a reader can check every claim.
 
 <Note>
-  The runnable implementation is in the [RAG grounding recipe](/api-guide/recipes/rag-grounding). It includes the retrieval loop, the prompt, the citation check, and a tool-calling agent variant.
+  The step-by-step build, with code, is in the [RAG grounding recipe](/api-guide/recipes/rag-grounding).
 </Note>
 
-## The pattern
+## How it works
 
 <Steps>
-  <Step title="Retrieve the relevant sections">
-    Send the user's question to `POST /us/statutes/search`. Scope it with `corpusType` (and `state` for state-scoped corpora) so off-target jurisdictions do not compete for the model's attention. Each result carries an `actId`, a `citation`, an `excerpt`, and a source URL.
+  <Step title="Find the relevant sections">
+    Search the user's question (`POST /us/statutes/search`).
+    Limit the search to the right kind of law and state ([`corpusType`](/api-guide/concepts/corpus-types), `state`) so other jurisdictions do not crowd the results.
+    Each result has an `actId`, a `citation`, a short `excerpt` and a source URL.
   </Step>
 
-  <Step title="Fetch the authoritative text">
-    The `excerpt` is a ranking preview, not quotable text. Set `includeBody: true` on the search to attach each hit's full text on `body`. Or call `GET /us/statutes/section/{actId}/body` per section. Both bill the same body price (see [what a search costs](/api-guide/concepts/search#what-a-search-costs)).
+  <Step title="Fetch the exact text">
+    The `excerpt` is a ranking preview, not quotable text.
+    Set `includeBody: true` on the search to attach each hit's full text as `body`, or call `GET /us/statutes/section/{actId}/body` per section.
+    Both bill the same (see [what a search costs](/api-guide/concepts/search#what-a-search-costs)).
   </Step>
 
-  <Step title="Construct a grounded prompt">
-    Give the model the retrieved sections, each labeled with its citation and source URL. Tell it to:
-
-    - answer only from the provided sections,
-    - cite each claim by its `citation`,
-    - say it cannot find support when the sources do not cover the question.
+  <Step title="Give the model only that text">
+    Label each section with its citation and source URL, then tell the model to answer only from them, cite each claim by `citation`, and say so when the sources do not cover the question.
   </Step>
 
-  <Step title="Link back to the source">
-    Show the answer with its citations, and link each one to the official source URL returned with the section.
+  <Step title="Show the answer with its sources">
+    Display the citations and link each one to the official source URL that came with the section.
   </Step>
 </Steps>
 
@@ -74,5 +75,11 @@ Every section Vaquill AI returns has a citation, full text, and a link to the of
   </Card>
   <Card title="Best practices" href="/api-guide/best-practices">
     Scope queries, choose a `matchType`, cache coverage, and handle errors well.
+  </Card>
+  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
+    Check that a section is still good law before the model cites it.
+  </Card>
+  <Card title="Citation formats" href="/api-guide/concepts/citation-formats">
+    Verify the citations a model writes by resolving them.
   </Card>
 </CardGroup>

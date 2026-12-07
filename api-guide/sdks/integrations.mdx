@@ -7,8 +7,10 @@ import PriceTable from '/snippets/price-table.mdx';
 
 {/* Every sample on this page is copied from the README of the matching package in integrations/ of vaquill-sdks. */}
 
+This page is for developers building AI agents on LangChain, LlamaIndex or the Vercel AI SDK. At the end you will have Vaquill search tools an agent can call, with a spend cap.
+
 Three packages wrap the SDKs as tools for agent frameworks: LangChain, LlamaIndex and the Vercel AI SDK.
-Each tool calls the same Data API endpoints, spends the same credits, and has a spend cap.
+Each tool calls the same Data API endpoints, spends the same [credits](/api-guide/authentication), and has a spend cap.
 
 | Package | Framework | Install | Status |
 | --- | --- | --- | --- |
@@ -31,7 +33,7 @@ An agent can call tools many times in a loop, so set a spend cap in each framewo
 ## LangChain
 
 `langchain-vaquill` provides a toolkit, a retriever and LangGraph-compatible tools.
-It gives an agent search, citation resolution, section text, amendment history, cited-by, definitions and session laws.
+It gives an agent search, citation resolution, section text, amendment history, cited-by, definitions and [session laws](/api-guide/session-laws).
 
 ### Install
 
@@ -102,7 +104,7 @@ A call that could push the total past `max_credits` is refused before any reques
 
 Tools raise `ToolException` with an instruction for the model.
 Out of credits or a bad key means stop. Rate limited means wait and retry once. Not found means resolve the citation first. Bad arguments mean fix and call again. A reached spend cap means answer with what you have.
-Retries and idempotency come from the [Python SDK](/api-guide/sdks/python).
+Retries and [idempotency](/api-guide/errors) come from the [Python SDK](/api-guide/sdks/python).
 Pass your own `client=` or `async_client=` (a `vaquill.Vaquill` or `vaquill.AsyncVaquill`) to tune them.
 
 ## LlamaIndex
@@ -297,7 +299,7 @@ Retries and idempotency come from the [TypeScript SDK](/api-guide/sdks/typescrip
   `kind` is one of `spend_limit`, `insufficient_credits`, `authentication`, `permission_denied`, `not_found`, `invalid_request`, `rate_limited`, `daily_cap`, `server_error`, `timeout`, `connection`, `bad_response`, `error` or `unexpected`.
 
   Only an abort (the AI SDK's `abortSignal`) is rethrown, so cancelling a request stops the loop.
-  A result larger than `maxResultChars` is replaced by `{ ok: true, truncated: true, preview, note }`. Credits are still spent, so ask for a `pinpoint` subsection or a narrower search.
+  A result larger than `maxResultChars` is replaced by `{ ok: true, truncated: true, preview, note }`. Credits are still spent, so ask for a [`pinpoint`](/api-guide/concepts/pinpoints) subsection or a narrower search.
 </Accordion>
 
 ## Webhooks and versioning
@@ -305,3 +307,20 @@ Retries and idempotency come from the [TypeScript SDK](/api-guide/sdks/typescrip
 The integrations do not receive webhooks. To verify a law change delivery, use the webhook helpers of the [Python](/api-guide/sdks/python) or [TypeScript](/api-guide/sdks/typescript) SDK.
 Pagination and batch helpers are not exposed as tools. Use the SDK for those.
 `langchain-vaquill` and `llama-index-tools-vaquill` are at 0.1.0, so the API may change in minor versions before 1.0.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
+    The client the Python integrations are built on
+  </Card>
+  <Card title="TypeScript SDK" icon="js" href="/api-guide/sdks/typescript">
+    The client the Vercel AI tools are built on
+  </Card>
+  <Card title="Ground an LLM" icon="book-open" href="/api-guide/recipes/rag-grounding">
+    A step by step retrieval recipe with cited answers
+  </Card>
+  <Card title="SDKs overview" icon="book" href="/api-guide/sdks/overview">
+    Credit rules and the spend guard
+  </Card>
+</CardGroup>

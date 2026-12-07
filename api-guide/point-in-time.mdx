@@ -3,17 +3,21 @@ title: "Point-in-time law"
 description: "Get the text of a US provision as it read on a past date."
 ---
 
-Ask what a provision said on a date, not just what it says now.
+Statutes and rules change.
+Point-in-time law lets you ask what a provision said on a past date as well as what it says today.
+Use it when the question is dated: what an employer's duty was on the day of the conduct, or which version of a rule a 2019 contract incorporated.
+
+Add `asOf=YYYY-MM-DD` to the section body call (`GET /us/statutes/section/{actId}/body`).
+It is billed as an ordinary body fetch.
+
+<Accordion title="Example: an Idaho rule as it read on June 1, 2026">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_ID_IDAPA_16_03_21_010/body?asOf=2026-06-01" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-`asOf=YYYY-MM-DD` on `GET /us/statutes/section/{actId}/body` returns the section's text as it stood on that date.
-It is billed as an ordinary body fetch.
-
-Use it when the question is dated. Examples: what an employer's duty was on the day of the conduct, or which version of a rule a 2019 contract incorporated.
+</Accordion>
 
 ## Choosing the right tool
 
@@ -29,6 +33,7 @@ Use it when the question is dated. Examples: what an employer's duty was on the 
 
 Every answer carries an `asOf` block.
 Read `engine` first, then `source`. Two mechanisms answer the same parameter, and one of them is an estimate.
+In plain words: where a publisher issues dated editions, you get the edition in force on your date. Everywhere else we rebuild the earlier text from changes we observed, and say so.
 
 | `engine` | `source` | What you get | Charged |
 |---|---|---|---|
@@ -61,21 +66,20 @@ On `stored_edition` with `source: "unavailable"`, `existed` is always `false`. R
 To see the event behind a `reconstructed` answer, call [`GET /us/statutes/section/{actId}/changes`](/api-guide/concepts/section-intelligence) with `sinceId` set one below `basisChangeId` and `order=asc`.
 
 <Warning>
-  On `observed_change`, `isBounded: true` means we saw no change affecting that date. It does not mean there was none.
-  The text is our best reconstruction, not a verified historical text.
+  On `observed_change`, `isBounded: true` means we saw no change affecting that date, and there may still have been one.
+  The text is our best reconstruction and is unverified.
   Show this to your readers.
 </Warning>
 
 ## How each corpus answers
 
-Where the publisher issues dated editions, `asOf` returns the edition in force on your date.
-Everywhere else it rebuilds the earlier text from changes we observed.
+Each [corpus type](/api-guide/concepts/corpus-types) answers in one of the two ways above.
 
 | Corpus | How | Point-in-time behavior |
 |---|---|---|
 | `CFR_ANNUAL` | Edition | 31 annual editions, 1996-2026, all 49 titles. |
-| `USC` | Edition | Two editions: one current through 2025-01-06 (served only for that date) and the current release point, which governs from 2026-09-02. Other dates return no text. |
-| `FEDERAL_RULES` | Edition | Past texts of the Federal Rules, back to 1998-01-26. Pass the rule's current `actId`. |
+| `USC` | Edition | Two editions: one current through January 6, 2025 (served only for that date) and the current release point, which governs from September 2, 2026. Other dates return no text. |
+| `FEDERAL_RULES` | Edition | Past texts of the Federal Rules, back to January 26, 1998. Pass the rule's current `actId`. |
 | `copyright_compendium` | Edition | Three releases (2014, 2017, 2021). |
 | `ofac_faq` | Separate document | Prior FAQ versions are separate documents with `actStatus: "superseded"`. |
 | `whd_opinion_letter` | Separate document | Withdrawn and superseded letters stay retrievable under their own `act_id`. |
@@ -84,7 +88,7 @@ Everywhere else it rebuilds the earlier text from changes we observed.
 Where history is a separate document, you retrieve it by citation instead of by date.
 
 <Accordion title="Federal Rules edge cases">
-A date before 1998-01-26 returns `source: "unavailable"`, `available: false` and `plain: null`. The call is not charged.
+A date before January 26, 1998 returns `source: "unavailable"`, `available: false` and `plain: null`. The call is not charged.
 A proposed amendment (`FEDERAL_RULES_PROPOSED`) asked with `asOf` is refused, because it is not law on any date.
 A date before a rule existed, or after it was deleted and before its number was reused, answers that it did not exist.
 Past texts are also citable under `corpusType=FEDERAL_RULES_ANNUAL`. That corpus is opt-in and is never part of an unscoped search.
@@ -92,8 +96,9 @@ Past texts are also citable under `corpusType=FEDERAL_RULES_ANNUAL`. That corpus
 
 ## Worked example
 
-The request at the top of this page asks what an Idaho rule said on 1 June 2026.
-The response:
+<Accordion title="Response for the Idaho request above (reconstructed text)">
+
+The request asks what an Idaho rule said on June 1, 2026.
 
 ```json
 {
@@ -114,9 +119,11 @@ The response:
 }
 ```
 
-`isBounded` is true here because 2026-06-01 is before `observedFrom`.
+`isBounded` is true here because June 1, 2026 is before `observedFrom`.
 
-<Accordion title="A date no held edition covers">
+</Accordion>
+
+<Accordion title="Response for a date no held edition covers">
 A U.S. Code date that no held edition covers returns no text and no charge:
 
 ```json
@@ -138,5 +145,17 @@ A U.S. Code date that no held edition covers returns no text and no charge:
 
 ## Related
 
-- Time and versions: this page covers past text, [Amendment history](/api-guide/concepts/amendment-history) covers when a section changed, and [Status and currency](/api-guide/concepts/status-and-currency) covers whether it is still law.
-- [Federal coverage](/api-guide/coverage/federal) shows which corpora hold editions, and how far back each one reaches.
+<CardGroup cols={2}>
+  <Card title="Amendment history" href="/api-guide/concepts/amendment-history">
+    When a section changed.
+  </Card>
+  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
+    Whether a section is still law.
+  </Card>
+  <Card title="Federal coverage" href="/api-guide/coverage/federal">
+    Which corpora hold editions, and how far back each reaches.
+  </Card>
+  <Card title="Law change alerts" href="/api-guide/alerts">
+    Get told when a section changes.
+  </Card>
+</CardGroup>

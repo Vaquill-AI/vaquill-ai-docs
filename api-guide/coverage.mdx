@@ -1,159 +1,157 @@
 ---
 title: "Coverage"
-description: "The US case law, statutes and regulations the Vaquill API covers, with counts and how often sources are updated"
+description: "What US law Vaquill holds: case law, federal and state law, bills, registers, legislative history and local law, with counts"
 ---
 
 import GoodLawUnknown from '/snippets/good-law-unknown.mdx';
 
-- **Case law:** 20M+ cases and 20M+ opinions from 2,400+ courts and bodies.
-- **Statutes, regulations and other law:** 7M+ sections across federal law and all 56 states and territories.
+Vaquill holds US law from every level of government: court decisions, federal and state statutes and regulations, bills, rulemaking notices, legislative history and city and county codes.
+All of it comes from official publishers and is searchable by meaning and by keyword.
+This page shows what is held and where to read more about each kind.
 
-Counts grow over time. For current section numbers, call the statutes coverage endpoint. It is free.
-For current case law numbers, see [Case law coverage](/api-guide/coverage/case-law).
+<Columns cols={3}>
+  <Card title="20M+ court cases" icon="scale-balanced" href="/api-guide/coverage/case-law">
+    From 2,400+ federal, state, territorial, tribal and military courts and bodies.
+  </Card>
+  <Card title="7.4M+ sections of law" icon="book" href="#sections-by-corpus">
+    Federal and state statutes, regulations, constitutions and court rules, for all 56 states and territories.
+  </Card>
+  <Card title="4.0M+ bills" icon="file-signature" href="/api-guide/bills">
+    From Congress and 55 state and territorial legislatures, with text and recorded votes.
+  </Card>
+  <Card title="1.8M+ register notices" icon="newspaper" href="/api-guide/registers">
+    Proposed, adopted and emergency state rules from 55 official state registers.
+  </Card>
+  <Card title="1.1M+ legislative history documents" icon="landmark" href="/api-guide/legislative-history">
+    The Congressional Record back to 1789, committee reports and research reports.
+  </Card>
+  <Card title="800K+ local law sections" icon="city" href="/api-guide/local-law">
+    City and county codes and charters for 1,400+ places.
+  </Card>
+</Columns>
+
+Figures are as of December 7, 2026, and they grow every week.
+The live numbers are always available from the free coverage check described [below](#check-coverage-yourself).
+
+## Find what you need
+
+| Kind of law | What it is | Where to read more |
+|---|---|---|
+| Case law | Court opinions, dockets and judges | [Case law coverage](/api-guide/coverage/case-law) |
+| Federal law | The US Code, the CFR, the Federal Register, Statutes at Large, federal court rules and agency decisions | [Federal coverage](/api-guide/coverage/federal) |
+| State and territory law | Statutes, regulations, constitutions, court rules and attorney general opinions for the 50 states, DC and five territories | [State coverage](/api-guide/coverage/states) |
+| Federal agency guidance | Guidance documents, manuals and bulletins from 130+ named federal sources | [Agency guidance](/api-guide/coverage/agency-guidance) |
+| Treaties | US treaties and tax treaties | [Treaty coverage](/api-guide/coverage/treaties) |
+| Other sources | Governor executive orders, licensing board orders, ethics and discipline decisions, jury instructions, court forms and military justice | [Long-tail sources](/api-guide/coverage/long-tail-sources) |
+| Bills | Proposals before Congress and the state legislatures, with status, sponsors and votes | [Legislative bills](/api-guide/bills) |
+| Session laws | The acts each state legislature passed, as enacted, before they are sorted into the code | [State session laws](/api-guide/session-laws) |
+| Legislative history | Floor debates, committee reports and research reports that explain why Congress passed a law | [Legislative history](/api-guide/legislative-history) |
+| Federal rulemaking | Federal rule dockets, public comments and the regulatory agenda | [Federal rulemaking](/api-guide/rulemaking) |
+| State registers | Rule notices that state agencies publish before a rule enters the administrative code | [State registers](/api-guide/registers) |
+| Local law | Municipal and county codes, charters and ordinances | [Local law](/api-guide/local-law) |
+
+Case law, bills, session laws, legislative history, rulemaking, state registers and local law each have their own search.
+Everything else is in one statute search, where you pick the body of law with a filter ([`corpusType`](/api-guide/concepts/corpus-types)).
+
+## Sections by corpus
+
+These are the bodies of law in the statute search, with the filter value developers pass to reach each one.
+Counts as of December 7, 2026.
+
+| Body of law | Jurisdictions | Sections | Filter (`corpusType`) | Updated |
+|---|---|---:|---|---|
+| State statutes | 56 | 2,383,439 | `STATE` | Monthly. Quarterly for AR, GA, TN and VI |
+| State regulations | 56 | 1,534,457 | `REGULATION` | Monthly |
+| State court rules | 56 | 88,430 | `STATE_RULES` | Monthly |
+| State constitutions | 53 | 16,083 | `STATE_CONSTITUTION` | Monthly |
+| State attorney general opinions | 46 | 110,383 | `STATE_AG_OPINION` | Monthly, new opinions only |
+| State agency guidance | 51 | 13,847 | `STATE_AGENCY_GUIDANCE` | Monthly |
+| Federal law, all corpora | Federal | 2.2M+ | See [Federal coverage](/api-guide/coverage/federal) | Daily to weekly |
+
+The 56 jurisdictions are the 50 states, DC, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
+Statutes, regulations and court rules cover all 56.
+Constitutions cover 53.
+
+Attorney general opinions explain how a state's top lawyer reads the law.
+They are persuasive, not binding.
+
+<GoodLawUnknown />
+
+## Not covered yet
+
+- Earlier years for some state codes and registers. How far back each one goes is on its own page.
+- Hearing transcripts, presidential documents and state bill analyses in legislative history.
+- Utility commission orders and uniform acts.
+
+The [roadmap](/api-guide/roadmap) lists what is coming next.
+
+## How fresh is it
+
+Each source is checked on a schedule set by how often its publisher changes it.
+Federal sources update daily to weekly, state codes monthly, and bills every hour while legislatures are in session.
+Colorado publishes its code once a year, so its text changes only when a new edition appears.
+
+<AccordionGroup>
+<Accordion title="Check how fresh one source is">
+
+`GET /boards` is free and returns `lastRetrievedAt` and `cadence` for every source.
+Compare the two to see how recently a source was read.
+`GET /us/statutes/coverage` reports what each corpus is current through, in the publisher's own words.
+
+Arkansas, Georgia, Tennessee and the US Virgin Islands report `cadence: "quarterly"`.
+Delaware, Hawaii, Mississippi, New Mexico and Utah do not appear on `GET /boards`; read their currency from `GET /us/statutes/coverage`.
+See [Law change alerts](/api-guide/alerts) for `GET /boards`.
+
+</Accordion>
+</AccordionGroup>
+
+## Check coverage yourself
+
+Three coverage checks are free and return the live numbers behind this page.
+The code behind the corpus is open source at [Vaquill-AI/open-us-law](https://github.com/Vaquill-AI/open-us-law).
+
+<AccordionGroup>
+<Accordion title="Example: sections by jurisdiction and corpus">
+
+Returns every jurisdiction with its section counts by `corpusType`, its session laws and, when bill figures can be read, a `bills` block.
 
 ```bash
 curl https://api.vaquill.ai/api/v1/us/statutes/coverage \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-<CardGroup cols={3}>
-  <Card title="Case law" href="/api-guide/coverage/case-law">
-    **20M+ cases and 20M+ opinions** from federal, state, territorial, tribal and military courts, agencies and attorneys general.
-  </Card>
-  <Card title="Federal" href="/api-guide/coverage/federal">
-    **1.5M+ sections**, 16 corpora.
-    US Code, CFR, Statutes at Large, Federal Register, adjudications and federal court rules.
-  </Card>
-  <Card title="States and territories" href="/api-guide/coverage/states">
-    **4.5M+ sections** across 56 jurisdictions.
-    Statutes, regulations, constitutions, court rules, state registers, state agency guidance and AG opinions.
-  </Card>
-  <Card title="Agency guidance" href="/api-guide/coverage/agency-guidance">
-    **130+ named federal sources**, each filterable with `source`.
-  </Card>
-  <Card title="State session laws" href="/api-guide/session-laws">
-    Session laws for the 50 states, DC and Puerto Rico, as enacted. How far back they go varies by state.
-  </Card>
-  <Card title="Legislative bills" href="/api-guide/coverage/bills">
-    **4.0M+ bills** from Congress, the 50 states, DC and four territories, with text, status, sponsors and votes.
-  </Card>
-</CardGroup>
+</Accordion>
+<Accordion title="Example: state registers by jurisdiction">
 
-## Case law
+```bash
+curl https://api.vaquill.ai/api/v1/us/registers/coverage \
+  -H "Authorization: Bearer vq_key_..."
+```
 
-US case law has **20M+ cases and 20M+ opinions** from 2,400+ courts and bodies, with records for 16,000+ judges, as of November 26, 2026.
-It has its own endpoints and is not part of the section totals on this page.
-See [Case law coverage](/api-guide/coverage/case-law) for counts by court, court codes, citation formats and what is not held yet.
+</Accordion>
+<Accordion title="Example: legislative history sources">
 
-## Sections by corpus
+```bash
+curl https://api.vaquill.ai/api/v1/us/legislative-history/sources \
+  -H "Authorization: Bearer vq_key_..."
+```
 
-Counts as of **2026-11-07**, with state statute and regulation totals matching the [state matrix](/api-guide/coverage/states).
-They do not include the federal agency guidance, adjudication and notice sources [added on 2026-11-28](/api-guide/changelog).
-
-| Corpus | Jurisdictions | Sections | `corpusType` | Refresh |
-|---|---|---:|---|---|
-| State statutes | 56 | 2,644,058 | `STATE` | Monthly, quarterly for AR, GA, TN and VI |
-| State regulations | 56 | 1,524,816 | `REGULATION` | Monthly |
-| State court rules | 56 | 69,931 | `STATE_RULES` | Monthly |
-| State constitutions | 53 | 13,057 | `STATE_CONSTITUTION` | Monthly |
-| State registers (notices, not codified law) | 24 | 153,850 | `STATE_REGISTER` | Varies |
-| State agency guidance | 49 | 13,402 | `STATE_AGENCY_GUIDANCE` | Monthly |
-| State AG opinions | 45 | 109,438 | `STATE_AG_OPINION` | Monthly, new opinions only |
-| Federal, 16 corpora | Federal | 1,534,416 | See [Federal](/api-guide/coverage/federal) and [Treaties](/api-guide/coverage/treaties) | Daily to weekly |
-| [State session laws](/api-guide/session-laws) | 52 | See the endpoint | Own endpoints | Varies |
-
-The 56 jurisdictions are the 50 states, DC, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
-All 56 carry statutes, regulations and court rules. 53 carry constitutions.
-Session laws cover the 50 states, DC, Puerto Rico, Guam and the Northern Mariana Islands.
-Many states have sessions from before 1975.
-
-Every section is searchable by meaning and by keyword. Many are also available as HTML, PDF, XML, plain text or DOCX.
-
-## Federal
-
-Federal law has 16 corpus types, from the US Code, the CFR and the Federal Register to agency guidance, adjudications, the Federal Rules and treaties.
-The [federal page](/api-guide/coverage/federal) lists each one. [Treaty coverage](/api-guide/coverage/treaties) covers the two treaty tokens.
-Bill text of the 119th Congress is available as the opt-in `FEDERAL_BILL` token and is not part of any total.
-More district and bankruptcy court local rules are being added under `FEDERAL_LOCAL_RULES`. See the [roadmap](/api-guide/roadmap).
-
-Agency guidance has **130+ named sources** under `corpusType=AGENCY_GUIDANCE`. Narrow it with `source`.
-See the [source registry](/api-guide/coverage/agency-guidance).
-
-## State corpora
-
-Per-jurisdiction counts for all 56 are in the [matrix](/api-guide/coverage/states).
-
-### Being added
-
-Four state categories are being added: jury instructions (`JURY_INSTRUCTION`), ethics opinions (`ETHICS_OPINION`), state executive orders (`STATE_EXECUTIVE_ORDER`) and municipal codes (`MUNICIPAL_CODE`).
-They are not in the counts on this page, and a search on one of these tokens can return no results until its data is loaded.
-More county and local court rules, state session laws, register notices and attorney general opinions are also being added.
-See the [roadmap](/api-guide/roadmap) for status.
-
-{/* DRAFT 2026-12-07: pointer to the long-tail page. Not live until approved. */}
-Four more bodies of material, governor executive orders, ethics and discipline decisions, utility commission orders and licensing board actions, are listed with military justice, jury instructions, court forms and uniform acts on [long-tail source coverage](/api-guide/coverage/long-tail-sources).
-
-### State administrative registers
-
-`corpusType=STATE_REGISTER` holds notices a state printed in its official register: proposed, adopted and emergency rules.
-It is not codified law and is served with `goodLawStatus: "unknown"`.
-See [per-jurisdiction counts](/api-guide/coverage/states#state-administrative-registers).
-
-### State agency guidance
-
-State regulatory guidance that interprets state law, mostly insurance-regulator bulletins.
-Query it with `corpusType=STATE_AGENCY_GUIDANCE` and `state`.
-See [per-state sources](/api-guide/coverage/states#state-agency-guidance).
-
-### State attorney general opinions
-
-Formal written opinions of a state Attorney General on that state's statutes, constitution and regulations.
-Query them with `corpusType=STATE_AG_OPINION` and `state`. 45 jurisdictions are live.
-
-<Warning>
-  **AG opinions are persuasive authority, not binding law.**
-
-  <GoodLawUnknown />
-
-  See [Status and currency](/api-guide/concepts/status-and-currency).
-</Warning>
-
-Per-state counts are on [state coverage](/api-guide/coverage/states#state-attorney-general-opinions).
-
-## Refresh cadence
-
-The Refresh column above shows how often each corpus is updated from its official source.
-For the age of any single source, call [`GET /boards`](/api-guide/alerts). It is free and returns `lastRetrievedAt` and `cadence` per source.
-`GET /us/statutes/coverage` reports what each corpus is *current through*, in the publisher's own words.
-
-### Which statute cadence applies where
-
-Compare `lastRetrievedAt` with `cadence` on `GET /boards` to see how recently a source was updated.
-
-- 46 jurisdictions report `cadence: "monthly"`.
-- Arkansas, Georgia, Tennessee and the US Virgin Islands report `cadence: "quarterly"`.
-- Delaware, Hawaii, Mississippi, New Mexico and Utah are covered but do not appear on `GET /boards`. Read their currency from `GET /us/statutes/coverage`.
-- Colorado publishes once a year, so its text changes only when a new edition appears.
+</Accordion>
+</AccordionGroup>
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
-    Every `corpusType` token, and how `source` and `state` combine with it.
+    Every `corpusType` value, and how `source` and `state` combine with it.
   </Card>
   <Card title="Point-in-time law" href="/api-guide/point-in-time">
-    Ask what any corpus said on a past date.
-  </Card>
-  <Card title="Coverage monitoring" href="/api-guide/recipes/coverage-monitoring">
-    Track new corpora and changed sections.
+    Ask what the law said on a past date.
   </Card>
   <Card title="Law change alerts" href="/api-guide/alerts">
-    Get pushed a change instead of polling for one.
+    Get told when a law you follow changes.
   </Card>
   <Card title="Roadmap" href="/api-guide/roadmap">
-    Corpora that are planned but not yet served.
-  </Card>
-  <Card title="Open source: Vaquill-AI/open-us-law" href="https://github.com/Vaquill-AI/open-us-law">
-    The open source code behind this corpus.
+    What is planned but not served yet.
   </Card>
 </CardGroup>

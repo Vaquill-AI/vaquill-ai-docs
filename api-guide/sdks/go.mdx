@@ -8,7 +8,9 @@ import IdempotencyKeys from '/snippets/idempotency-keys.mdx';
 
 {/* Every sample on this page is copied from go/README.md of vaquill-sdks. */}
 
-The Go client covers the statutes, session law, watch, board, credit and pricing operations of the US Data API and behaves like the [Python SDK](/api-guide/sdks/python).
+This page is for developers who want to call Vaquill from Go. At the end you will have made a first call and know how errors, retries, spend limits and paging work.
+
+The Go client covers the statutes, [session law](/api-guide/session-laws), watch, board, credit and pricing operations of the US Data API and behaves like the [Python SDK](/api-guide/sdks/python).
 Version 0.1.0 has no case law methods. Call [case law endpoints](/api-guide/case-law) with `client.Raw`.
 For shared options and the operations without a method yet, see the [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits).
 
@@ -26,7 +28,19 @@ import vaquill "github.com/Vaquill-AI/vaquill-sdks/go"
 
 Source: [`Vaquill-AI/vaquill-sdks`, `go/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/go) on GitHub.
 
-## Quickstart
+## Authenticate
+
+Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. Keys start with `vq_key_`.
+Set it as an environment variable. The client reads it, and requests go to `https://api.vaquill.ai/api/v1`.
+
+```bash
+export VAQUILL_API_KEY="vq_key_..."
+```
+
+The client also accepts the key as an option in code. See the options below.
+See [Authentication](/api-guide/authentication) for key handling.
+
+## First call
 
 ```go
 client, err := vaquill.NewClient() // reads VAQUILL_API_KEY
@@ -61,8 +75,7 @@ fmt.Println(info.StatusCode, info.RequestID, info.CreditsChargedThisCall(), info
 `CreditsChargedThisCall` is zero on an idempotent replay.
 `client.Raw` sends any request and returns the undecoded body.
 
-## Errors
-
+## Errors and retries
 All SDK errors implement `vaquill.Error`.
 HTTP failures are typed per status and per machine `code`. Every one unwraps to `*vaquill.APIError`, which carries `StatusCode`, `Code`, `RequestID`, `Retryable`, `RetryAfterSeconds`, `Errors`, `Body` and `Headers`.
 
@@ -81,7 +94,7 @@ Other types: `ConnectionError`, `TimeoutError`, `ResponseParseError` (a malforme
 A 422 message lists the first validation reasons.
 `IdempotencyKeyReused` is also an unprocessable-entity error, and `IdempotencyInProgress` is also a conflict.
 
-## Retries and idempotency
+### Retries and idempotency
 
 <RetryRules />
 
@@ -100,18 +113,10 @@ client.Statutes.Search(ctx, req, vaquill.WithIdempotencyKey("report-2026-10-29-s
 ```
 
 Keys must be 16 to 255 visible ASCII characters.
+The [error guide](/api-guide/errors) describes idempotency on the server side.
 `ResponseInfo.IdempotentReplayed` is true when the server replayed a stored response and charged nothing new.
 
-## Spend guard
-
-```go
-client, _ := vaquill.NewClient(vaquill.WithMaxCredits(25))
-```
-
-Once the cap is reached, the next charged call fails with `*vaquill.SpendGuardError` without sending a request.
-`client.CreditsSpent()` reads the running total. See [the spend guard](/api-guide/sdks/overview#spend-guard).
-
-## Pagination and batch helpers
+## Pagination
 
 Paginated endpoints return a `*Paginator[T]` built on `iter.Seq2`.
 
@@ -130,7 +135,7 @@ fmt.Println(pager.Truncated(), pager.Stuck())
 `Pages()` yields whole pages and `Collect()` returns a slice.
 
 <Warning>
-  Charged endpoints spend credits on every page. Always set `WithMaxPages` or `WithMaxItems`.
+  Charged endpoints spend [credits](/api-guide/authentication) on every page. Always set `WithMaxPages` or `WithMaxItems`.
 </Warning>
 
 `Truncated` is true when a limit stopped the walk early. `Stuck` is true when the server repeated its offset or cursor, and the SDK stopped.
@@ -145,7 +150,18 @@ Batch helpers split large inputs, remove duplicates and derive a per-chunk idemp
 | `Statutes.GetSectionsAll` | 50 |
 | `SessionLaws.GetBatchAll` | 200 |
 
-## Webhooks
+## Reference
+
+### Spend guard
+
+```go
+client, _ := vaquill.NewClient(vaquill.WithMaxCredits(25))
+```
+
+Once the cap is reached, the next charged call fails with `*vaquill.SpendGuardError` without sending a request.
+`client.CreditsSpent()` reads the running total. See [the spend guard](/api-guide/sdks/overview#spend-guard).
+
+### Webhooks
 
 Deliveries follow the Standard Webhooks scheme. Verify the raw request body, never a re-encoded one.
 
@@ -166,8 +182,25 @@ The default timestamp tolerance is 5 minutes (`WithWebhookTolerance`).
 
 See [Alerts](/api-guide/alerts) for the payload and delivery behavior.
 
-## Versioning
+### Versioning
 
 The SDK follows semantic versioning, and `vaquill.Version` holds the version. The released version is in the [SDKs overview](/api-guide/sdks/overview) table.
 While the major version is 0, minor releases may change the API.
 `vaquill.Operations` lists every operation with its method, path and whether it is charged.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="SDKs overview" icon="book" href="/api-guide/sdks/overview">
+    Options, credit rules and spend guard shared by every client
+  </Card>
+  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
+    The reference client, with async support
+  </Card>
+  <Card title="Framework integrations" icon="plug" href="/api-guide/sdks/integrations">
+    Tools for LangChain, LlamaIndex and the Vercel AI SDK
+  </Card>
+  <Card title="Alerts" icon="bell" href="/api-guide/alerts">
+    Verify webhook deliveries in your handler
+  </Card>
+</CardGroup>

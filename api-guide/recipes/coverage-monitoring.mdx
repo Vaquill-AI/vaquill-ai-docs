@@ -5,7 +5,14 @@ description: "Poll changedSince for sections that moved since your last sync, an
 
 import FreeRateLimited from '/snippets/free-rate-limited.mdx';
 
-Find out when the law you depend on changes, and when a state or agency gains coverage.
+## What you will build
+
+You will build a job that tells you when the law you rely on changes, and when a state or agency gains coverage. A compliance team gets a short list of what moved since the last run.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- Python 3 with `requests`, and somewhere to store the date of your last run.
 
 | Question | Use |
 |---|---|
@@ -13,14 +20,16 @@ Find out when the law you depend on changes, and when a state or agency gains co
 | Did a jurisdiction gain a whole new corpus? | Snapshot and diff `GET /us/statutes/coverage` |
 | Tell me the moment one specific section changes | [Law Change Alerts](/api-guide/alerts), webhook or email, no polling |
 
-## The sync filter: `changedSince`
+<Steps>
+
+<Step title="Find sections that changed since your last run">
 
 `changedSince` takes a `YYYY-MM-DD` date and limits a search to sections that changed since then.
 
 <CodeGroup>
 ```bash cURL
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
-  -H "Authorization: Bearer vq_key_..." \
+  -H "Authorization: Bearer $VAQUILL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"query": "data breach notification", "corpusType": "STATE", "state": ["ca", "ny", "tx"], "changedSince": "2026-08-01", "limit": 50, "fields": ["title", "state", "lastAmendedDate", "actStatus"]}'
 ```
@@ -30,10 +39,9 @@ import requests
 
 BASE_URL = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {
-    "Authorization": "Bearer vq_key_...",
+    "Authorization": "Bearer $VAQUILL_API_KEY",
     "Content-Type": "application/json",
 }
-
 
 def changed_since(query: str, since: str, **scope) -> list[dict]:
     """Sections matching `query` that we observed change on or after `since`."""
@@ -61,7 +69,7 @@ def changed_since(query: str, since: str, **scope) -> list[dict]:
 
 Read a hit's history with `GET /us/statutes/section/{actId}/changes` to see what moved.
 
-A `422` means the window is too broad. Use a later date, `corpusType` or `state` (see [Errors](/api-guide/errors)).
+A `422` means the window is too broad. Use a later date, [`corpusType`](/api-guide/concepts/corpus-types) or `state` (see [Errors](/api-guide/errors)).
 
 <Accordion title="How changedSince behaves">
 
@@ -88,7 +96,6 @@ TOPICS = [
     {"query": "hazard communication standard", "corpusType": "CFR"},
 ]
 
-
 def run(since: str) -> None:
     for topic in TOPICS:
         scope = {k: v for k, v in topic.items() if k != "query"}
@@ -100,13 +107,14 @@ def run(since: str) -> None:
         for h in hits:
             print(f"  {h['citation']}  {h.get('lastAmendedDate') or ''}")
 
-
 if __name__ == "__main__":
     # Overlap the window by a day so a run that fails cannot open a gap.
     run(since=(date.today() - timedelta(days=2)).isoformat())
 ```
 
-## The other question: a jurisdiction gaining a new corpus
+</Step>
+
+<Step title="Detect a jurisdiction gaining a new corpus">
 
 `changedSince` cannot show that a state you do not yet query has gained regulations.
 To catch that, snapshot `GET /us/statutes/coverage` on a schedule and diff the snapshots.
@@ -128,7 +136,6 @@ def fetch_coverage() -> dict:
     resp.raise_for_status()
     return resp.json()["data"]
 
-
 def to_snapshot(coverage_data: dict) -> dict:
     """Flatten coverage into {code: {corpusToken: count}}."""
     return {
@@ -149,7 +156,6 @@ from pathlib import Path
 
 SNAPSHOT_DIR = Path("coverage_snapshots")
 
-
 def save_snapshot(snapshot: dict) -> Path:
     SNAPSHOT_DIR.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -157,11 +163,9 @@ def save_snapshot(snapshot: dict) -> Path:
     path.write_text(json.dumps(snapshot, indent=2, sort_keys=True))
     return path
 
-
 def load_latest_snapshot() -> dict | None:
     files = sorted(SNAPSHOT_DIR.glob("coverage-*.json"))
     return json.loads(files[-1].read_text()) if files else None
-
 
 def diff_snapshots(old: dict, new: dict) -> list[str]:
     changes: list[str] = []
@@ -196,8 +200,20 @@ Example output when a state gained regulations (counts are placeholders):
   Use `changedSince` to find what changed.
 </Warning>
 
-## Related
+</Step>
 
-- [Law Change Alerts](/api-guide/alerts): section-level change notifications with a webhook or email, no polling.
-- [Coverage matrix](/api-guide/coverage): the human-readable jurisdiction and corpus matrix.
-- [Enrich a citation database](/api-guide/recipes/citation-enrichment): attach canonical citations, excerpts and source links to a batch of rows.
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Law change alerts" href="/api-guide/alerts">
+    Section-level change notifications by webhook or email, no polling
+  </Card>
+  <Card title="Coverage matrix" href="/api-guide/coverage">
+    The jurisdiction and corpus matrix in plain words
+  </Card>
+  <Card title="Enrich a citation database" href="/api-guide/recipes/citation-enrichment">
+    Attach canonical citations, excerpts and source links to a batch of rows
+  </Card>
+</CardGroup>

@@ -10,7 +10,9 @@ import ChargedCallRule from '/snippets/charged-call-rule.mdx';
 
 {/* Every sample on this page is copied from java/README.md of vaquill-sdks. */}
 
-The Java client covers the statutes, session law, watch, board, credit and pricing operations of the US Data API and behaves like the [Python SDK](/api-guide/sdks/python).
+This page is for developers who want to call Vaquill from Java. At the end you will have made a first call and know how errors, retries, spend limits and paging work.
+
+The Java client covers the statutes, [session law](/api-guide/session-laws), watch, board, credit and pricing operations of the US Data API and behaves like the [Python SDK](/api-guide/sdks/python).
 It needs Java 11 or newer.
 Every call has a blocking form, a `...WithResponse` form (status, headers, request id, credits) and a `...Async` form.
 For shared options and the operations without a method yet, see the [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits).
@@ -59,7 +61,19 @@ mvn verify
 
 Source: [`Vaquill-AI/vaquill-sdks`, `java/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/java) on GitHub.
 
-## Quickstart
+## Authenticate
+
+Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. Keys start with `vq_key_`.
+Set it as an environment variable. The client reads it, and requests go to `https://api.vaquill.ai/api/v1`.
+
+```bash
+export VAQUILL_API_KEY="vq_key_..."
+```
+
+The client also accepts the key as an option in code. See the options below.
+See [Authentication](/api-guide/authentication) for key handling.
+
+## First call
 
 ```java
 import ai.vaquill.sdk.Vaquill;
@@ -112,8 +126,7 @@ CompletableFuture<StatuteCountResponse> f = client.statutes().countAsync(request
 
 Async calls use the same retries and spend guard as blocking calls.
 
-## Errors
-
+## Errors and retries
 Every failure is an unchecked `VaquillException`.
 
 ```
@@ -152,7 +165,7 @@ try {
 }
 ```
 
-## Retries and idempotency
+### Retries and idempotency
 
 <RetryRules />
 
@@ -170,16 +183,7 @@ The SDK generates a key for every charged POST unless you pass your own with `Re
 A key must be 16 to 255 visible ASCII characters.
 `Response.isIdempotentReplayed()` is true when the server answered from a stored result. A replay counts as 0 credits against the spend guard.
 
-## Spend guard
-
-```java
-Vaquill client = Vaquill.builder().maxCredits(50).build();
-```
-
-When the total has reached the cap, the next charged call raises `SpendGuardExceededException` and is never sent.
-`client.getCreditsSpent()` returns the total. Free endpoints are never blocked. See [the spend guard](/api-guide/sdks/overview#spend-guard).
-
-## Pagination and batch helpers
+## Pagination
 
 Every paginated endpoint has an `iter...` method returning a `Paginator<T>`.
 
@@ -194,7 +198,7 @@ client.statutes().iterSearch(request).toListAsync();
 ```
 
 <Warning>
-  Charged pages spend credits and count against the spend guard like any other call. Set `maxPages` or `maxItems`.
+  Charged pages spend [credits](/api-guide/authentication) and count against the spend guard like any other call. Set `maxPages` or `maxItems`.
 </Warning>
 
 - `maxPages(n)` and `maxItems(n)` must be set before iteration starts. `isTruncated()` is true when a limit stopped the walk.
@@ -204,7 +208,7 @@ client.statutes().iterSearch(request).toListAsync();
 
 Available: `statutes().iterSearch / iterDivisions / iterSectionChanges`, `sessionLaws().iterSearch / iterList / iterChanges / iterBody`, `watches().iterList / iterChanges`, `boards().iterList`.
 
-Batch helpers split large inputs, de-duplicate in order and suffix the idempotency key per chunk (`key-1`, `key-2`).
+Batch helpers split large inputs, de-duplicate in order and suffix the [idempotency](/api-guide/errors) key per chunk (`key-1`, `key-2`).
 
 | Helper | Chunk size |
 | --- | --- |
@@ -214,7 +218,18 @@ Batch helpers split large inputs, de-duplicate in order and suffix the idempoten
 
 An empty input sends nothing. Each helper has an `...Async` form.
 
-## Webhooks
+## Reference
+
+### Spend guard
+
+```java
+Vaquill client = Vaquill.builder().maxCredits(50).build();
+```
+
+When the total has reached the cap, the next charged call raises `SpendGuardExceededException` and is never sent.
+`client.getCreditsSpent()` returns the total. Free endpoints are never blocked. See [the spend guard](/api-guide/sdks/overview#spend-guard).
+
+### Webhooks
 
 Deliveries use Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
 
@@ -231,6 +246,23 @@ System.out.println(event.getEvent());
 
 See [Alerts](/api-guide/alerts) for the payload and delivery behavior.
 
-## Versioning
+### Versioning
 
 The SDK follows semantic versioning, and the first release is planned as `0.1.0`.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Kotlin SDK" icon="code" href="/api-guide/sdks/kotlin">
+    The coroutine client for the same JVM
+  </Card>
+  <Card title="SDKs overview" icon="book" href="/api-guide/sdks/overview">
+    Options, credit rules and spend guard shared by every client
+  </Card>
+  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
+    The reference client, published on PyPI
+  </Card>
+  <Card title="Alerts" icon="bell" href="/api-guide/alerts">
+    Verify webhook deliveries in your handler
+  </Card>
+</CardGroup>

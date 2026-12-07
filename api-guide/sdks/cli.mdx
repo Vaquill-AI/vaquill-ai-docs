@@ -3,7 +3,9 @@ title: "CLI"
 description: "Search statutes, resolve citations and check credits from the shell"
 ---
 
-The `vaquill` command line tool wraps the Python SDK for quick lookups and scripts.
+This page is for anyone who wants quick lookups from a terminal. At the end you will have searched statutes, resolved a citation and checked your [credits](/api-guide/authentication) without writing code.
+
+The `vaquill` command line tool wraps the [Python SDK](/api-guide/sdks/python) for quick lookups and scripts.
 It uses the same `VAQUILL_API_KEY` variable as the SDKs.
 
 ## Install
@@ -15,11 +17,17 @@ pip install vaquill
 The CLI ships inside the `vaquill` Python package and requires Python 3.11 or later.
 Check the install with `vaquill version`.
 
-## Quickstart
+## Authenticate
+
+Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys** and export it. The CLI sends requests to `https://api.vaquill.ai/api/v1`.
 
 ```bash
-export VAQUILL_API_KEY=vq_key_...
+export VAQUILL_API_KEY="vq_key_..."
+```
 
+## First call
+
+```bash
 vaquill search "adverse possession" --corpus-type USC --limit 5
 vaquill resolve "42 U.S.C. 1983"
 vaquill section <act_id> --body
@@ -27,10 +35,13 @@ vaquill credits
 vaquill pricing
 ```
 
-Output is a compact table by default. Add `--json` for the response as JSON on stdout, with the API's camelCase keys, so you can pipe it to `jq`.
-Messages and `credits used: N` go to stderr, and a failure sets a non-zero exit code (see the table below).
+Output is a compact table by default.
+Add `--json` for the response as JSON on stdout, with the API's camelCase keys, so you can pipe it to `jq`.
+Messages and `credits used: N` go to stderr.
+A failure sets a non-zero exit code (see the exit codes table below).
 
-The [All commands](#all-commands) table marks which commands are charged. Set `--max-credits N` to refuse a charged call once N credits have been used in this run.
+The all commands table below marks which commands are charged.
+Set `--max-credits N` to refuse a charged call once N credits have been used in this run.
 See the [SDKs overview](/api-guide/sdks/overview) for retry and credit behavior, which is the same as the Python client.
 
 ## Global options
@@ -54,46 +65,51 @@ Run `vaquill COMMAND --help` for the flags of any command.
 
 ## All commands
 
-| Command | What it does | Cost |
+Search, resolve and section commands are charged.
+Coverage, balance, pricing, boards and most watch commands are free.
+
+<Accordion title="All commands">
+| Command | What it does | Credits |
 | --- | --- | --- |
-| `search QUERY [--corpus-type T ...] [--state S] [--limit N] [--offset N]` | Search statutes, regulations and rules | charged |
-| `resolve CITATION` | Resolve a citation to its section | charged |
-| `section ACT_ID [--body]` | A section's metadata, or its text with `--body` | charged |
-| `coverage` | What the corpus holds per jurisdiction | free |
-| `credits` | Your credit balance | free |
-| `pricing` | The credit price of every endpoint | free |
-| `watches list [--limit N] [--offset N]` | List watches | free |
-| `watches create CORPUS_TYPE [--state S] [--channel C] [--webhook-url U] [--webhook-secret S] [--email E]` | Create a watch | free |
-| `watches delete WATCH_ID` | Delete a watch | free |
-| `watches changes WATCH_ID [--limit N] [--since-id N] [--before-id N] [--order asc\|desc]` | Changes a watch recorded | free |
-| `watches deliveries WATCH_ID [--limit N]` | Recent deliveries and delivery health | free |
-| `webhook verify --secret S --id I --timestamp T --signature SIG [--file F] [--tolerance N]` | Verify a Standard Webhooks signature offline | none |
-| `watches update WATCH_ID [--webhook-url U] [--webhook-secret S] [--email E] [--scope JSON]` | Change a watch. Only the options you pass change. | free |
-| `watches test WATCH_ID` | Send a test event to the watch's channel | free |
-| `watches diff WATCH_ID CHANGE_ID` | The before and after text of one change | charged |
-| `boards [--corpus-type T] [--state S] [--limit N] [--offset N]` | The sources a watch can follow | free |
-| `version` | Print the SDK and Python versions | none |
+| `search QUERY [--corpus-type T ...] [--state S] [--limit N] [--offset N]` | Search statutes, regulations and rules | Charged |
+| `resolve CITATION` | Resolve a citation to its section | Charged |
+| `section ACT_ID [--body]` | A section's metadata, or its text with `--body` | Charged |
+| `coverage` | What the corpus holds per jurisdiction | Free |
+| `credits` | Your credit balance | Free |
+| `pricing` | The credit price of every endpoint | Free |
+| `watches list [--limit N] [--offset N]` | List watches | Free |
+| `watches create CORPUS_TYPE [--state S] [--channel C] [--webhook-url U] [--webhook-secret S] [--email E]` | Create a watch | Free |
+| `watches delete WATCH_ID` | Delete a watch | Free |
+| `watches changes WATCH_ID [--limit N] [--since-id N] [--before-id N] [--order asc\|desc]` | Changes a watch recorded | Free |
+| `watches deliveries WATCH_ID [--limit N]` | Recent deliveries and delivery health | Free |
+| `webhook verify --secret S --id I --timestamp T --signature SIG [--file F] [--tolerance N]` | Verify a Standard Webhooks signature offline | None |
+| `watches update WATCH_ID [--webhook-url U] [--webhook-secret S] [--email E] [--scope JSON]` | Change a watch. Only the options you pass change. | Free |
+| `watches test WATCH_ID` | Send a test event to the watch's channel | Free |
+| `watches diff WATCH_ID CHANGE_ID` | The before and after text of one change | Charged |
+| `boards [--corpus-type T] [--state S] [--limit N] [--offset N]` | The sources a watch can follow | Free |
+| `version` | Print the SDK and Python versions | None |
 | `api METHOD PATH [--query K=V ...] [--data JSON] [--limit N] [--charged]` | Call any endpoint and print the JSON | see [The api command](#the-api-command) |
 | `statutes resolve-batch` | Resolve many citations | charged per citation |
 | `statutes sections` | Fetch many sections at once | charged per section |
-| `statutes count [QUERY]` | Count sections in a scope or matching a query | charged |
-| `statutes divisions CORPUS_TYPE [--cursor C]` | Browse one level of a corpus hierarchy | charged |
-| `statutes changes ACT_ID` | List observed changes to a section | charged |
-| `statutes neighbors ACT_ID [--limit N]` | Sections related to a section | charged |
-| `statutes enactments ACT_ID` | The session laws that enacted a section | charged |
-| `statutes rulemaking ACT_ID` | Rulemaking for a section | charged |
-| `statutes part-rulemaking TITLE PART [--years N]` | Rulemaking for a CFR part | charged |
-| `statutes cited-by ACT_ID [--limit N]` | Sections that cite a section | charged |
-| `statutes definitions ACT_ID` | The terms a section defines or uses | charged |
-| `statutes cross-state ACT_ID [--limit N]` | Comparable sections in other states | charged |
-| `statutes extract-citations [TEXT] [--file PATH]` | Find and resolve the citations in a text | charged |
-| `session-laws search QUERY [--offset N]` | Search session laws by topic or wording | charged |
-| `session-laws list JURISDICTION [--cursor C]` | List a state's session laws with filters | charged |
-| `session-laws get ID [--jurisdiction S]` | One session law's record, without text | charged |
-| `session-laws body ID` | One page of a session law's text | charged |
-| `session-laws versions ID` | Every version of a session law | charged |
-| `session-laws batch` | Fetch many session laws at once | charged |
-| `session-laws changes [--since-id N] [--jurisdiction S] [--limit N]` | Changes since a cursor, oldest first | charged |
+| `statutes count [QUERY]` | Count sections in a scope or matching a query | Charged |
+| `statutes divisions CORPUS_TYPE [--cursor C]` | Browse one level of a corpus hierarchy | Charged |
+| `statutes changes ACT_ID` | List observed changes to a section | Charged |
+| `statutes neighbors ACT_ID [--limit N]` | Sections related to a section | Charged |
+| `statutes enactments ACT_ID` | The [session laws](/api-guide/session-laws) that enacted a section | Charged |
+| `statutes rulemaking ACT_ID` | [Rulemaking](/api-guide/registers) for a section | Charged |
+| `statutes part-rulemaking TITLE PART [--years N]` | Rulemaking for a CFR part | Charged |
+| `statutes cited-by ACT_ID [--limit N]` | Sections that cite a section | Charged |
+| `statutes definitions ACT_ID` | The terms a section defines or uses | Charged |
+| `statutes cross-state ACT_ID [--limit N]` | Comparable sections in other states | Charged |
+| `statutes extract-citations [TEXT] [--file PATH]` | Find and resolve the citations in a text | Charged |
+| `session-laws search QUERY [--offset N]` | Search session laws by topic or wording | Charged |
+| `session-laws list JURISDICTION [--cursor C]` | List a state's session laws with filters | Charged |
+| `session-laws get ID [--jurisdiction S]` | One session law's record, without text | Charged |
+| `session-laws body ID` | One page of a session law's text | Charged |
+| `session-laws versions ID` | Every version of a session law | Charged |
+| `session-laws batch` | Fetch many session laws at once | Charged |
+| `session-laws changes [--since-id N] [--jurisdiction S] [--limit N]` | Changes since a cursor, oldest first | Charged |
+</Accordion>
 
 Run `vaquill pricing` for the live prices.
 Every command in the `statutes` and `session-laws` groups is charged.
@@ -114,7 +130,7 @@ Every page is charged, so set a limit or `--max-credits` before you use `--all`.
 `--data` takes a JSON string, or `-` to read it from stdin.
 `--limit N` sets the `limit` query parameter.
 The CLI cannot know which paths are charged, so pass `--charged` for one that is.
-That adds an idempotency key, applies `--max-credits` and counts the credits in `credits used`.
+That adds an [idempotency](/api-guide/errors) key, applies `--max-credits` and counts the credits in `credits used`.
 
 ## Webhook verification
 
@@ -143,4 +159,22 @@ Only Standard Webhooks headers are accepted.
 | 6 | Not found (HTTP 404) |
 | 7 | Network failure or timeout |
 
-A failure prints one line to stderr, `error: MESSAGE (status N, code C, request id R)`, and no traceback unless `--debug` is set.
+A failure prints one line to stderr, `error: MESSAGE (status N, code C, request id R)`.
+No traceback prints unless `--debug` is set.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
+    Call the same operations from code
+  </Card>
+  <Card title="SDKs overview" icon="book" href="/api-guide/sdks/overview">
+    Credit rules, retries and the spend guard
+  </Card>
+  <Card title="Alerts" icon="bell" href="/api-guide/alerts">
+    What a watch sends to your webhook
+  </Card>
+  <Card title="Errors" icon="triangle-exclamation" href="/api-guide/errors">
+    The wire format behind the exit codes
+  </Card>
+</CardGroup>

@@ -3,18 +3,24 @@ title: "Authentication"
 description: "API key authentication for the Vaquill API"
 ---
 
-Authenticate every request with a `vq_key_` bearer key.
+import FreeCredits from '/snippets/free-credits.mdx';
+
+Every request to the API carries a secret key that identifies your account and pays for the call.
+You create the key in your dashboard, and it starts with `vq_key_`.
+If you only use Vaquill through an AI assistant, you can sign in instead and skip keys (see [Vaquill MCP](/integrations/mcp/vaquill)).
 For what the API covers, see the [API overview](/api-guide/overview).
 
 ## API keys
 
-All requests require an API key in the `Authorization` header:
+Send the key in the `Authorization` header of every request.
+
+<Accordion title="Example: the Authorization header">
 
 ```bash
-Authorization: Bearer vq_key_your_api_key_here
+Authorization: Bearer vq_key_...
 ```
 
-Keys use the `vq_key_` prefix and are tied to your account.
+</Accordion>
 
 ## Get your API key
 
@@ -27,8 +33,15 @@ Keys use the `vq_key_` prefix and are tied to your account.
   </Step>
 </Steps>
 
-## Using an AI agent?
+## Free credits
 
+<FreeCredits />
+
+## For developers
+
+### Using an AI agent?
+
+This section is for developers building agents.
 An agent can get its own `vq_key_` key in one call, with no human step first.
 The key comes back at signup and works immediately, with 100 trial credits on it.
 The key stops working 7 days after signup unless the email is verified.
@@ -63,7 +76,7 @@ No card is required.
 
 While on the trial, the key cannot create law-change watches (403 `permission_denied`).
 When the trial credits run out, a metered call answers `402 insufficient_credits` with `verifyUrl` and a hint to verify the email.
-After verification, when the credits run out the `402` tells the agent to ask its human to top up in the [dashboard](https://www.vaquill.ai/developer).
+After verification, when the credits run out the `402` tells the agent to ask its human to top up in the [dashboard](https://app.vaquill.ai/developer).
 An agent cannot buy credits itself.
 
 A trial key, or any key without an API plan, is limited to 30 requests per minute, 500 per hour and 1,000 per day.
@@ -80,7 +93,7 @@ Errors from `verifyUrl` have a `code`:
 | `rate_limited` | HTTP 429. Honor `Retry-After`. |
 | `agent_key_limit` | HTTP 409. The account has the maximum number of active agent keys. Revoke one first. |
 
-### Verify in the browser instead
+#### Verify in the browser instead
 
 If `codeEmailed` is false or the email does not arrive, the human can verify in the browser instead.
 
@@ -117,12 +130,16 @@ The agent-facing version of these steps, also available as Markdown, is at [vaqu
 
 ## Example request
 
+<Accordion title="Example: search for data breach notification laws">
+
 ```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
-  -H "Authorization: Bearer vq_key_your_api_key_here" \
+  -H "Authorization: Bearer vq_key_..." \
   -H "Content-Type: application/json" \
   -d '{"query": "data breach notification"}'
 ```
+
+</Accordion>
 
 The same call in Python and JavaScript is in the [Quickstart](/api-guide/quickstart).
 
@@ -158,9 +175,6 @@ Revoking a key frees its slot immediately.
   </Card>
   <Card title="API Reference" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
     Every endpoint with parameters, examples, and an interactive playground.
-  </Card>
-  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
-    Skip the API and call Vaquill AI from Claude, Cursor, or any MCP client.
   </Card>
   <Card title="SDKs" href="/api-guide/sdks/overview">
     The official SDKs read your key from the `VAQUILL_API_KEY` environment variable.

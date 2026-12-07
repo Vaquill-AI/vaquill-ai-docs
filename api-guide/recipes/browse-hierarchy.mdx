@@ -3,7 +3,14 @@ title: "Browse the statute hierarchy"
 description: "Walk a code top to bottom with /us/statutes/divisions: titles, chapters, parts, articles, rule sets and sections in statutory order"
 ---
 
-Build a table of contents for any code or title. Show a law as a tree, in the order a person reads it.
+## What you will build
+
+You will build a table of contents for any code or title, shown as a tree in the order a person reads it. A paralegal can open a title and see every chapter and section without searching.
+
+## Before you start
+
+- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
+- Python 3 with `requests`, or cURL.
 
 Search finds the section that answers a question. To list the structure (titles, chapters, sections), use `GET /us/statutes/divisions`. Each call returns the children of one level.
 
@@ -93,12 +100,14 @@ Interior nodes carry a `sectionCount` and `isLeaf: false`. Pass the `identifier`
 Leaf nodes are sections with `isLeaf: true` and an `actId`. Pass it to [`/us/statutes/section/{actId}`](/api-guide/concepts/section-ids).
 Lists come back in statutory order: `9` before `10`, `240.9` before `240.10`.
 
-## One level
+<Steps>
+
+<Step title="List one level">
 
 <CodeGroup>
 ```bash cURL
 curl -G https://api.vaquill.ai/api/v1/us/statutes/divisions \
-  -H "Authorization: Bearer vq_key_..." \
+  -H "Authorization: Bearer $VAQUILL_API_KEY" \
   --data-urlencode "corpusType=USC" \
   --data-urlencode "titleNumber=42"
 ```
@@ -108,7 +117,7 @@ import requests
 
 resp = requests.get(
     "https://api.vaquill.ai/api/v1/us/statutes/divisions",
-    headers={"Authorization": "Bearer vq_key_..."},
+    headers={"Authorization": "Bearer $VAQUILL_API_KEY"},
     params={"corpusType": "USC", "titleNumber": 42},
 )
 data = resp.json()
@@ -137,7 +146,9 @@ A trimmed response (two of the chapters shown):
 `name` is `null` when the publisher prints no heading for that container.
 See [Hierarchy and container names](/api-guide/concepts/hierarchy) for what each level is called.
 
-## State regulations: umbrella, agency and program
+</Step>
+
+<Step title="State regulations: umbrella, agency and program" id="state-regulations-umbrella-agency-and-program">
 
 Maine, Virginia, Wyoming, Louisiana and Mississippi regulation codes have agency-style levels. Name the level to open the right chapter.
 
@@ -155,15 +166,15 @@ Take `code` from the `codes` listing of `corpusType=REGULATION&state=me` (`me_re
 
 ```bash
 # 1. The root of the code lists its umbrellas (kind: umbrella)
-curl -H "Authorization: Bearer vq_key_..." \
+curl -H "Authorization: Bearer $VAQUILL_API_KEY" \
   "https://api.vaquill.ai/api/v1/us/statutes/divisions?corpusType=REGULATION&state=me&code=me_regs-me"
 
 # 2. umbrella=10 (Health and Human Services) lists its agencies (kind: agency)
-curl -H "Authorization: Bearer vq_key_..." \
+curl -H "Authorization: Bearer $VAQUILL_API_KEY" \
   "https://api.vaquill.ai/api/v1/us/statutes/divisions?corpusType=REGULATION&state=me&code=me_regs-me&umbrella=10"
 
 # 3. Adding agency=144 lists the chapters of that agency (kind: chapter)
-curl -H "Authorization: Bearer vq_key_..." \
+curl -H "Authorization: Bearer $VAQUILL_API_KEY" \
   "https://api.vaquill.ai/api/v1/us/statutes/divisions?corpusType=REGULATION&state=me&code=me_regs-me&umbrella=10&agency=144"
 ```
 
@@ -172,7 +183,9 @@ The walk helper below already handles `umbrella`, `agency` and `program`.
 
 </Accordion>
 
-## Walk a whole title
+</Step>
+
+<Step title="Walk a whole title">
 
 Drill from a title down to the leaves. A leaf carries the `actId` for metadata or full text.
 The walk is recursive: pass each node back as the filter its `kind` names.
@@ -181,7 +194,7 @@ The walk is recursive: pass each node back as the filter its `kind` names.
 import requests
 
 BASE = "https://api.vaquill.ai/api/v1/us"
-HEADERS = {"Authorization": "Bearer vq_key_..."}
+HEADERS = {"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"}
 
 # The request filter each kind of node drills with. `title` is `titleNumber`
 # on the U.S. Code and the CFR, and `title` inside a state code.
@@ -190,7 +203,6 @@ FILTER = {"title": "titleNumber", "chapter": "chapter", "subchapter": "subchapte
           "subtitle": "subtitle", "division": "division", "subdivision": "subdivision",
           "article": "article", "act": "act", "code": "code",
           "umbrella": "umbrella", "agency": "agency", "program": "program"}
-
 
 def children(**scope) -> list[dict]:
     """Every node one level down, following `nextCursor` across pages."""
@@ -205,7 +217,6 @@ def children(**scope) -> list[dict]:
         if not cursor:
             return out
 
-
 def walk(scope: dict, depth: int = 0) -> None:
     for node in children(**scope):
         if node["isLeaf"]:
@@ -214,7 +225,6 @@ def walk(scope: dict, depth: int = 0) -> None:
         else:
             print("  " * depth + f'{node["kind"]} {node["identifier"]}  {node["name"] or ""}')
             walk({**scope, FILTER[node["kind"]]: node["identifier"]}, depth + 1)
-
 
 walk({"corpusType": "USC", "titleNumber": 4})
 ```
@@ -232,7 +242,9 @@ Do not use `POST /us/statutes/search` to list a container. Ranked search caps at
 
 </Accordion>
 
-## Export a container with its text
+</Step>
+
+<Step title="Export a container with its text">
 
 Listing gives you identifiers. To get text, send the `actId` values to `POST /us/statutes/sections` with `includeBody`, 50 at a time.
 
@@ -257,7 +269,9 @@ Text is the costly part. To filter, use metadata first (omit `includeBody`) and 
 
 To size an export, call `POST /us/statutes/count` with the same scoping filters. It returns an exact section count for one credit.
 
-## Search within a container
+</Step>
+
+<Step title="Search within a container" id="search-within-a-container">
 
 A search result from any browsable corpus carries a `parent`: the query that lists its siblings.
 Every key in it (`titleNumber`, `chapter`, `part`, `code`, `article`) is also a `POST /us/statutes/search` filter. Use it to search inside the hit's chapter, part, article or rule set.
@@ -282,14 +296,12 @@ The same object works unchanged on `GET /us/statutes/divisions`.
 import requests
 
 BASE = "https://api.vaquill.ai/api/v1/us"
-HEADERS = {"Authorization": "Bearer vq_key_..."}
-
+HEADERS = {"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"}
 
 def search(body: dict) -> dict:
     resp = requests.post(f"{BASE}/statutes/search", headers=HEADERS, json=body)
     resp.raise_for_status()
     return resp.json()
-
 
 # 1. Find one on-point section.
 hit = search({"query": "insider trading", "corpusType": "CFR", "limit": 1})["results"][0]
@@ -307,7 +319,7 @@ Shape errors return `422` and are not charged.
 
 `article` labels repeat, so it follows the same rule:
 
-- It needs a `corpusType` from one family. Use `CONSTITUTION` or `STATE_CONSTITUTION` for the article label browse lists (`Amendment XIV`). Use `STATE` or `REGULATION` for a code divided by article (New York's `2-A`).
+- It needs a [`corpusType`](/api-guide/concepts/corpus-types) from one family. Use `CONSTITUTION` or `STATE_CONSTITUTION` for the article label browse lists (`Amendment XIV`). Use `STATE` or `REGULATION` for a code divided by article (New York's `2-A`).
 - `STATE_CONSTITUTION` also needs `state`.
 - On `STATE` or `REGULATION` it needs `code`, and it cannot be combined with `chapter`.
 
@@ -319,8 +331,23 @@ Without that `corpusType`, the request is refused.
 
 </Accordion>
 
-## Related
+</Step>
 
-- [Section identifiers](/api-guide/concepts/section-ids): the `actId` on a leaf node, and how to fetch its metadata and text.
-- [Corpus types](/api-guide/concepts/corpus-types): the corpora you can browse and how to scope with `corpusType` and `state`.
-- [Resolve a citation](/api-guide/recipes/citation-lookup): go straight to a section from a Bluebook citation instead of walking to it.
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
+    The `actId` on a leaf node, and how to fetch its metadata and text
+  </Card>
+  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
+    The corpora you can browse and how to scope them
+  </Card>
+  <Card title="Resolve a citation" href="/api-guide/recipes/citation-lookup">
+    Go straight to a section from a Bluebook citation
+  </Card>
+  <Card title="Subject corpus" href="/api-guide/recipes/subject-corpus">
+    Build a subject collection from the hierarchy
+  </Card>
+</CardGroup>
