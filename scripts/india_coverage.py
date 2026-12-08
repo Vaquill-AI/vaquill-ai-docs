@@ -91,6 +91,18 @@ def day(d: dt.date) -> str:
 TODAY = day(dt.date.today())
 
 
+def rough(n: int, step: int | None = None) -> str:
+    """Round DOWN so a figure never overstates. Under 1,000 is not published."""
+    if n < 1000:
+        return "-"
+    if step is None:
+        step = 10 ** (len(str(n)) - 2)
+    v = n // step * step
+    if v >= 1_000_000:
+        return f"{v / 1_000_000:.1f}".removesuffix(".0") + "M+"
+    return f"{v:,}+"
+
+
 def link(label: str, url: str | None) -> str:
     label = label.replace("|", "/").replace("[", "(").replace("]", ")")
     if not url:
@@ -117,24 +129,16 @@ def rows_of(body: dict, old: str) -> list:
     return body["results"] if "results" in body else body[old]
 
 
-def seed_links() -> tuple[dict, dict]:
+def seed_links() -> dict:
     sql = SEED.read_text(encoding="utf-8")
     publishers = {m[0]: (m[1].replace("''", "'"), m[2]) for m in re.findall(
         r"\(\s*'([a-z0-9-]+)',\s*'(?:[^']|'')*',\s*'((?:[^']|'')*)',\s*'(https?://[^']+)'", sql)}
-    sources = {}
-    rows = list(re.finditer(r"^\s*\(\s*'([a-z0-9-]+\.[a-z0-9.-]+)',\s*'[a-z0-9-]+',", sql, re.M))
-    for i, m in enumerate(rows):
-        chunk = sql[m.end(): rows[i + 1].start() if i + 1 < len(rows) else len(sql)][:6000]
-        url = re.search(r"^\s*'(https?://[^'\s]+)'\s*,", chunk, re.M) or re.search(r",\s*'(https?://[^'\s]+)'\s*,", chunk)
-        if url and m[1] not in sources:
-            sources[m[1]] = url[1]
-    broken = {"https://sansad.in/ls/committees": "https://sansad.in/ls", "https://sansad.in/rs/govtAssurance": "https://sansad.in/rs"}
-    return publishers, {k: broken.get(v, v) for k, v in sources.items()}
+    return publishers
 
 
 def regulatory() -> None:
     data = get("reg/sources")
-    names, urls = seed_links()
+    names = seed_links()
     by_pub: dict[str, list] = {}
     for s in rows_of(data, "sources"):
         if s["documentCount"]:
@@ -145,28 +149,19 @@ def regulatory() -> None:
         raise SystemExit(f"Add these publishers to GROUPS: {sorted(missing)}")
     n_sources = sum(len(v) for v in by_pub.values())
     docs = sum(s["documentCount"] for v in by_pub.values() for s in v)
-    summary = [f"As of {TODAY}: **{docs:,} documents** from **{len(by_pub)} publishers**, across **{n_sources} listings**."]
-    detail = list(summary)
+    out = [f"As of {TODAY}: **{rough(docs, 5000)} documents** from **{len(by_pub) // 10 * 10}+ publishers**, "
+           f"across **{n_sources // 100 * 100}+ listings**."]
     for group, ids in GROUPS.items():
-        pubs = sorted((p for p in ids.split() if p in by_pub), key=lambda p: -sum(s["documentCount"] for s in by_pub[p]))
-        rows, folds = [], []
-        for p in pubs:
-            src = sorted(by_pub[p], key=lambda s: -s["documentCount"])
-            short = src[0]["publisherLabel"]
+        rows = []
+        for p in ids.split():
+            if p not in by_pub:
+                continue
+            short = by_pub[p][0]["publisherLabel"]
             full, home = names.get(p, (short, None))
-            total = sum(s["documentCount"] for s in src)
-            label = full if full == short else f"{full} ({short})"
-            rows.append([link(label, home), f"{total:,}", str(len(src))])
-            inner = table(["Listing on the official site", "Documents"],
-                          [[link(s["sourceLabel"], urls.get(s["sourceId"])), f"{s['documentCount']:,}"] for s in src])
-            title = f"{label}: {total:,} documents".replace('"', "'")
-            folds.append(f'<Accordion title="{title}">\n\n{inner}\n\n</Accordion>')
-        summary.append(f"### {group}\n\n" + table(["Publisher", "Documents", "Listings"], rows))
-        detail.append(f"## {group}\n\n<AccordionGroup>\n" + "\n".join(folds) + "\n</AccordionGroup>")
-    write("api-guide/coverage/india-regulatory.mdx", "publishers", "\n\n".join(summary))
-    write("api-guide/coverage/india-regulatory-sources.mdx", "sources", "\n\n".join(detail))
-    print("regulatory", len(by_pub), n_sources, docs, "unlinked listings:",
-          sum(1 for v in by_pub.values() for s in v if s["sourceId"] not in urls))
+            rows.append([link(full if full == short else f"{full} ({short})", home)])
+        out.append(f"### {group}\n\n" + table(["Publisher"], rows))
+    write("api-guide/coverage/india-regulatory.mdx", "publishers", "\n\n".join(out))
+    print("regulatory", len(by_pub), n_sources, docs)
 
 
 def courts() -> None:
@@ -175,11 +170,11 @@ def courts() -> None:
     rows = []
     for c in data:
         last = dt.date.fromisoformat(c["lastDecision"])
-        rows.append([link(c["name"], COURT_SITES.get(c["courtId"])), f"{c['judgmentCount']:,}",
+        rows.append([link(c["name"], COURT_SITES.get(c["courtId"])), rough(c['judgmentCount']),
                      c["firstDecision"][:4], f"{last:%B %Y}", f"`{c['courtId']}`"])
     counted = day(dt.date.fromisoformat(max(c["countedAt"] for c in data)[:10]))
     write("api-guide/coverage/india-case-law.mdx", "courts",
-          f"**{total:,} judgments** from {len(data)} courts, counted on {counted}.\n\n"
+          f"**{rough(total, 1_000_000)} judgments** from {len(data)} courts, counted on {counted}.\n\n"
           + table(["Court", "Judgments", "Earliest year", "Latest decision", "`courtId`"], rows))
     print("courts", len(data), total)
 
@@ -187,10 +182,10 @@ def courts() -> None:
 def forums() -> None:
     data = sorted(rows_of(get("tribunals/forums"), "data"), key=lambda f: -f["recordCount"])
     total = sum(f["recordCount"] for f in data)
-    rows = [[link(f["name"], FORUM_SITES.get(f["code"])), f"{f['recordCount']:,}", str(f["firstDecisionYear"] or "-"),
+    rows = [[link(f["name"], FORUM_SITES.get(f["code"])), rough(f['recordCount']), str(f["firstDecisionYear"] or "-"),
              f["subjectArea"], f"`{f['code']}`"] for f in data]
     write("api-guide/coverage/india-tribunals.mdx", "forums",
-          f"**{total:,} records** from {len(data)} forums, as of {TODAY}.\n\n"
+          f"**{rough(total, 100_000)} records** from {len(data)} forums, as of {TODAY}.\n\n"
           + table(["Forum", "Records", "Earliest year", "Subject", "`code`"], rows))
     print("forums", len(data), total)
 
@@ -200,22 +195,15 @@ def acts() -> None:
     data = body["coverage"] if "coverage" in body else body["data"]
     alias = {"jammu-kashmir": "jammu-and-kashmir", "andaman-nicobar": "andaman-and-nicobar-islands",
              "dadra-nagar-haveli": "dadra-and-nagar-haveli-and-daman-and-diu"}
-    agg: dict[str, list[int]] = {}
-    for j in data["byJurisdiction"]:
-        v = agg.setdefault(alias.get(j["code"], j["code"]), [0, 0])
-        v[0] += j["acts"]
-        v[1] += j["sections"]
-    rows = []
-    for code, (a, s) in sorted(agg.items(), key=lambda kv: (kv[0] != "central", -kv[1][0])):
-        name = "Central (Union)" if code == "central" else code.replace("-", " ").title().replace(" And ", " and ")
-        rows.append([name, f"{a:,}", f"{s:,}"])
-    t = data["totals"]
-    measured = day(dt.date.fromisoformat(t["measuredOn"]))
+    codes = sorted({alias.get(j["code"], j["code"]) for j in data["byJurisdiction"]} - {"central"})
+    names = [c.replace("-", " ").title().replace(" And ", " and ") for c in codes]
+    totals = data["totals"]
+    measured = day(dt.date.fromisoformat(totals["measuredOn"]))
     write("api-guide/coverage/india.mdx", "jurisdictions",
-          f"**{t['acts']:,} acts and {t['sections']:,} sections** in total, as of {measured}.\n"
+          f"**{rough(totals['acts'], 1000)} acts and {rough(totals['sections'], 100_000)} sections** in total, as of {measured}.\n"
           "You can check any act against [India Code](https://www.indiacode.nic.in), the government's official repository.\n\n"
-          + table(["Jurisdiction", "Acts", "Sections"], rows))
-    print("acts", len(rows), t["acts"], t["sections"])
+          f"Central (Union) legislation, plus these States and Union Territories: {', '.join(names)}.")
+    print("jurisdictions", len(names) + 1, totals["acts"], totals["sections"])
 
 
 if __name__ == "__main__":

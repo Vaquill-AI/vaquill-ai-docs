@@ -36,7 +36,7 @@ Every page must work for both.
 - Never name third-party companies or products (no LexisNexis, Westlaw, Justia, Cornell LII, CourtListener, CanLII, GovInfo-style source branding beyond official government publishers named generically). Say "the official publisher", "a commercial publisher".
 - Never describe ingestion plumbing: robots.txt, crawlers, scrapers, user agents, OCR pipelines, backfills, internal job names. State the outcome only.
 - Headline totals only (7.4M+, 1.8M+). No small per-row counts, no fill-rate percentage tables, no "measured as distinct pairs" methods, no "held but not served" rows.
-- Exception, India coverage pages: list every publisher, court, forum and jurisdiction with its count and official link, so readers can verify. These tables come from `python3 scripts/india_coverage.py`. Never trim or hand-edit them.
+- Exception, India coverage pages: list every publisher, court, forum and jurisdiction, with one top-level official link each (never sub-listing links). Never print an exact count: round down ("145,000+"), show nothing under 1,000, and give no per-publisher or per-jurisdiction counts. These tables come from `python3 scripts/india_coverage.py`. Never trim or hand-edit them.
 - India coverage pages (quickstarts are folded into them) open for the person deciding (what it does, what is covered, no-code route, cost). All code and API detail sits under `## For developers`.
 - "Known limits" sections: at most 4 one-line bullets that change how someone uses the data.
 - State each fact once, on the page that owns it, and link to it from elsewhere. Do not copy a count or caveat onto a second page.
