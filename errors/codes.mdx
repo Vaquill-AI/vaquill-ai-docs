@@ -105,7 +105,7 @@ In short: 4xx means something in your request or account needs fixing, and 5xx m
 | `404` Not Found | [`section_not_found`](#section_not_found), [`resource_not_found`](#resource_not_found) | The resource does not exist. A session-law or section miss is `section_not_found` |
 | `405` Method Not Allowed | [`method_not_allowed`](#method_not_allowed) | The path exists but not for this method. The `Allow` header lists the right ones |
 | `409` Conflict | [`conflict`](#conflict), [`idempotency_in_progress`](#idempotency_in_progress), [`idempotency_replay_unavailable`](#idempotency_replay_unavailable) | You already hold this watch. See [409 on watches](#409-on-watches) |
-| `410` Gone | [`resource_gone`](#resource_gone) | A withdrawn case. Not charged. Branch on the status, and do not retry |
+| `410` Gone | [`resource_gone`](#resource_gone), [`route_removed`](#route_removed) | A withdrawn case, or a removed route. Not charged. Do not retry |
 | `413` Payload Too Large | [`payload_too_large`](#payload_too_large) | The request body is over the limit |
 | `415` Unsupported Media Type | [`unsupported_media_type`](#unsupported_media_type) | Send `Content-Type: application/json` |
 | `422` Unprocessable Entity | [`validation_error`](#validation_error), [`invalid_query`](#invalid_query), [`invalid_citation_input`](#invalid_citation_input), [`idempotency_key_reused`](#idempotency_key_reused) | Set `Content-Type: application/json` and fix the field named in `errors[].loc`. A malformed [Boolean expression](/api-guide/concepts/boolean-search#errors) is also a `422`, and is not charged |
@@ -290,6 +290,7 @@ The Python SDK (`vaquill`) and the TypeScript SDK use the same class names.
 | [`section_not_found`](#section_not_found) | 404 | No | `NotFoundError` | Section not found | Check `reason` and `didYouMean` |
 | [`resource_not_found`](#resource_not_found) | 404 | No | `NotFoundError` | Resource not found | Check the id |
 | [`resource_gone`](#resource_gone) | 410 | No | By status | Resource gone | Do not retry. Drop the id |
+| [`route_removed`](#route_removed) | 410 | No | By status | Gone | Call the URL in `replacement` |
 | [`idempotency_key_reused`](#idempotency_key_reused) | 422 | No | `IdempotencyKeyReusedError` | Idempotency key reused | Use a fresh key |
 | [`idempotency_in_progress`](#idempotency_in_progress) | 409 | Yes | `IdempotencyInProgressError` | Idempotency request in progress | Resend with the same key |
 | [`idempotency_replay_unavailable`](#idempotency_replay_unavailable) | 409 | No | `IdempotencyReplayUnavailableError` | Idempotent replay unavailable | Check your balance, then resend with a new key |
@@ -447,6 +448,30 @@ For case law, get valid ids from search, citation lookup or a list endpoint.
 
 We withdrew this resource and no longer serve it, for example a case under a privacy, sealed, court-order or legal-request suppression.
 `detail` carries only `message` and `caseId`. You are not charged. Retrying cannot help.
+
+<a id="route_removed"></a>
+#### route_removed
+
+The India route you called was removed on December 8, 2026. You are not charged, and no key is needed to see this answer.
+The body carries `replacement`, the full URL to call instead.
+Its `type` is `https://docs.vaquill.ai/errors/gone`.
+See the [old and new routes](/api-guide/changelog).
+
+<Accordion title="Example: a removed route">
+
+```json
+{
+  "type": "https://docs.vaquill.ai/errors/gone",
+  "title": "Gone",
+  "status": 410,
+  "detail": "This route was removed on 2026-12-08. Use GET https://api.vaquill.ai/api/v1/in/cases/search for browsing (send no `q`). Nothing was charged.",
+  "instance": "/api/v1/in/cases/list",
+  "code": "route_removed",
+  "replacement": "https://api.vaquill.ai/api/v1/in/cases/search"
+}
+```
+
+</Accordion>
 
 ### Idempotency and conflict
 

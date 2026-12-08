@@ -94,7 +94,7 @@ You can check any act against [India Code](https://www.indiacode.nic.in), the go
 ## How fresh is it
 
 The free coverage route (`GET /in/acts/coverage`) gives the live figures and is authoritative over this page.
-`GET /in/acts/list` is a dated snapshot, so a newly added act may appear in search first.
+Browsing the act list uses a dated snapshot, so a newly added act may appear in search first.
 
 ## For developers
 
@@ -113,22 +113,18 @@ The Credits column is a snapshot. The live pricing matrix is authoritative.
 | Endpoint | What it does | Credits |
 |---|---|---:|
 | `GET /in/acts/coverage` | What the corpus holds, by jurisdiction, regulator and status. Add `include=filters` for live filter values with counts. | **0** |
-| `POST /in/acts/search` | Search Central, State and regulator legislation down to the section. | 2 |
-| `GET /in/acts/list` | Browse enactments by jurisdiction, regulator, year and status. | 1 |
-| `GET /in/acts/{actId}` | One act's record, its standing, links to its text, and counts. | 1 |
+| `POST /in/acts/search` | Search legislation down to the section. With no `query`, browse acts. | 2, or 1 to browse |
+| `GET /in/acts/{actId}` | One act's record, standing and links. `include=versions` or `amendments` adds those lists. | 1, plus 1 for versions, 5 for amendments |
 | `GET /in/acts/corresponding-provisions/{actCode}` | IPC to BNS and CrPC to BNSS mapping. Narrow with `section` (old code) or `newSection` (new code). | 1 |
 | `GET /in/acts/{actId}/structure` | The act's table of contents. | 2 |
-| `GET /in/acts/{actId}/sections/{n}` | One provision: citation, place in the act, what it refers to. `include=history,references` adds amendments and resolved citations at no extra cost. | 2 |
-| `GET /in/acts/{actId}/sections/{n}/body` | Full text of one provision. Refunded when the text cannot be reproduced. | 3 |
-| `GET /in/acts/{actId}/amendments` | The amendment history recorded for a whole act. | 5 |
+| `GET /in/acts/{actId}/sections/{n}` | One provision. `include=history,references` is free. `include=body` adds its text. | 2, or 3 with text |
 | `GET /in/acts/resolve` | Resolve a citation string (`u/s 302 IPC`, `Art. 21 Constitution`) to provisions. | 2 |
 | `POST /in/acts/resolve` | The same, in batch. An unresolvable citation is refunded. | 2 each |
 | `GET /in/acts/{actId}/cited-by` | Provisions elsewhere in the corpus that cite this act. | 2 |
 | `GET /in/acts/{actId}/subordinate` | Rules, regulations and notifications recorded under this act. | 2 |
 | `GET /in/acts/{actId}/definitions` | Defined terms in the act, and the provisions that define them. | 2 |
 
-Five older routes still answer at their old prices and are deprecated: `GET /filters`, `GET /{actId}/status`, `GET /{actId}/text`, `GET /{actId}/sections/{n}/history` and `GET /{actId}/sections/{n}/references`.
-Each names its replacement in the API reference, and none is an MCP tool.
+Older routes such as `/in/acts/list` now answer a free `410` that names the replacement ([`route_removed`](/errors/codes#route_removed)).
 A filter value outside the published vocabulary returns 422 and costs nothing.
 
 </Accordion>
@@ -136,6 +132,35 @@ A filter value outside the published vocabulary returns 422 and costs nothing.
 
 ```bash
 curl https://api.vaquill.ai/api/v1/in/acts/coverage \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+</Accordion>
+<Accordion title="Response shape and paging">
+
+Lists return `results`, `count`, `limit`, `hasMore`, `nextCursor` and `total`.
+A single record sits under one key, such as `act` or `section`, and coverage under `coverage`.
+Every response also carries `creditsConsumed`, `processingTimeMs` and `requestId`.
+Page with `limit` and `cursor`. A cursor used with a different query is refused with `invalid_cursor`.
+Search takes a `limit` up to 50, and browsing up to 100.
+
+</Accordion>
+<Accordion title="Citations across the 2023 criminal codes">
+
+A citation resolves to the code it names. `BNS 103` returns the Bharatiya Nyaya Sanhita provision.
+The matching provision in the other code is listed in `twins`, so `IPC 302` appears there.
+Send `asAtDate` to get the code that governed on that date.
+
+</Accordion>
+<Accordion title="Example: browse acts, and read a section with its text">
+
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/in/acts/search \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{"category": "central", "limit": 50}'
+
+curl "https://api.vaquill.ai/api/v1/in/acts/{actId}/sections/{n}?include=body" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
@@ -160,7 +185,7 @@ Every other jurisdiction is the lowercase name with hyphens, for example `tamil-
 </Accordion>
 <Accordion title="Amendments and status fields">
 
-`GET /in/acts/{actId}` states an act's standing three ways:
+`GET /in/acts/{actId}` returns the record under `act`, and states its standing three ways:
 
 | Field | Meaning |
 |---|---|
@@ -168,11 +193,12 @@ Every other jurisdiction is the lowercase name with hyphens, for example `tamil-
 | `servedStatus` | Our serving decision. For a retired act it is `retired`, with a reason. |
 | `repealClaim` | Who repealed the act, where the record comes from (`source`, explained in `note`), and `commencementVerified`. |
 
-`commencementVerified` is `true` only when we hold the date the repealing instrument came into force, from its official commencement notification. The record serves it as `repealEffectiveDate`.
+`commencementVerified` is `true` only when we hold the date the repealing instrument came into force, from its official commencement notification. The record serves it as `repealDate`.
 A repeal by an instrument not yet in force has no effect.
 [`goodLawStatus`](/api-guide/concepts/status-and-currency) is `unknown` when a repeal is on record but the act still reads in force, or when `statusConflict` is `true`. `goodLawReason` says which evidence produced it.
 
 The record also carries `links` to the act's text, PDF and HTML, and `counts` of its sections and subordinate instruments. A `subordinateCount` of `null` means it could not be counted, never zero.
+With `include=amendments`, each footnote can also carry `effectiveDateBasis`, `amendingActNumber`, `amendingActYear`, `amendingSection`, `notifiedDate` and `events`. Any of them can be `null`.
 For one provision, `include=history` on `GET /in/acts/{actId}/sections/{n}` lists up to 100 amendment events, with an exact `total` and `hasMore`.
 One act's change events are on `GET /in/changes?actId=`. Each row has `origin` (`sweep` for a publisher sweep, `repair` for a correction to our own data) and, for repairs, a short `reason`.
 

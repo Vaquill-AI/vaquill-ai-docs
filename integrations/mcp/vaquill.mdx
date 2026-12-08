@@ -447,19 +447,15 @@ Two things are not on this server:
 - **Regulatory publications** (circulars, orders, notices and press releases) are on their own server, [reg-mcp](#regulatory-server).
 - **Translation** is REST only, not MCP. See the [translation API](/api-guide/translation).
 
-The server publishes 33 tools, listed below by corpus. Costs are appended to each tool's description at startup from the live pricing table, so `get_pricing_in` is the authority rather than this page.
+The server publishes 26 tools, listed below by corpus. Costs are appended to each tool's description at startup from the live pricing table, so `get_pricing_in` is the authority rather than this page.
 
 <Accordion title="Legislation: acts, sections, amendments and citations">
   | Tool | What it does | Credits |
   |------|-------------|---------|
-  | `search_acts` | Search Central and State Acts plus the principal regulators' instruments, down to the section. | 2 |
-  | `list_acts` | Browse enactments by jurisdiction, regulator, year and status. | 1 |
+  | `search_acts` | Search legislation down to the section. With no `query`, browse acts. | 2, or 1 to browse |
   | `get_act_structure` | An act's table of contents. | 2 |
-  | `india_act_record` | One act's record: what it is, whether it is still law as three separate statements, links to its text, and counts. | 1 |
-  | `get_act_versions` | Every state of an act's text the corpus sync recorded. | 1 |
-  | `get_act_section` | Metadata for one provision, without its wording. `include` adds its recorded amendments and the provisions it cites. | 2 |
-  | `get_act_section_body` | The publisher's full text for one provision. | 3 |
-  | `get_act_amendments` | Amendment history: substitutions, insertions, omissions. | 5 |
+  | `india_act_record` | One act's record, its standing and links. `include` adds versions or amendments. | 1, plus 1 for versions, 5 for amendments |
+  | `get_act_section` | One provision. `include` adds amendments, cited provisions or its text. | 2, or 3 with text |
   | `india_act_definitions` | Defined terms and the provisions that define them. | 2 |
   | `india_act_cited_by` | Provisions elsewhere in the corpus that name this act. | 2 |
   | `india_act_subordinate` | Rules, regulations and notifications made under an act. | 2 |
@@ -473,11 +469,9 @@ The server publishes 33 tools, listed below by corpus. Costs are appended to eac
 <Accordion title="Case law: Supreme Court and High Court judgments">
   | Tool | What it does | Credits |
   |------|-------------|---------|
-  | `search_india_cases` | Search judgments by meaning and by words. | 2 |
-  | `list_india_cases` | Browse judgments by court and decision date. | 1 |
+  | `search_india_cases` | Search judgments, or browse them by court and date with no query. | 2, or 1 to browse |
   | `list_india_courts` | The canonical court registry, with per-court holdings. | Free |
-  | `get_india_case_detail` | One judgment's case-level record. | 1 |
-  | `get_india_case_body` | The judgment's full text. | 3 |
+  | `get_india_case` | One judgment's record. `include=body` adds the full text. | 1, or 4 with text |
   | `get_india_similar_cases` | Judgments semantically closest to this one. | 2 |
   | `resolve_india_case` | A case id, SCR citation or case number to the judgment it names. | 2 |
   | `resolve_india_cases_batch` | The same resolver over up to 100 distinct inputs. | 2 each |
@@ -485,16 +479,15 @@ The server publishes 33 tools, listed below by corpus. Costs are appended to eac
 
 <Accordion title="Tribunals: matters before 15 forums">
   <Warning>
-    These tools search **metadata**, not judgment text. A matter whose title, petitioner or respondent does not contain your term will not be found, whatever its order says.
+    A normal search reads titles, party names and case numbers, not document text. Text search covers only part of the documents, so an empty result proves nothing.
   </Warning>
 
   | Tool | What it does | Credits |
   |------|-------------|---------|
   | `list_india_tribunal_forums` | The fifteen forums, with record counts and date spans. Call it first: it carries the `code` every other route takes. | Free |
-  | `search_india_tribunal_matters` | Matters whose title, petitioner or respondent contains your term. | 2 per page |
-  | `list_india_tribunal_matters` | Matters by forum, bench, year, date or exact case number. | 1 per page |
-  | `get_india_tribunal_matter` | Everything held about one matter. The authority on `decisionDate`. | 1 |
-  | `list_india_tribunal_matter_orders` | The orders recorded against one matter. Only three forums keep an order list. | 1 |
+  | `list_india_tribunal_benches` | A forum's bench values, with counts. | Free |
+  | `list_india_tribunal_matters` | Browse matters, or search them with `q`. `scope=text` searches document text. | 1 browse, 2 search, 3 text |
+  | `get_india_tribunal_matter` | One matter with its order list. The authority on `decisionDate`. | 1 |
 </Accordion>
 
 <Accordion title="Billing, coverage and aliases">

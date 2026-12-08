@@ -112,6 +112,11 @@ def write(page: str, name: str, body: str) -> None:
     path.write_text(text[:a] + "\n\n" + body + "\n\n" + text[b:], encoding="utf-8")
 
 
+def rows_of(body: dict, old: str) -> list:
+    """List rows: `results` (envelope of 2026-12-08) or the older key production may still serve."""
+    return body["results"] if "results" in body else body[old]
+
+
 def seed_links() -> tuple[dict, dict]:
     sql = SEED.read_text(encoding="utf-8")
     publishers = {m[0]: (m[1].replace("''", "'"), m[2]) for m in re.findall(
@@ -131,7 +136,7 @@ def regulatory() -> None:
     data = get("reg/sources")
     names, urls = seed_links()
     by_pub: dict[str, list] = {}
-    for s in data["sources"]:
+    for s in rows_of(data, "sources"):
         if s["documentCount"]:
             by_pub.setdefault(s["publisherId"], []).append(s)
     grouped = {p for ids in GROUPS.values() for p in ids.split()}
@@ -165,7 +170,7 @@ def regulatory() -> None:
 
 
 def courts() -> None:
-    data = get("courts")["data"]
+    data = rows_of(get("courts"), "data")
     total = sum(c["judgmentCount"] for c in data)
     rows = []
     for c in data:
@@ -180,7 +185,7 @@ def courts() -> None:
 
 
 def forums() -> None:
-    data = sorted(get("tribunals/forums")["data"], key=lambda f: -f["recordCount"])
+    data = sorted(rows_of(get("tribunals/forums"), "data"), key=lambda f: -f["recordCount"])
     total = sum(f["recordCount"] for f in data)
     rows = [[link(f["name"], FORUM_SITES.get(f["code"])), f"{f['recordCount']:,}", str(f["firstDecisionYear"] or "-"),
              f["subjectArea"], f"`{f['code']}`"] for f in data]
@@ -191,7 +196,8 @@ def forums() -> None:
 
 
 def acts() -> None:
-    data = get("acts/coverage")["data"]
+    body = get("acts/coverage")
+    data = body["coverage"] if "coverage" in body else body["data"]
     alias = {"jammu-kashmir": "jammu-and-kashmir", "andaman-nicobar": "andaman-and-nicobar-islands",
              "dadra-nagar-haveli": "dadra-and-nagar-haveli-and-daman-and-diu"}
     agg: dict[str, list[int]] = {}

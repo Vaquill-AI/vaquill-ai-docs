@@ -27,6 +27,72 @@ The documented routes are under `/us/statutes/`.
   See [SDKs](/api-guide/sdks/overview).
 - To be told when the law changes, not when the API changes, use [Law change alerts](/api-guide/alerts).
 
+<Update label="2026-12-08" description="India API: fewer routes and one response shape" tags={["Breaking", "Endpoint"]}>
+
+### Changed
+
+India routes that did the same job are now one route.
+Each removed route answers a free `410` ([`route_removed`](/errors/codes#route_removed)) with the new URL. Update your calls.
+
+<Accordion title="Old and new India routes">
+
+| Removed | Use instead |
+|---|---|
+| `GET /in/acts/list` | `POST /in/acts/search` with no `query` |
+| `GET /in/acts/filters` | `GET /in/acts/coverage?include=filters` |
+| `GET /in/acts/{actId}/text` | `GET /in/acts/{actId}` (`links`) |
+| `GET /in/acts/{actId}/status` | `GET /in/acts/{actId}` |
+| `GET /in/acts/{actId}/versions` | `GET /in/acts/{actId}?include=versions` |
+| `GET /in/acts/{actId}/amendments` | `GET /in/acts/{actId}?include=amendments` |
+| `GET /in/acts/{actId}/sections/{n}/body` | `GET /in/acts/{actId}/sections/{n}?include=body` |
+| `GET /in/acts/{actId}/sections/{n}/history` | `GET /in/acts/{actId}/sections/{n}?include=history` |
+| `GET /in/acts/{actId}/sections/{n}/references` | `GET /in/acts/{actId}/sections/{n}?include=references` |
+| `GET /in/cases/list` | `GET /in/cases/search` with no `q` |
+| `GET /in/cases/{caseId}/detail` | `GET /in/cases/{caseId}` |
+| `GET /in/cases/{caseId}/body` | `GET /in/cases/{caseId}?include=body` |
+| `GET /in/tribunals/matters/search` | `GET /in/tribunals/matters?q=` |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}/detail` | `GET /in/tribunals/matters/{tribunal}/{matterId}` |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}/orders` | `GET /in/tribunals/matters/{tribunal}/{matterId}` (`matter.orders`) |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}/orders/{index}/file` | `GET .../{matterId}/file?order={index}` |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}/documents/{ref}/text` | `GET .../{matterId}/file?format=text&ref={ref}` |
+| `GET /in/reg/documents/{id}/detail` | `GET /in/reg/documents/{id}` |
+
+</Accordion>
+
+- Reading a case with its text now costs 4 credits: 1 for the record and 3 for the text.
+- `GET /in/reg/changes` returns a short `document` by default. Send `include=document` for the full record.
+- `GET /in/reg/sources` takes `docType`, and leaves run details out unless you send `include=health`.
+- `GET /in/credits/balance` takes `usageDays` (1 to 90) to report recent spend.
+
+### Changed: one response shape
+
+Every India JSON response now has the same shape. Update how you read it.
+
+- Lists return `results`, `count`, `limit`, `hasMore`, `nextCursor` and `total`. `total` is `null` when not counted.
+- A single record sits under one key, such as `act`, `section`, `case`, `matter` or `document`.
+- Every response carries `creditsConsumed`, `processingTimeMs` and `requestId` at the top level.
+- Page with `limit` and `cursor`.
+
+<Accordion title="Removed and renamed fields and parameters">
+
+| Old | New |
+|---|---|
+| `data`, `meta`, `items` | `results` or the record's own key |
+| `page`, `pageSize`, `offset` | `limit` and `cursor` |
+| `amendmentsPage`, `amendmentsPageSize` | `limit` and `cursor` |
+| `creditsRemaining` | Removed. Call `GET /in/credits/balance` |
+| `caseId` on tribunals | `matterId`. Case law keeps `caseId` |
+| `publishedAt` | `publishedDate` |
+| `oldestPublishedAt`, `newestPublishedAt` | `oldestPublishedDate`, `newestPublishedDate` |
+| `dateOfAssent`, `issuedDate` | `enactmentDate` |
+| `repealEffectiveDate` | `repealDate` |
+| `date` on a tribunal's `textDocuments` | `documentDate` |
+| `id` on a regulatory facet | `value` |
+
+</Accordion>
+
+</Update>
+
 <Update label="2026-12-08" description="Docs reorganized for every reader" tags={["Docs"]}>
 
 ### Changed: docs layout

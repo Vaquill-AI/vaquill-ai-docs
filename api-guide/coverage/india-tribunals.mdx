@@ -1,18 +1,24 @@
 ---
 title: "India tribunals coverage"
 sidebarTitle: "India tribunals"
-description: "What the India tribunals corpus holds: matters before 15 Indian forums, the forums covered, and the routes to read them."
+description: "Matters before NCLT, ITAT, DRT, CESTAT and other Indian forums: what is covered, what it costs, and how to call it."
 ---
 
-<Note>
-  This page is about **India** tribunals: matters before Indian tribunals and a few regulators and boards.
-  It is a separate corpus from [India case law](/api-guide/coverage/india-case-law), [India regulatory publications](/api-guide/coverage/india-regulatory) and [India legislation](/api-guide/coverage/india).
-  A matter is identified by a forum `code` and a `caseId` together. No `actId`, `documentId` or `courtId` applies here.
-</Note>
+Look up matters before NCLT, ITAT, DRT, CESTAT and other Indian forums.
+A matter is one case, order sheet or ruling as a forum published it.
 
-India tribunals is an index of matters from 15 forums, such as NCLT, ITAT, DRT and CESTAT.
-You can browse by forum, bench and year, search by party or title, read a matter's record and orders, and download its document.
-It does not hold judgment text: search reads titles and party names only, and the document is served as a file.
+<Warning>
+  A normal search reads titles, party names and case numbers, not the text of orders.
+  A text search reads only part of the documents.
+  An empty result never means no tribunal has decided an issue.
+</Warning>
+
+## What you can do with it
+
+- Search by party name, case title or case number.
+- Search inside the text of documents, where we have read them.
+- Browse a forum by bench, year or member.
+- Read a matter and its orders, and download its document where we hold one.
 
 ## Forums and how much we hold
 
@@ -43,89 +49,243 @@ A record is a judgment, an order, an order sheet or a case listing.
 
 {/* END generated:forums */}
 
-A matter is one case, order sheet or ruling as a forum published it.
 Four of the 15 forums are not tribunals: the CCI is a regulator, the IBBI a board, RERA an authority and the GST AAR an advance-ruling body.
 
 ## Not covered yet
 
-- Judgment text. A search miss does not show that a document avoids your term.
+- Searchable text for every document. Text search coverage is partial.
 - A document for every matter. NCLT and DRT in particular hold documents for only some matters.
-- Order lists for most forums. Only `cat_cis`, `drt` and `nclt` keep one.
+- Order lists for most forums. Only CAT, DRT and NCLT keep one.
 
 ## How fresh is it
 
-`GET /in/tribunals/forums` is free and returns each forum's record counts, first decision year, document availability and when it was counted (`countedAt`).
+The free forum list returns each forum's counts and when they were counted.
 Show users what it returns rather than what this page says.
+
+## Use it without code
+
+Connect it to your AI assistant and ask in plain English: see the [India server](/integrations/mcp/vaquill#india-server).
+
+## What it costs
+
+Listing the forums and benches is free.
+Browsing costs 1 [credit](/api-guide/authentication) a page, a search 2, and a text search 3.
+A matter or a document file costs 1, and a document's text costs 3.
 
 ## For developers
 
-The base URL is `https://api.vaquill.ai/api/v1`. There are seven `GET` routes, and every one uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and scope `cases:read`.
+The base URL is `https://api.vaquill.ai/api/v1`.
+Every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and the scope `cases:read`.
 Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
 
-`code` is the value the `tribunal` filter takes.
-`forumType` is `tribunal`, `regulator`, `board`, `authority` or `advance-ruling`.
-Only `cat_cis`, `drt` and `nclt` keep an order list.
+| Endpoint | What it does | Credits |
+|---|---|---|
+| `GET /in/tribunals/forums` | The forums, with counts and document availability. | Free |
+| `GET /in/tribunals/forums/{tribunal}/benches` | A forum's bench values, with counts. | Free |
+| `GET /in/tribunals/matters` | Browse without `q`, search with it. | 1 browse, 2 search, 3 text search |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}` | One matter, with its full order list. | 1 |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}/file` | The matter's PDF, an order's PDF, or document text. | 1, or 3 for text |
+
+A matter is the pair of a forum `code` and a `matterId`.
+Never use `matterId` alone, and never work out the forum from its prefix.
+
+### Browse and search
+
+Both take `tribunal`, `year`, `decidedFrom`, `decidedTo`, `isJudgment`, `bench`, `judge` and `party`.
+Without `q`, results are newest first (`sort=oldest` reverses), and `caseNumber` finds an exact number within one `tribunal`.
+With `q`, `scope` chooses what to search:
+
+| `scope` | Searches | Credits |
+|---|---|---|
+| `metadata` (default) | Title, petitioner, respondent, case number. | 2 |
+| `text` | Document text, with snippets and page numbers. | 3 |
+| `all` | Both. | 3 |
+
+Words match whole, in any order. Quote words to keep them together.
+Every search reports `searchScope` and `searchedFields`, and a text search reports `textCoverage`.
+Parameters that do not fit the call, such as `scope` without `q`, are refused and not charged.
 
 <AccordionGroup>
-<Accordion title="Routes and credits">
-
-The Credits column is a snapshot. The live pricing matrix is authoritative.
-
-| Endpoint | What it does | Credits |
-|---|---|---:|
-| `GET /in/tribunals/forums` | The 15 forums, with counts, the judgment split and document availability. | **0** |
-| `GET /in/tribunals/matters` | Browse by forum, bench, year, decision date or exact case number, newest decision first. | 1 per page |
-| `GET /in/tribunals/matters/search` | Search by party or title. Not judgment text. | 2 per page |
-| `GET /in/tribunals/matters/{tribunal}/{caseId}/detail` | One matter's full record, and the authority on its decision date. | 1 |
-| `GET /in/tribunals/matters/{tribunal}/{caseId}/orders` | The orders recorded against a matter, or why there is no list. | 1 |
-| `GET /in/tribunals/matters/{tribunal}/{caseId}/file` | The document held for a matter, as PDF bytes. | 1 |
-| `GET /in/tribunals/matters/{tribunal}/{caseId}/orders/{index}/file` | One order's own document, as PDF bytes. `index` is the order's position in `/orders`. | 1 |
-
-</Accordion>
 <Accordion title="Example: list the forums">
 
 ```bash
-curl https://api.vaquill.ai/api/v1/in/tribunals/forums \
+curl "https://api.vaquill.ai/api/v1/in/tribunals/forums" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
 </Accordion>
-<Accordion title="How to read a forum">
+<Accordion title="Example: list the NCLT benches">
 
-- **Documents.** Check `hasFile` before calling `/file`. A missing document is a 404 `matter_file_unavailable`, and it does not mean the matter is missing.
-- **Orders.** Only `cat_cis`, `drt` and `nclt` keep an order list. The other 12 answer `not_applicable`, which is a 200. Some DRT matters answer `unjoinable`, which means unknown rather than none. `links.orders` is present only on the three forums that keep a list.
-- **Order documents.** `/file` serves the one document held against the matter. An order can have its own, which `/orders/{index}/file` serves. Check `hasFile` on the order first: in CAT CIS every order has one, while most DRT orders do not. Read the `/orders` list before asking for a file.
-- **`sourceUrl`.** The publisher's own page for a matter. It is null where none is stored, and it is not a link to our archive.
-- **`forumAttributes`.** On `/detail` only. Twelve forums keep fields the common record has no room for, such as NCLT's `caseStatus`, DRT's `tribunalType` and ITAT's `assessmentYear`. The object is empty on the other three, and a missing field is left out rather than sent as null.
-- **`isJudgment`.** In CAT CIS, `false` means an order sheet we hold. In NCLT, `false` means a case listing with no document.
-- **`docType`.** Informational, not a filter. CCI uses `combination`, `antitrust` and `press_releases`, and ATFP uses `order` and `judgment`.
+```bash
+curl "https://api.vaquill.ai/api/v1/in/tribunals/forums/nclt/benches" \
+  -H "Authorization: Bearer vq_key_..."
+```
 
 </Accordion>
-<Accordion title="Paging">
+<Accordion title="Example: browse CAT matters from 2024">
 
-`/matters` and `/matters/search` page with a [cursor](/api-guide/pagination), not an offset.
-Send the `nextCursor` you were given, unchanged, and keep going while `hasMore` is true.
-There is no `total`, on purpose: use `GET /in/tribunals/forums` for per-forum counts.
+```bash
+curl "https://api.vaquill.ai/api/v1/in/tribunals/matters?tribunal=cat_cis&year=2024&limit=25" \
+  -H "Authorization: Bearer vq_key_..."
+```
 
 </Accordion>
-<Accordion title="Known limits">
+<Accordion title="Example: search inside document text">
 
-- Read `dateQuality` before treating `decisionDate` as exact. In NCLT many matters store the filing date in the decision-date column, so it is withheld and `filedOn` on `/detail` carries it.
-- A list row and a detail response can disagree about one NCLT matter. `/detail` is the authority.
-- `caseNumber` is null on some matters, mostly DRT, and is never an empty string.
-- `scrapedAt` is when we collected a record, not when it was decided. Do not sort on it.
+```bash
+curl -G "https://api.vaquill.ai/api/v1/in/tribunals/matters" \
+  -H "Authorization: Bearer vq_key_..." \
+  --data-urlencode "q=limitation period" \
+  --data-urlencode "scope=text" \
+  --data-urlencode "tribunal=nclt"
+```
+
+</Accordion>
+<Accordion title="Filter and field details">
+
+- `bench` is matched exactly, such as `nclt_ahmedabad`. Copy it from the benches list.
+- `caseNumber` is exact too. CAT writes `O.A./796/2024`, and `OA/796/2024` matches nothing.
+- `isJudgment: false` means an order sheet in CAT, and a case listing with no document in NCLT.
+- `docType` is not a filter.
+- A row's `links` holds `self`, and `file` when a document is held.
+- Text search also takes `kind`, `dateFrom`, `dateTo`, `stemming` and `snippets`.
+- `limit` is 1 to 100. It defaults to 25 when browsing and 10 when searching.
 
 </Accordion>
 </AccordionGroup>
 
+### Read a matter and its orders
+
+The record comes back under `matter`. It adds `sourceUrl`, `filedOn`, `textDocuments`, `forumAttributes` and the `orders` block.
+It is the authority on `decisionDate`.
+Read `matter.orders.status` before the list:
+
+| `status` | Meaning |
+|---|---|
+| `listed` | The lookup ran. An empty list is a real answer. |
+| `not_applicable` | This forum publishes no order list. Do not retry. |
+| `unjoinable` | Whether orders exist is unknown. Never report "no orders". |
+
+Orders are newest first. `truncated` says the list was cut.
+Each order carries an `index` and `hasFile`.
+
+<AccordionGroup>
+<Accordion title="Example: read one matter">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA7962024_5dd99505" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+</Accordion>
+<Accordion title="Example: the orders block of a matter">
+
+```json
+{
+  "matter": {
+    "orders": {
+      "status": "listed",
+      "orders": [
+        { "index": 0, "orderDate": "2024-07-18", "dateQuality": "exact", "orderType": "Original Application", "hasFile": true }
+      ],
+      "truncated": false
+    }
+  }
+}
+```
+
+</Accordion>
+</AccordionGroup>
+
+### Get a document or its text
+
+With no parameters, `/file` returns the matter's PDF.
+Add `order={index}` for one order's PDF.
+Add `format=text` for a document's text as JSON, choosing it with `ref` from `textDocuments` (default `main`).
+The text comes back under `document`.
+Page through text with `pageFrom` and `pageTo`: one call returns at most 50 pages or 200,000 characters.
+Check `hasFile` first. A missing document does not mean the matter is missing.
+
+<AccordionGroup>
+<Accordion title="Example: download the matter's PDF">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA7962024_5dd99505/file" \
+  -H "Authorization: Bearer vq_key_..." \
+  -L -o matter.pdf
+```
+
+</Accordion>
+<Accordion title="Example: download one order's PDF">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA7962024_5dd99505/file?order=0" \
+  -H "Authorization: Bearer vq_key_..." \
+  -L -o order.pdf
+```
+
+</Accordion>
+<Accordion title="Example: read a document's text">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA7962024_5dd99505/file?format=text&ref=main&pageFrom=1&pageTo=5" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+</Accordion>
+</AccordionGroup>
+
+### Dates
+
+`decisionDate` is withheld rather than guessed. Read `dateQuality` first.
+
+| `dateQuality` | Meaning |
+|---|---|
+| `exact` | A real decision date. |
+| `filing_only` | Only a filing date is held. `filedOn` on the matter carries it. |
+| `implausible` | The stored value cannot be right. |
+| `missing` | The forum records no date. |
+
+In NCLT, a list row and the matter record can disagree. Trust the matter record.
+Do not sort on `scrapedAt`: it is when we collected the record.
+
+### Paging
+
+Matter lists page with a [cursor](/api-guide/pagination).
+Lists return `results` with `limit`, `hasMore` and `nextCursor`.
+Send `nextCursor` back as `cursor`, unchanged, while `hasMore` is `true`.
+A cursor belongs to one query, and matter lists do not count a `total`.
+
+### Errors
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `unknown_tribunal` | Not a `code` from the forum list. Not charged. |
+| 400 | `invalid_query` | Values are malformed or contradict each other. Not charged. |
+| 400 | `invalid_cursor` | The cursor belongs to another query. Not charged. |
+| 422 | `validation_error` | A parameter is unknown or out of bounds. Not charged. |
+| 404 | `matter_not_found` | No such matter in that forum. Refunded. |
+| 404 | `matter_file_unavailable` | The matter exists, but no document is held. Refunded. |
+| 404 | `order_not_found` | No order at that index. Refunded. |
+| 404 | `text_not_available` | No text is held for that document. Refunded. |
+| 503 | `tribunals_backend_unavailable` | A failure on our side. Retry. Refunded. |
+
+Every other code is on [Errors and rate limits](/errors/codes).
+
+### Known limits
+
+- `caseNumber` is `null` on some matters, mostly DRT.
+- On NGT, the archived document can be older than the order `sourceUrl` names.
+- An order's `index` is its position in the list, so a new order shifts it.
+
 ## Related
 
 <CardGroup cols={2}>
-  <Card title="Quickstart" href="/api-guide/india-tribunals-quickstart">
-    Find a matter, read it, check its orders and fetch its document in six requests.
-  </Card>
   <Card title="India case law" href="/api-guide/coverage/india-case-law">
-    The separate corpus of Supreme Court and High Court judgments.
+    Supreme Court and High Court judgments.
+  </Card>
+  <Card title="India regulatory publications" href="/api-guide/coverage/india-regulatory">
+    Circulars and orders from regulators.
   </Card>
   <Card title="Legal translation" href="/api-guide/translation">
     Translate orders into the 22 Eighth Schedule languages.

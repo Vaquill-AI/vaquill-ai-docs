@@ -37,7 +37,7 @@ Every page must work for both.
 - Never describe ingestion plumbing: robots.txt, crawlers, scrapers, user agents, OCR pipelines, backfills, internal job names. State the outcome only.
 - Headline totals only (7.4M+, 1.8M+). No small per-row counts, no fill-rate percentage tables, no "measured as distinct pairs" methods, no "held but not served" rows.
 - Exception, India coverage pages: list every publisher, court, forum and jurisdiction with its count and official link, so readers can verify. These tables come from `python3 scripts/india_coverage.py`. Never trim or hand-edit them.
-- India quickstarts open for the person deciding (what it does, what is covered, no-code route, cost). All code and API detail sits under `## For developers`.
+- India coverage pages (quickstarts are folded into them) open for the person deciding (what it does, what is covered, no-code route, cost). All code and API detail sits under `## For developers`.
 - "Known limits" sections: at most 4 one-line bullets that change how someone uses the data.
 - State each fact once, on the page that owns it, and link to it from elsewhere. Do not copy a count or caveat onto a second page.
 - Never narrate revision history ("this page previously said"). That goes in the changelog.
@@ -59,7 +59,7 @@ Every page must work for both.
 
 **Headings**
 - The developer part of a reader page is `## For developers` (subsections under it are `###`).
-- Every page ends with exactly one closing section: `## Next steps` on tutorials (Quickstart, SDKs, Recipes, India quickstarts, MCP setup pages), `## Related` everywhere else. It is a `<CardGroup cols={2}>` of 2 to 4 cards. Never "See also", "Support", "More".
+- Every page ends with exactly one closing section: `## Next steps` on tutorials (Quickstart, SDKs, Recipes, MCP setup pages), `## Related` everywhere else. It is a `<CardGroup cols={2}>` of 2 to 4 cards. Never "See also", "Support", "More".
 - Headings are sentence case, plain words, no trailing punctuation.
 
 **Shared text**: free credits text comes from `snippets/free-credits.mdx` (`import FreeCredits from '/snippets/free-credits.mdx';` then `<FreeCredits />`). Never retype it. Same for every other file in `snippets/`.
