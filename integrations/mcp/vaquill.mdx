@@ -447,7 +447,7 @@ Two things are not on this server:
 - **Regulatory publications** (circulars, orders, notices and press releases) are on their own server, [reg-mcp](#regulatory-server).
 - **Translation** is REST only, not MCP. See the [translation API](/api-guide/translation).
 
-The server publishes 26 tools, listed below by corpus. Costs are appended to each tool's description at startup from the live pricing table, so `get_pricing_in` is the authority rather than this page.
+The server publishes 22 tools, listed below by corpus. Costs are appended to each tool's description at startup from the live pricing table, so the `vaquill://pricing` resource is the authority rather than this page.
 
 <Accordion title="Legislation: acts, sections, amendments and citations">
   | Tool | What it does | Credits |
@@ -459,8 +459,7 @@ The server publishes 26 tools, listed below by corpus. Costs are appended to eac
   | `india_act_definitions` | Defined terms and the provisions that define them. | 2 |
   | `india_act_cited_by` | Provisions elsewhere in the corpus that name this act. | 2 |
   | `india_act_subordinate` | Rules, regulations and notifications made under an act. | 2 |
-  | `resolve_india_citation` | The provision named by a citation, such as `s.302 IPC`. | 2 |
-  | `resolve_india_citations_batch` | The same resolver over up to 50 distinct citations. | 2 each |
+  | `resolve_india_citations` | The provisions named by up to 50 citations in one call, such as `s.302 IPC`. `asAtDate` resolves an IPC or CrPC number to the right side of the 2023 codes. | 2 each |
   | `get_corresponding_provisions` | Map a repealed criminal code to its 2023 successor: IPC to BNS, CrPC to BNSS. Filter by old or new section. | 1 |
   | `get_coverage` | Corpus counts by jurisdiction, regulator and status, plus coverage depth. `include=filters` adds the filter vocabulary with counts. | Free |
   | `get_changes` | The act-level change feed of the weekly corpus sync. `actId` narrows it to one act. | 1 |
@@ -473,8 +472,7 @@ The server publishes 26 tools, listed below by corpus. Costs are appended to eac
   | `list_india_courts` | The canonical court registry, with per-court holdings. | Free |
   | `get_india_case` | One judgment's record. `include=body` adds the full text. | 1, or 4 with text |
   | `get_india_similar_cases` | Judgments semantically closest to this one. | 2 |
-  | `resolve_india_case` | A case id, SCR citation or case number to the judgment it names. | 2 |
-  | `resolve_india_cases_batch` | The same resolver over up to 100 distinct inputs. | 2 each |
+  | `resolve_india_cases` | Up to 100 case ids, neutral citations, SCR citations or case numbers to the judgments they name, in one call. | 2 each |
 </Accordion>
 
 <Accordion title="Tribunals: matters before 15 forums">
@@ -485,18 +483,14 @@ The server publishes 26 tools, listed below by corpus. Costs are appended to eac
   | Tool | What it does | Credits |
   |------|-------------|---------|
   | `list_india_tribunal_forums` | The fifteen forums, with record counts and date spans. Call it first: it carries the `code` every other route takes. | Free |
-  | `list_india_tribunal_benches` | A forum's bench values, with counts. | Free |
   | `list_india_tribunal_matters` | Browse matters, or search them with `q`. `scope=text` searches document text. | 1 browse, 2 search, 3 text |
   | `get_india_tribunal_matter` | One matter with its order list. The authority on `decisionDate`. | 1 |
 </Accordion>
 
-<Accordion title="Billing, coverage and aliases">
+<Accordion title="Billing and aliases">
   | Tool | What it does | Credits |
   |------|-------------|------|
-  | `get_pricing_in` | Per-endpoint credit costs for the India surface. | Free |
-  | `get_india_credit_balance` | The account-wide credit balance, shared with the US API. | Free |
-  | `get_coverage` | What the India corpus holds and how current each part is. | Free |
-  | `get_changes` | What has changed in the corpus, as a feed. | 1 |
+  | `get_india_credit_balance` | The account-wide credit balance, shared with the US API. `usageDays` adds spend by day. | Free |
   | `search` | Single-string search, for clients that require this exact interface. | 2 |
   | `fetch` | Single-string fetch by id, URL or citation. | 3 |
 
@@ -508,7 +502,9 @@ Records say `hasFile`, and the REST `/file` routes return the document.
 
 **Resources**: `vaquill://guide` (how to use the corpus), `vaquill://in/filters` (the act filter vocabulary) and `vaquill://pricing` (live credit pricing).
 
-**Prompts**: `old_code_citation` answers an IPC or CrPC citation under the 2023 code that replaced it. `indian_provision_check` finds and verifies what Indian law says on a point, with the amendment caveat stated correctly.
+**Prompts**: `old_code_citation` answers an IPC or CrPC citation under the 2023 code that replaced it. `indian_provision_check` finds and verifies what Indian law says on a point, with the amendment caveat stated correctly. `indian_case_law_research` researches Indian case law on a point, reads the judgments and says what the corpus can and cannot show.
+
+The tools renamed on December 8, 2026 still answer, with an error naming the replacement: `resolve_india_citation` and `resolve_india_citations_batch` are now `resolve_india_citations`, and `resolve_india_case` and `resolve_india_cases_batch` are now `resolve_india_cases`. The bench list is a field filter on `list_india_tribunal_matters`, and prices are in the `vaquill://pricing` resource.
 
 ## Regulatory server
 
@@ -523,17 +519,15 @@ Indian regulatory publications are served from their own host:
 
 This is the corpus the regulatory tracker feeds: circulars, orders, notices and press releases from named Indian regulators (SEBI, RBI, MCA, IRDAI, TRAI, DGFT and others), with their original files and a change history. It is administrative and persuasive material, not binding authority, so it is a separate connection from Indian law.
 
-Seven tools, and the same `vq_key_...` as every other Vaquill server. Five read the corpus. The last two are free account tools, so you can check your balance and prices without switching connections.
+Five tools, and the same `vq_key_...` as every other Vaquill server. Four read the corpus. The last is a free account tool, so you can check your balance without switching connections. Original files are not a tool, because a tool result cannot carry one: use the REST `/file` route.
 
 | Tool | What it does | Credits |
 |---|---|---|
 | `get_regulatory_coverage` | What the corpus covers and how fresh each source is. Read it before trusting an empty result anywhere else. Without `publisherId` it returns a compact summary per publisher; pass `publisherId`, or `view` set to `sources`, for every source. | Free |
 | `search_regulatory_documents` | One route for searching and listing, with scope filters. Filter by `lane` (repeatable) and by `firstSeenFrom` and `firstSeenTo`, each a date or an ISO instant. Results page with a cursor, relevance included. | 1 |
 | `get_regulatory_document` | One document, with its body, capture history or diff on request. A requested body comes in slices of `bodyMaxChars` (default 20000) from `bodyOffset`: page on with the `bodyNextOffset` in the result until it is `null`. `versionId` reads an older capture's text. The diff lists the changed lines as `addedSample` and `removedSample`. | 1 |
-| `get_regulatory_document_file` | The publisher's original file as archived. | 1 |
 | `list_regulatory_changes` | An append-only feed: new, rechanged or retracted. Narrow it with `q`, which matches a document's current text, and with `lane`. An empty page means nothing is new: keep your cursor, and store it outside the conversation. | 1 |
-| `get_india_credit_balance` | Your remaining credits. | Free |
-| `get_pricing_in` | Credit-to-price conversion and per-endpoint costs for the India API, billed in US dollars. No authentication is required. | Free |
+| `get_india_credit_balance` | Your remaining credits, shared with every Vaquill server. | Free |
 
 
 ## Self-hosting
