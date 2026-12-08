@@ -4,9 +4,17 @@ sidebarTitle: "Ground an LLM"
 description: "Retrieve US statutes and regulations, then make an LLM answer only from that text, with links to the official source"
 ---
 
+import CreditsConsumed from '/snippets/credits-consumed.mdx';
+
 ## What you will build
 
 You will build an answer flow where a model replies only from retrieved statute text, with a citation and an official link on every claim. A researcher can check each statement against the law itself.
+
+## What grounding is
+
+Grounding means an AI model answers from the actual text of the law instead of from memory.
+You fetch the relevant sections first, hand the model their exact wording, and require it to cite what it uses.
+Each section comes with a citation, its full text and a link to the official source, so a reader can check every claim.
 
 ## Before you start
 
@@ -230,6 +238,45 @@ if __name__ == "__main__":
 
 </Steps>
 
+## Practical guidance
+
+[Best practices](/api-guide/best-practices) covers scoping, `excerpt`, `relevanceScore` and cost per body.
+
+<AccordionGroup>
+  <Accordion title="Keep the retrieved text verbatim">
+    Pass the `body` text through untouched.
+    Paraphrasing can shift the meaning.
+  </Accordion>
+
+  <Accordion title="Carry the citation and source URL with every passage">
+    Keep each passage next to its `citation` and its source URL (for example `htmlUrl`, `stateHtmlUrl`, or `govInfoHtmlUrl`).
+    The model can then attribute claims, and your UI can show clickable citations.
+  </Accordion>
+
+  <Accordion title="Gate the context block on noGoodMatch">
+    Check `noGoodMatch` on the search response before you build the context.
+    When it is `true`, nothing in the corpus looks on point.
+    Tell the user, and do not give the model weak passages.
+    When it is `null`, retry the query.
+
+    Do not drop results below a fixed `relevanceScore` cutoff.
+    Use the score only to order what you show.
+  </Accordion>
+
+  <Accordion title="Verify the model's citations before showing the answer">
+    Check that every `actId` or citation in the model's answer appears in the set you passed in.
+    Drop or flag anything that does not.
+  </Accordion>
+
+  <Accordion title="Watch what retrieval costs">
+    A grounded turn is one search plus one body per section you cite.
+    Cost grows with the sections you cite, not the sections you retrieve.
+    Cache on `actId`.
+
+    <CreditsConsumed />
+  </Accordion>
+</AccordionGroup>
+
 ## Scope
 
 <Accordion title="Narrow the scope for better retrieval">
@@ -241,8 +288,11 @@ if __name__ == "__main__":
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Grounding LLMs" href="/api-guide/grounding-llms">
-    The concepts behind grounding
+  <Card title="Best practices" href="/api-guide/best-practices">
+    Scope queries, choose a `matchType`, cache coverage and handle errors
+  </Card>
+  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
+    Check that a section is still good law before the model cites it
   </Card>
   <Card title="Pick the best source URL" href="/api-guide/concepts/formats#picking-the-best-available-format">
     The full preference order
@@ -250,7 +300,7 @@ if __name__ == "__main__":
   <Card title="Statute chatbot" href="/api-guide/recipes/statute-chatbot">
     The same loop as a chatbot
   </Card>
-  <Card title="Vaquill MCP server" href="/integrations/mcp/vaquill">
-    The same retrieval as tools for an AI agent
+  <Card title="Citation formats" href="/api-guide/concepts/citation-formats">
+    Verify the citations a model writes by resolving them
   </Card>
 </CardGroup>

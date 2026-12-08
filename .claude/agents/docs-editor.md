@@ -36,6 +36,8 @@ Every page must work for both.
 - Never name third-party companies or products (no LexisNexis, Westlaw, Justia, Cornell LII, CourtListener, CanLII, GovInfo-style source branding beyond official government publishers named generically). Say "the official publisher", "a commercial publisher".
 - Never describe ingestion plumbing: robots.txt, crawlers, scrapers, user agents, OCR pipelines, backfills, internal job names. State the outcome only.
 - Headline totals only (7.4M+, 1.8M+). No small per-row counts, no fill-rate percentage tables, no "measured as distinct pairs" methods, no "held but not served" rows.
+- Exception, India coverage pages: list every publisher, court, forum and jurisdiction with its count and official link, so readers can verify. These tables come from `python3 scripts/india_coverage.py`. Never trim or hand-edit them.
+- India quickstarts open for the person deciding (what it does, what is covered, no-code route, cost). All code and API detail sits under `## For developers`.
 - "Known limits" sections: at most 4 one-line bullets that change how someone uses the data.
 - State each fact once, on the page that owns it, and link to it from elsewhere. Do not copy a count or caveat onto a second page.
 - Never narrate revision history ("this page previously said"). That goes in the changelog.
@@ -65,7 +67,7 @@ Every page must work for both.
 **Figures**: a headline figure (20M+ cases, 7.4M+ sections, 4.0M+ bills, 1.8M+ register notices) may appear on the coverage hub, the overview and the page that owns it. Anywhere else, link to the owning page instead of repeating the number.
 
 **Cross-links**
-- The first mention on a page of a concept that has its own page is a link: `corpusType` to /api-guide/concepts/corpus-types, `goodLawStatus` and "good law" to /api-guide/concepts/status-and-currency, pinpoints to /api-guide/concepts/pinpoints, point-in-time or `asOf` to /api-guide/point-in-time, credits and pricing to /api-guide/authentication, idempotency and retries to /api-guide/errors, session laws, bills, registers, rulemaking, legislative history and local law to their guides, alerts to /api-guide/alerts. Link once per page, not every mention.
+- The first mention on a page of a concept that has its own page is a link: `corpusType` to /api-guide/concepts/corpus-types, `goodLawStatus` and "good law" to /api-guide/concepts/status-and-currency, pinpoints to /api-guide/concepts/pinpoints, point-in-time or `asOf` to /api-guide/point-in-time, credits and pricing to /api-guide/authentication, idempotency and retries to /errors/codes, session laws, bills, registers, rulemaking, legislative history and local law to their guides, alerts to /api-guide/alerts. Link once per page, not every mention.
 - Every page links out to at least 3 other pages, and the closing section points to the next logical page.
 
 ## Mintlify components you may use

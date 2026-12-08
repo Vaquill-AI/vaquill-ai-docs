@@ -4,6 +4,36 @@ sidebarTitle: "Quickstart"
 description: "Find a matter before an Indian tribunal, read it, check its orders and fetch its document, in six requests"
 ---
 
+Look up matters before NCLT, ITAT, DRT, CESTAT and other Indian forums.
+
+## What you can do with it
+
+- Search by party name or case title.
+- Browse a forum by bench and year.
+- Read a matter's details and download its document where we hold one.
+
+<Warning>
+  Search reads titles and party names only, not the text of orders.
+  An empty result never means no tribunal has decided an issue.
+</Warning>
+
+## What is covered
+
+See [every forum and how many records we hold](/api-guide/coverage/india-tribunals), with links to the official sites.
+
+## Use it without code
+
+Connect it to your AI assistant and ask in plain English: see the [India server](/integrations/mcp/vaquill#india-server).
+
+## What it costs
+
+Listing the forums is free.
+Other requests cost 1 or 2 credits each.
+
+## For developers
+
+Everything below is for the person writing the code.
+
 <Note>
   This quickstart is about **India** tribunals: matters before 15 Indian forums, such as NCLT, ITAT, DRT and CESTAT.
   For Supreme Court and High Court judgments, see [India case law](/api-guide/india-case-law-quickstart).
@@ -12,7 +42,7 @@ description: "Find a matter before an Indian tribunal, read it, check its orders
   These routes are also MCP tools (`search_india_tribunal_matters`, `list_india_tribunal_forums` and five more): see the [India server](/integrations/mcp/vaquill#india-server).
 </Note>
 
-## What you will build
+### What you will build
 
 You will list the forums, browse and search matters, read one matter, check its orders and fetch its document.
 A matter is identified by a forum `code` and a `caseId` together.
@@ -27,7 +57,7 @@ A matter is identified by a forum `code` and a `caseId` together.
   5. **A missing document is not a missing matter.** Check `hasFile` before you call `/file`.
 </Warning>
 
-## Before you start
+### Before you start
 
 Send an API key as a [Bearer token](/api-guide/authentication). The key needs the scope `cases:read`, which covers every forum and route below.
 Examples use `https://api.vaquill.ai/api/v1/in/tribunals` as the base.
@@ -187,7 +217,7 @@ Examples use `https://api.vaquill.ai/api/v1/in/tribunals` as the base.
   </Step>
 </Steps>
 
-## Paging
+### Paging
 
 `/matters` and `/matters/search` page with a cursor, not an offset.
 Send the `nextCursor` you were given, and keep calling while `meta.hasMore` is true. `limit` is 1 to 100, and defaults to 25 on browse and 10 on search.
@@ -204,7 +234,7 @@ curl -G https://api.vaquill.ai/api/v1/in/tribunals/matters \
 - A cursor belongs to one query. Change any filter and you need a fresh cursor, or you get a 400 `invalid_cursor`.
 - There is no `total`. Use `hasMore`, and use `/forums` for per-forum counts.
 
-## Filters and dates
+### Filters and dates
 
 Browse and search take `tribunal`, `year`, `decidedFrom`, `decidedTo`, `isJudgment`, `bench` and, on browse, `caseNumber`.
 Four of them behave in ways the schema cannot tell you:
@@ -248,7 +278,7 @@ From `/detail`:
 
 </Accordion>
 
-## What each call costs
+### What each call costs
 
 The per-route credit prices are in the [routes table](/api-guide/coverage/india-tribunals#for-developers).
 `GET /in/tribunals/forums` is free.
@@ -257,7 +287,7 @@ Browsing costs 1 credit a page, search costs 2 a page, and each other call costs
 An unknown forum, a malformed `caseId`, a contradictory filter and a bad cursor are refused before any charge.
 A 404 and a 503 are charged and then refunded. Read `meta.creditsConsumed` for what you were billed.
 
-## Errors
+### Errors
 
 Every error is JSON with the same shape. Branch on `code`, and quote `requestId` if you write to us.
 A 422 also carries an `errors` array that names each rejected parameter in `loc`.

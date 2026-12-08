@@ -4,6 +4,33 @@ sidebarTitle: "Quickstart"
 description: "Find an Indian Supreme Court or High Court judgment, read it, and resolve a citation to it, in six requests"
 ---
 
+Search and read judgments of the Supreme Court of India and 25 High Courts.
+
+## What you can do with it
+
+- Describe a legal point in plain words and find judgments that deal with it.
+- Read the full judgment and download its file.
+- Turn a citation or case number into the judgment it names.
+- Find judgments similar to one you already have.
+
+## What is covered
+
+See [every court, how many judgments we hold and how recent they are](/api-guide/coverage/india-case-law).
+SCC, AIR and SCC OnLine citations are not resolved.
+
+## Use it without code
+
+Connect it to your AI assistant and ask in plain English: see the [India server](/integrations/mcp/vaquill#india-server).
+
+## What it costs
+
+Listing the courts is free.
+Other requests cost 1 to 3 credits each.
+
+## For developers
+
+Everything below is for the person writing the code.
+
 <Note>
   This quickstart is about **India** case law: Supreme Court and High Court judgments.
   For acts and sections, see [India legislation](/api-guide/coverage/india).
@@ -12,12 +39,12 @@ description: "Find an Indian Supreme Court or High Court judgment, read it, and 
   These routes are also MCP tools (`search_india_cases`, `get_india_case_body`, `resolve_india_case` and six more): see the [India server](/integrations/mcp/vaquill#india-server).
 </Note>
 
-## What you will build
+### What you will build
 
 You will list the courts, search for a judgment, read it, download its text and file, and resolve a citation to a judgment.
 Each judgment has a stable `caseId`.
 
-## Before you start
+### Before you start
 
 Send an API key as a [Bearer token](/api-guide/authentication). The key needs the scope `cases:read`, which covers every court and route below.
 Examples use `https://api.vaquill.ai/api/v1/in` as the base.
@@ -132,7 +159,7 @@ An input whose backend failed comes back as `unavailable` and is refunded for th
 
 </Accordion>
 
-## Paging
+### Paging
 
 `/cases/search` and `/cases/list` page with a cursor, not an offset.
 Send the `nextCursor` you were given to resume, and keep calling while `meta.hasMore` is true.
@@ -155,7 +182,7 @@ curl -G https://api.vaquill.ai/api/v1/in/cases/list \
 To find judgments close in meaning to one you hold, use `GET /in/cases/{caseId}/similar`.
 It takes the same court and date filters and a `limit` of up to 20.
 
-## What each call costs
+### What each call costs
 
 The per-route credit prices are in the [routes table](/api-guide/coverage/india-case-law#for-developers).
 `GET /in/courts` is free.
@@ -163,7 +190,7 @@ The per-route credit prices are in the [routes table](/api-guide/coverage/india-
 
 Requests that fail validation are not charged. Backend failures, missing judgments and missing files are refunded.
 
-## Errors
+### Errors
 
 Every error is JSON with the same shape. Branch on `code`, and quote `requestId` if you write to us.
 `retryable` is `true` only for `cases_backend_unavailable`.

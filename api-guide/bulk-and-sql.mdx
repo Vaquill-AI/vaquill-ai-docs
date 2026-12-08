@@ -1,13 +1,90 @@
 ---
 title: "Bulk and SQL access"
-description: "Query the US legal corpus as a database: Parquet snapshots readable over HTTPS with DuckDB, or loaded into Postgres."
+description: "Get the US statute corpus as files you own and query yourself: free open snapshots, or paid bulk delivery and a vector index."
 ---
 
-The API answers one question at a time.
-For the statute corpus itself, use the bulk files: free Parquet files that a data team can open as a database.
+Bulk data means you hold a copy of the law in your own systems, instead of asking our service one question at a time.
+This page covers what you get, how updates reach you, what is free, what is paid, and how to ask.
 
-Every dated snapshot ships as Parquet in a public object store.
-You can query it in place, load it into your own warehouse, or download all of it.
+## Bulk data or the API
+
+The API answers one question at a time, such as "find this section" or "search these cases".
+Bulk data is the whole corpus as files that a data team can load into a database.
+
+| | API | Bulk data |
+|---|---|---|
+| Best for | Looking things up inside a product or a research workflow | Running your own analysis, search or models across the whole corpus |
+| What you hold | Responses you choose to cache | A full copy |
+| Who runs it | We do | You do, on your own infrastructure |
+
+Most buyers start with the API.
+Choose bulk when you need every section at once, or need to query the law with SQL.
+
+## What you get
+
+- **Bodies of law:** statutes, regulations, constitutions, court rules, attorney general opinions, federal agency guidance and decisions, executive orders, session laws and treaties. Court opinions are not in the open snapshots. See [Coverage](/api-guide/coverage) for what each jurisdiction holds.
+- **Form:** one file per jurisdiction and corpus, in a standard format (Parquet) that databases and analysis tools can read.
+- **Size:** 308 files, or one combined download of about 6.9 GB, in snapshot `v2026.09.1`.
+- **Fields:** the section text plus its citation, place in the hierarchy, status (in force, repealed, reserved), and the official page it came from.
+
+Each snapshot is a fixed, dated version.
+Pin one version and your results stay reproducible.
+
+## How updates reach you
+
+We publish new dated snapshots.
+Earlier versions never change, so an old snapshot stays exactly as it was.
+You choose when to move to a newer one.
+Every file is listed with its checksum, so you can confirm your copy is complete and unaltered.
+
+We have not published a release schedule here.
+Ask about update frequency when you contact us.
+
+## Free and paid options
+
+| Option | What it is | Cost |
+|---|---|---|
+| Open snapshots | The dated files above, in a public store. Query them in place, load them into your own warehouse, or download all of them. | Free, with the license terms below |
+| Bulk license | We ship you the corpus under a separate signed agreement. | Paid |
+| Data license | Direct access to our embedded retrieval index, so you do not re-embed the sections yourself. | Paid |
+
+We do not host a replica for you.
+You take a copy and run it on your own infrastructure.
+
+## What you may do with it
+
+Legal text is public domain.
+Our compilation (schema, citations, hierarchy, cross-references) is free for non-commercial use under CC BY-NC 4.0 from snapshot v2026.09.
+Commercial use needs a separate license from us.
+Attribute as "Open US Law by Vaquill AI, CC BY-NC 4.0".
+
+Paid bulk deliveries follow their own agreement, including what you delete when it ends.
+The full rules are on [Rights and licensing](/api-guide/rights-and-licensing).
+
+## How to ask for it
+
+For the open snapshots, there is nothing to ask.
+Open the [browsable index](https://oss-data-us.vaquill.ai/index.html) and download.
+No key, no signup.
+
+For a bulk license or a data license, email [contact@vaquill.ai](mailto:contact@vaquill.ai) with what you want to build.
+Price, delivery format and timing for paid options are agreed in that conversation.
+
+## For developers
+
+### Where the files live
+
+One Parquet file per jurisdiction and corpus, such as `us_ak_constitutions.parquet` or `us_tx_statutes.parquet`.
+Versions are immutable. Pin `v2026.09.1`.
+
+| Resource | URL | Notes |
+|---|---|---|
+| Manifest | `https://oss-data-us.vaquill.ai/index.json` | Lists every file with its byte size, SHA-256 and URL. |
+| Browsable index | `https://oss-data-us.vaquill.ai/index.html` | |
+| Per-corpus files | `https://oss-data-us.vaquill.ai/v2026.09.1/us_ak_constitutions.parquet` | 308 Parquet files in `v2026.09.1`. |
+| Combined tarball | `https://oss-data-us.vaquill.ai/v2026.09.1/open-us-law-v2026.09.1-parquet.tar` | About 6.9 GB in `v2026.09.1`. |
+| Canonical mirror | [Hugging Face](https://huggingface.co/datasets/vaquill/open-us-law) | |
+| Source code | [GitHub](https://github.com/Vaquill-AI/open-us-law) | |
 
 <Accordion title="Example: search a state constitution with SQL">
 
@@ -22,24 +99,11 @@ WHERE text ILIKE '%unreasonable searches%';
 
 </Accordion>
 
-## What ships
-
-One Parquet file per jurisdiction and corpus, such as `us_ak_constitutions.parquet` or `us_tx_statutes.parquet`.
-Versions are immutable. Pin `v2026.09.1` to keep results reproducible.
-
-| Resource | URL | Notes |
-|---|---|---|
-| Manifest | `https://oss-data-us.vaquill.ai/index.json` | Lists every file with its byte size, SHA-256 and URL. |
-| Browsable index | `https://oss-data-us.vaquill.ai/index.html` | |
-| Per-corpus files | `https://oss-data-us.vaquill.ai/v2026.09.1/us_ak_constitutions.parquet` | 308 Parquet files in `v2026.09.1`. |
-| Combined tarball | `https://oss-data-us.vaquill.ai/v2026.09.1/open-us-law-v2026.09.1-parquet.tar` | About 6.9 GB in `v2026.09.1`. |
-| Canonical mirror | [Hugging Face](https://huggingface.co/datasets/vaquill/open-us-law) | |
-| Source code | [GitHub](https://github.com/Vaquill-AI/open-us-law) | |
-
-## Schema
+### Schema
 
 Every Parquet file carries the same 27 columns.
 `official_status`, `currency_note` and `adopting_citations` are null for most rows.
+The REST API returns a richer object. See [Response fields](/api-guide/concepts/response-fields).
 
 <Accordion title="All 27 columns">
 
@@ -75,11 +139,7 @@ Every Parquet file carries the same 27 columns.
 
 </Accordion>
 
-<Note>
-  The REST API returns a richer object. See [Response fields](/api-guide/concepts/response-fields).
-</Note>
-
-## Load it into your own database
+### Load it into your own database
 
 <Accordion title="Examples: load into DuckDB or Postgres, and verify checksums">
 
@@ -126,24 +186,11 @@ shasum -a 256 -c SHA256SUMS
 
 </Accordion>
 
-## Paid bulk delivery and the vector index
-
-Two paid options sit beside the free snapshots.
-A bulk license ships you the corpus under a separate signed agreement.
-A data license gives direct access to the embedded retrieval index, so you do not re-embed the sections yourself.
-
-Contact [contact@vaquill.ai](mailto:contact@vaquill.ai) about scope.
-We do not host a replica for you. You take a copy and run it on your own infrastructure.
-
-## License
-
-The open dataset is licensed as follows:
+### License detail
 
 - **Legal text:** public domain under the government edicts doctrine (*Georgia v. Public.Resource.Org*, 590 U.S. 255 (2020)).
 - **Our compilation** (schema, citations, hierarchy and cross-references): CC BY-NC 4.0 from snapshot v2026.09. Commercial use needs a separate license from us.
 - **Ingestion pipelines:** Apache-2.0.
-
-Attribute as "Open US Law by Vaquill AI, CC BY-NC 4.0".
 
 <Accordion title="Earlier snapshots and paid bulk deliveries">
   Snapshots before v2026.09 were released under CC BY 4.0 and stay that way.
