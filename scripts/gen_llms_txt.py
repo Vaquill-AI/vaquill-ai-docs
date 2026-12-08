@@ -39,7 +39,7 @@ REFERENCE = [
     ("Get statute full text", "us-statutes/get-statute-full-text", "GET /api/v1/us/statutes/section/{act_id}/body."),
     ("Get metadata for many statute sections", "us-statutes/get-metadata-for-many-statute-sections", "POST /api/v1/us/statutes/sections."),
     ("Resolve a citation to its section", "us-statutes/resolve-a-citation-to-its-section", "GET /api/v1/us/statutes/resolve."),
-    ("Get the sections around this one", "us-statutes/get-the-sections-around-this-one", "GET /api/v1/us/statutes/section/{act_id}/related."),
+    ("Get the sections around this one", "us-section-context/get-the-sections-around-this-one", "GET /api/v1/us/statutes/section/{act_id}/related."),
     ("Coverage matrix by jurisdiction and corpusType", "us-statutes/coverage-matrix-by-jurisdiction-and-corpustype", "GET /api/v1/us/statutes/coverage."),
     ("Browse the statutory hierarchy", "us-statutes/browse-the-statutory-hierarchy", "GET /api/v1/us/statutes/divisions."),
     ("List watchable boards", "board-watches/list-watchable-boards", "GET /api/v1/boards, the entry point for the free law-change alert endpoints."),
