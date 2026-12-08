@@ -37,4 +37,5 @@ This serves the site at `http://localhost:3000` with hot reload.
 - Guide nav order is data first: Get started (overview, quickstart), Data coverage, Case law, Legislation, Core concepts, Guides, then Build with the API (authentication, pagination, best practices, errors, SDKs), Bulk data and licensing, Reference, Releases.
 - House style for every page (two audiences, code collapsed in Accordions except Quickstart, SDKs and Recipes, banned words, lean figures) lives in `.claude/agents/docs-editor.md`. Use that agent, or brief subagents with that file, for any docs rewrite. Run `python3 scripts/lint_docs.py` before shipping.
 - Auth method is Bearer token via the `Authorization` header (configured in `docs.json > api > mdx > auth`).
-- Appearance is locked to light mode (`appearance.strict: true`).
+- Light and dark mode: light is the default and readers switch with the navbar toggle (`appearance.strict: false`, enabled 2026-12-08). Dark mode uses `colors.light` for accents, `background.color.dark`, the github-dark code theme and `html.dark` overrides in `custom.css`; any new hard-coded colour in `custom.css` needs a dark override.
+- Navbar: "Open US Law Dataset" link and a "Get API key" button to https://app.vaquill.ai/developer. No Support link.
