@@ -169,13 +169,12 @@ def courts() -> None:
     total = sum(c["judgmentCount"] for c in data)
     rows = []
     for c in data:
-        last = dt.date.fromisoformat(c["lastDecision"])
         rows.append([link(c["name"], COURT_SITES.get(c["courtId"])), rough(c['judgmentCount']),
-                     c["firstDecision"][:4], f"{last:%B %Y}", f"`{c['courtId']}`"])
+                     c["firstDecision"][:4], f"`{c['courtId']}`"])
     counted = day(dt.date.fromisoformat(max(c["countedAt"] for c in data)[:10]))
     write("api-guide/coverage/india-case-law.mdx", "courts",
           f"**{rough(total, 1_000_000)} judgments** from {len(data)} courts, counted on {counted}.\n\n"
-          + table(["Court", "Judgments", "Earliest year", "Latest decision", "`courtId`"], rows))
+          + table(["Court", "Judgments", "Earliest year", "`courtId`"], rows))
     print("courts", len(data), total)
 
 
@@ -195,15 +194,18 @@ def acts() -> None:
     data = body["coverage"] if "coverage" in body else body["data"]
     alias = {"jammu-kashmir": "jammu-and-kashmir", "andaman-nicobar": "andaman-and-nicobar-islands",
              "dadra-nagar-haveli": "dadra-and-nagar-haveli-and-daman-and-diu"}
-    codes = sorted({alias.get(j["code"], j["code"]) for j in data["byJurisdiction"]} - {"central"})
-    names = [c.replace("-", " ").title().replace(" And ", " and ") for c in codes]
-    totals = data["totals"]
-    measured = day(dt.date.fromisoformat(totals["measuredOn"]))
+    sections: dict[str, int] = {}
+    for j in data["byJurisdiction"]:
+        code = alias.get(j["code"], j["code"])
+        sections[code] = sections.get(code, 0) + j["sections"]
+    rows = []
+    for code in sorted(sections, key=lambda c: (c != "central", c)):
+        name = "Central (Union)" if code == "central" else code.replace("-", " ").title().replace(" And ", " and ")
+        rows.append([name, rough(sections[code])])
     write("api-guide/coverage/india.mdx", "jurisdictions",
-          f"**{rough(totals['acts'], 1000)} acts and {rough(totals['sections'], 100_000)} sections** in total, as of {measured}.\n"
           "You can check any act against [India Code](https://www.indiacode.nic.in), the government's official repository.\n\n"
-          f"Central (Union) legislation, plus these States and Union Territories: {', '.join(names)}.")
-    print("jurisdictions", len(names) + 1, totals["acts"], totals["sections"])
+          + table(["Jurisdiction", "Sections"], rows))
+    print("jurisdictions", len(rows))
 
 
 if __name__ == "__main__":
