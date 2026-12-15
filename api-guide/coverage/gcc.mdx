@@ -1,0 +1,214 @@
+---
+title: "GCC legislation coverage"
+sidebarTitle: "GCC legislation"
+description: "What the GCC legislation API covers: UAE federal law, tax authority material and treaties, in Arabic and English, by country."
+---
+
+import FreeCredits from '/snippets/free-credits.mdx';
+
+<Note>
+  This page is about **Gulf (GCC)** legislation, served by its own GCC API.
+  For US statutes, see [US coverage](/api-guide/coverage).
+</Note>
+
+The GCC API covers the six Gulf Cooperation Council countries in one API, with a `country` filter on every list and search.
+The United Arab Emirates is served today.
+For the UAE it gives you federal legislation from the official federal legislation portal, and tax legislation and guidance from the Federal Tax Authority and the Ministry of Finance.
+You can search the text of articles in Arabic or English, read a single article, and see how an instrument is published and related to others.
+It covers the Constitution, federal laws, decree-laws, decrees, executive regulations, Cabinet and ministerial decisions, Federal Tax Authority decisions, public clarifications and guides, and the double tax and investment treaties the Ministry of Finance publishes.
+
+<Columns cols={3}>
+  <Card title="3,200+">instruments</Card>
+  <Card title="70,000+">articles</Card>
+  <Card title="Arabic and English">article text</Card>
+</Columns>
+
+Figures are as of December 15, 2026.
+The free coverage route gives the live figures and is authoritative over this page.
+
+## Countries
+
+| Country | Code (`country`) | Status |
+|---|---|---|
+| United Arab Emirates | `ae` | Served |
+| Saudi Arabia | `sa` | Not started |
+| Qatar | `qa` | Not started |
+| Oman | `om` | Not started |
+| Bahrain | `bh` | Not started |
+| Kuwait | `kw` | Not started |
+
+Every instrument carries its `country`.
+Leave `country` out to cover every served country.
+`GET /gcc/coverage` lists each country with its status and instrument count, and is authoritative over this table.
+A country joins the same routes and ids when its data is loaded, so code written today keeps working.
+
+## What is included for the UAE
+
+An instrument is one law, decree, decision, treaty, clarification or guide.
+An article is one numbered provision inside it.
+
+| Type (`docType`) | What it covers |
+|---|---|
+| Constitution (`constitution`) | The Constitution of the United Arab Emirates. |
+| Federal law (`federal_law`) | Laws issued by the Federation. |
+| Federal decree-law (`federal_decree_law`) | Decree-laws issued by the President. |
+| Federal decree (`federal_decree`) | Federal decrees, including ratifications and appointments. |
+| Executive regulation (`executive_regulation`) | Regulations that implement a law. |
+| Cabinet decision (`cabinet_decision`) | Decisions of the Cabinet. |
+| Ministerial decision (`ministerial_decision`) | Decisions of a federal minister, for example of the Minister of Finance. |
+| Authority decision (`authority_decision`) | Decisions of the Federal Tax Authority. |
+| Public clarification (`public_clarification`) | Public clarifications published by the Federal Tax Authority. |
+| Guide (`guide`) | Guides, user guides and reference notes. Guidance, not law. |
+| FAQ (`faq`) | Lists of frequently asked questions. Guidance, not law. |
+| Treaty (`treaty`) | Double tax agreements, investment treaties and protocols. |
+| GCC agreement (`gcc_agreement`) | Gulf Cooperation Council agreements, such as the VAT and excise frameworks. |
+| Other (`other`) | Instruments that fit none of the types above. The publisher's own label is in `publisherDocType`. |
+
+Each instrument carries its Arabic and English titles, number and year, status, Gazette number and date, issue and effective dates, and the publisher's source files.
+Each file is listed with its checksum and size, and with `hostedUrl`, a stable copy we host, where one is published.
+Each text of an instrument says whether it is the official text, and gives `hostedTextUrl` where we host a copy.
+Instruments link to the instruments the publisher relates to them, in both directions.
+Years run from 1971 to 2026.
+
+## Languages
+
+Article text comes in Arabic, English or both, depending on what the publisher printed.
+The language filter takes `ar`, `en` or `both`.
+Most Arabic text is complete.
+English text exists for a smaller share of instruments, and each instrument says which languages it has and which one is binding.
+For UAE federal legislation the Arabic text is the official text, and English is the publisher's translation.
+Each article text carries `official`, `true` only where the publisher says the text is official.
+Where the publisher keeps earlier wordings of an article, you can read them with `expand=history`.
+
+## Not covered yet
+
+- Saudi Arabia, Qatar, Oman, Bahrain and Kuwait. The routes and the `country` filter accept them already; they return nothing until their data is loaded.
+- Emirate-level law, such as Dubai, DIFC and ADGM. Only UAE federal legislation is held.
+- Federal Tax Authority videos, and Office files (Word, Excel, PowerPoint) the publishers attach. They are listed with their links, but their text is not read.
+- Article text for some instruments. A share of instruments exist only as the publisher's PDF files, and their text is pending. Use `hasText=false` to list them.
+- Amendment edges between instruments, cited-by links and defined terms. Only the publisher's own related-instrument links are served.
+
+## How fresh is it
+
+The coverage route reports the date of the last collection.
+There is no change feed yet, and the API serves one current text per instrument.
+
+## For developers
+
+The base URL is `https://api.vaquill.ai/api/v1`, and every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)).
+`GET /gcc/coverage` and `GET /gcc/api-credits/pricing` are free.
+Full request and response shapes are in the GCC API reference tab, generated from the [GCC OpenAPI document](https://api.vaquill.ai/gcc/openapi.json).
+The standard [US `corpusType` tokens](/api-guide/concepts/corpus-types) do not apply here.
+
+### Ids
+
+An instrument id starts with its country and looks like `AE_UAELEG_1227`.
+An article id names its instrument: `AE_UAELEG_1227_M33741` belongs to `AE_UAELEG_1227`.
+Use the id exactly as the API returns it.
+
+### Routes and credits
+
+The Credits column is a snapshot.
+The live price list is authoritative.
+
+| Endpoint | What it does | Credits |
+|---|---|---:|
+| `GET /gcc/coverage` | Countries and their status, sources, document types, years, freshness and every filter value. | Free |
+| `GET /gcc/instruments` | List instruments. Filter by `country` (a comma list such as `ae,sa`), `docType`, `status`, `taxTopic`, `yearFrom`, `yearTo`, `number`, `hasText` and title words `q`. | 1 per page |
+| `GET /gcc/instruments/{instrumentId}` | One instrument with Gazette details, dates, status, languages and files. `expand=outline` adds the Part and Chapter tree. | 1, outline +2 |
+| `GET /gcc/instruments/{instrumentId}/provisions` | The articles in order. `view=basic` is the table of contents, `view=full` adds the text. | 1 per page, or 6 per article with text |
+| `GET /gcc/provisions/{provisionId}` | One article in Arabic, English or both. `expand=history` adds earlier wordings. | 6, history +1 |
+| `GET /gcc/instruments/{instrumentId}/relations` | Instruments the publisher links to this one, and those linking to it. | 2 per page |
+| `POST /gcc/search` | Keyword search over article text. `filters.country` is a list such as `["ae"]`. `limit: 0` returns a count only. | 4, count 1 |
+| `POST /gcc/resolve` | Resolve up to 50 citations to an instrument and article. | 2 per citation that parses |
+| `GET /gcc/api-credits/pricing` | The live credit price of every route. | Free |
+| `GET /gcc/credits/balance` | Credits this key can spend now. | Free |
+
+One credit is $0.01.
+Charges follow the platform rules: a malformed id or a failure on our side is never charged, and a well-formed id we do not hold is refunded.
+A filtered list or search that matches nothing is refunded.
+`maxCredits` refuses a call that could cost more than the cap, with a free `422`.
+An unknown `country` code is also a free `422`.
+
+### Citation forms
+
+`POST /gcc/resolve` accepts Arabic and English forms.
+Each citation comes back as `resolved`, `ambiguous` (with candidates), `not_found` or `unparsed`, in the order you sent them.
+A citation that names an article returns the article id as well.
+Examples: `Federal Decree-Law No. (8) of 2017`, `مرسوم بقانون اتحادي رقم (47) لسنة 2022`, and `Article 55 of Federal Decree-Law No. (8) of 2017`.
+Article numbers such as `14 bis` and `14 مكرراً` match the same article.
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Citations per resolve call | 50 |
+| Query length | 500 characters |
+| Page depth | 50 pages |
+| Rate limit | 30 a minute, 500 an hour, 1,000 a day |
+
+<AccordionGroup>
+<Accordion title="Example: check what the corpus holds">
+
+```bash
+curl https://api.vaquill.ai/api/v1/gcc/coverage \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+</Accordion>
+<Accordion title="Example: list UAE Cabinet decisions on VAT that have article text">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/gcc/instruments?country=ae&docType=cabinet_decision&taxTopic=vat&hasText=true&limit=10" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+</Accordion>
+<Accordion title="Example: search article text for small business relief">
+
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/gcc/search \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{"query": "small business relief", "language": "en", "filters": {"country": ["ae"]}, "limit": 5}'
+```
+
+</Accordion>
+<Accordion title="Example: resolve an Arabic and an English citation">
+
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/gcc/resolve \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{"citations": ["Federal Decree-Law No. (8) of 2017", "مرسوم بقانون اتحادي رقم (47) لسنة 2022"]}'
+```
+
+</Accordion>
+<Accordion title="Example: read one article in both languages">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/gcc/provisions/AE_UAELEG_1227_M33741" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+</Accordion>
+</AccordionGroup>
+
+<FreeCredits />
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/api-guide/authentication">
+    API keys, credits and rate limits.
+  </Card>
+  <Card title="Error codes" icon="triangle-exclamation" href="/errors/codes">
+    Status codes, retries and idempotency.
+  </Card>
+  <Card title="US coverage" icon="map" href="/api-guide/coverage">
+    The US statutes, regulations and case law corpora.
+  </Card>
+  <Card title="GCC MCP server" icon="plug" href="/integrations/mcp/vaquill#gcc-server">
+    The same corpus in Claude, ChatGPT and other AI assistants.
+  </Card>
+</CardGroup>
