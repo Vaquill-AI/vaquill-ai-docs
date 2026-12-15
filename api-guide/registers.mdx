@@ -117,9 +117,17 @@ All requests take `Authorization: Bearer vq_key_...`.
 | `GET /us/registers/coverage` | Per state: the range of dates held, issues, gap years and field fill rates | Free |
 | `POST /us/registers/search` | Notices matching a keyword and filters, one page at a time | 4 per page |
 | `GET /us/registers/items/{actId}` | One notice: every metadata field, the full text, citations and neighbours | 2 |
+| `POST /us/registers/items/batch` | Up to 20 notices by id in one call | 2 per notice returned |
+| `GET /us/registers/resolve` | The notice a register citation names, such as `49 TexReg 1234` | 2, free if nothing matches |
+| `GET /us/registers/deletions` | Notices removed from our store, for keeping a copy in sync | Free |
 | `GET /us/registers/{state}/agencies` | The agencies in one state's register, largest first | Free |
 | `GET /us/registers/{state}/issues` | The issues of one state's register, newest first | Free |
 | `GET /us/statutes/section/{actId}/register-notices` | The notices that proposed, adopted, amended or repealed one state regulation section, newest first | 1 per page |
+
+### Notices in statutes search
+
+`POST /us/statutes/search` can also return register notices.
+Each one carries a `stateRegister` object with `issueDate`, `noticeType`, `ruleAction`, `effectiveDate`, `commentDeadline`, `commentDeadlineDerived`, `hearingDate` and `filingDate`, so you can read the key dates without fetching the notice.
 
 ### Check coverage
 
@@ -136,6 +144,11 @@ curl "https://api.vaquill.ai/api/v1/us/registers/coverage" \
 
 </Accordion>
 
+Add `?state=tx` to get one state only (`totalItems` then counts that state).
+Add `?include=noticeTypes` to also get every `noticeType` value of each state with its item count.
+The response has `states`, `totalItems`, `cachedForSeconds`, `creditsConsumed` and `processingTimeMs`.
+Each entry in `states` has the fields below.
+
 <Accordion title="Coverage fields">
 
 | Field | Meaning |
@@ -144,13 +157,18 @@ curl "https://api.vaquill.ai/api/v1/us/registers/coverage" \
 | `registerName` | The register's name, for example `Texas Register` |
 | `items` | Notices held |
 | `firstIssueDate`, `lastIssueDate` | The range of issue dates held |
+| `lastAddedAt` | When we last added a notice for this state |
+| `lastUpdatedAt` | When a notice of this state was last added or corrected. If it is older than your last sync, there is nothing new to fetch |
 | `issues` | Issues held |
 | `issueUnit` | What one issue is: `issue` for a numbered issue, `month` for Alaska, which posts notices daily online, so its issues are publish months |
 | `years` | Items and issues per year |
 | `gapYears` | Years inside the held range with no items |
-| `fill` | For each metadata field, the number of items that have it (`filled`) and the share (`rate`) |
+| `fill` | One entry per metadata field: `field`, the number of items that have it (`filled`), the share from 0 to 1 (`rate`), and a `note` that explains the rate when we know why |
 | `itemsWithoutPages`, `itemsWithCoarseBoundaries`, `itemsBodyUnavailable` | Quality counts |
-| `rulemakingJoined` | `true` when the state's items carry `rulemakingId` and `relatedNotices`, and search accepts `rulemakingId` for it |
+| `itemsUndated` | Items with no issue date, which no year counts: `items` is the sum of `years` plus `itemsUndated` |
+| `rulemakingJoined` | `true` when the state's items carry `rulemakingId`, `relatedNotices` includes the notices of the same rulemaking, and search accepts `rulemakingId` for it |
+| `noticeTypes` | Only with `include=noticeTypes`: each `value` and its `items`, largest first. Each `value` works as the `noticeType` filter |
+| `noticeTypesOther` | Only with `include=noticeTypes`: items whose `noticeType` is too short or too long (outside 2 to 100 characters) to list or filter on |
 
 </Accordion>
 
@@ -174,7 +192,7 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/registers/search" \
 </Accordion>
 
 You must narrow the search with `states` or `query`, or both.
-With `query` and no `states`, the search runs over every state and sorts by `relevance`.
+With `query` and no `states`, the search runs over every state, and `relevance` is the only sort allowed.
 
 #### Request fields
 
@@ -184,23 +202,28 @@ Narrow with `states` or `query`, then add filters for agency, rule action, dates
 
 | Field | Meaning |
 |---|---|
-| `query` | Keyword search (BM25) over title, body, agency, filing number and printed cite. Stemmed, not by meaning. Up to 300 characters |
+| `query` | Keyword search (BM25) over title, body, agency, filing number and printed cite. Stemmed, not by meaning. 2 to 300 characters |
 | `states` | Up to 60 two-letter codes, case-insensitive. An unknown code is a 422 |
+| `state` | The same filter under the name other US searches use: one code or a list. Sending `state` and `states` with different codes is a 422 |
 | `agency` | The agency name contains this text, case-insensitive (`utilit` finds `Public Utility Commission`) |
 | `noticeType` | The publisher's own notice kind, matched whole and case-insensitive (`Proposed Rules`) |
 | `ruleAction` | Our classification: `proposed`, `adopted`, `emergency`, `withdrawn`, `notice`, `executive_order` or `other` |
 | `issueDateFrom`, `issueDateTo` | Issue date range, `YYYY-MM-DD`. Items with no issue date never match |
+| `year` | The register year of the notice. Unlike the issue date range, it also matches notices with no issue date |
 | `effectiveDateFrom`, `effectiveDateTo` | Effective date range. Only items that state one match |
 | `commentOpenOn` | Comments are open on this day: the deadline is on or after it and the item was issued on or before it |
+| `commentDeadlineFrom`, `commentDeadlineTo` | Comment deadline range, both days included. Only items with a deadline match |
 | `hearingDateFrom`, `hearingDateTo` | Public hearing date range |
 | `filingDateFrom`, `filingDateTo` | The date the agency filed the notice, both days included |
-| `affectedRule` | An affected-rule citation starts with this text, case-insensitive. `16 TAC` finds every notice touching Title 16 of the Texas Administrative Code |
-| `statutoryAuthority` | A statutory-authority citation starts with this text, case-insensitive |
-| `docNumber` | The publisher's document or filing number, matched whole |
-| `rulemakingId` | Every notice of one rulemaking: the proposal, its hearings, the adoption. Use the value a hit or item carries, exactly as served. Works where `rulemakingJoined` is `true` |
+| `affectedRule` | An affected-rule citation starts with this text, case-insensitive. `16 TAC` finds every notice touching Title 16 of the Texas Administrative Code. With `states`, a regulation citation such as `Okla. Admin. Code § 340:110-1-8` also matches notices on that section and on the chapter around it |
+| `statutoryAuthority` | Text in a statutory-authority citation, from its start or any word in it, case-insensitive |
+| `docNumber` | The publisher's document or filing number, matched whole, case-insensitive |
+| `registerCite` | The cite the register prints, matched exactly (extra spaces are ignored), for example `51 TexReg 7864` |
+| `rulemakingId` | Every notice of one rulemaking: the proposal, its hearings, the adoption. Use the value a hit or item carries, exactly as served. Needs `states` with exactly one state where `rulemakingJoined` is `true` |
 | `volume`, `issue` | The labels the register prints, matched exactly. They need `states` with exactly one state and list one issue's items |
 | `page` | A printed page number. With `volume`, it returns the notices whose printed pages include it |
-| `sort` | `relevance`, `newest`, `oldest` or `commentDeadline` |
+| `updatedFrom`, `updatedTo` | Notices we added or changed in this window, as ISO 8601 timestamps. A time with no zone is read as UTC |
+| `sort` | `relevance`, `newest`, `oldest`, `commentDeadline`, `effectiveDate` or `updated`. See [Sort and paging](#sort-and-paging) |
 | `limit` | Hits per page, 1 to 100 (1 to 20 with `includeBody`). Default 20 |
 | `cursor` | `nextCursor` from the previous page |
 | `includeBody` | Adds each notice's full text as `body` |
@@ -208,8 +231,11 @@ Narrow with `states` or `query`, then add filters for agency, rule action, dates
 </Accordion>
 
 `agency` is a contains match.
-`affectedRule` and `statutoryAuthority` are prefix matches.
-`noticeType` and `docNumber` are whole-value matches.
+`affectedRule` is a prefix match.
+`statutoryAuthority` matches from the start of a citation or of any word in it, so `Government Code` also finds `Texas Government Code`.
+`noticeType`, `docNumber` and `registerCite` are whole-value matches.
+A blank filter value is a 422 and is not charged.
+So is a `rulemakingId` that is not a rulemaking number for the state you named.
 
 #### Resolving a register citation
 
@@ -221,7 +247,8 @@ Iowa prints some page numbers in two issues of one volume, so pair `page` with `
 
 To find rules open for comment, use `commentOpenOn` and `sort: "commentDeadline"`, which lists the soonest deadline first and only items that have one.
 For a hearing calendar, use `hearingDateFrom` and `hearingDateTo`.
-Both depend on how many of a state's notices state the field, so check `fill` in coverage first.
+For rules about to take effect, use `effectiveDateFrom` and `sort: "effectiveDate"`.
+All of these depend on how many of a state's notices state the field, so check `fill` in coverage first.
 
 #### Response
 
@@ -229,17 +256,23 @@ Both depend on how many of a state's notices state the field, so check `fill` in
 |---|---|
 | `results` | The hits. Each carries the fields below |
 | `count` | Hits on this page |
+| `limit` | The page size you asked for |
+| `total` | Always `null` on search. Page with `hasMore` and `nextCursor` |
 | `hasMore`, `nextCursor` | Whether another page exists, and the cursor for it |
 | `appliedSort` | The sort used |
-| `note` | Which filters applied when a search returned nothing |
+| `note` | Set only on an empty page: why it is empty and whether it was charged |
 | `creditsConsumed`, `processingTimeMs` | Cost and timing |
 
 Each hit carries these fields:
 
-`actId`, `state`, `registerName`, `volume`, `issue`, `issueDate`, `issueDatePrecision`, `pageStart`, `pageEnd`, `citation`, `registerCite`, `citePage`, `title`, `agency`, `noticeType`, `ruleAction`, `docNumber`, `rulemakingId`, `effectiveDate`, `commentDeadline`, `commentDeadlineDerived`, `hearingDate`, `filingDate`, `affectedRules`, `affectedRuleKeys`, `statutoryAuthority`, `sourceUrl`, `snippet`, `bodyChars`, `coarseBoundaries`, `bodyUnavailable`, `updatedAt` and `firstIngestedAt`.
+`actId`, `state`, `registerName`, `volume`, `issue`, `issueDate`, `issueDatePrecision`, `pageStart`, `pageEnd`, `citation`, `registerCite`, `citePage`, `title`, `agency`, `noticeType`, `ruleAction`, `docNumber`, `rulemakingId`, `effectiveDate`, `commentDeadline`, `commentDeadlineDerived`, `hearingDate`, `filingDate`, `affectedRules`, `affectedRuleKeys`, `statutoryAuthority`, `sourceUrl`, `snippet`, `bodyChars`, `bodySha256`, `coarseBoundaries`, `bodyUnavailable`, `updatedAt`, `firstIngestedAt`, `year`, `crossReferences` and `details`.
+`year`, `crossReferences` and `details` are described under [Reading one notice](#reading-one-notice).
 
 Every hit also carries the fields shared by all Vaquill searches: `id` (the same as `actId`), `corpus` (`registers`), `jurisdiction` (the state), `date` and `dateKind` (the issue date, `published`), `url` (the official source), and `score` (set only under `relevance`).
 `affectedRuleKeys` are the affected rules normalised to the keys the statutes API uses, so a notice can be joined to a regulation section.
+Each one has a `level` (`section`, `chapter` or `part`) and a `key`.
+`bodySha256` is the hash of the full text, so you can spot a changed body without downloading it.
+`bodyUnavailable` is `true` when we hold no text for the notice, and `body` is then empty.
 `body` is present only with `includeBody`.
 `commentDeadlineDerived` is `true` when we computed the deadline instead of reading a printed date.
 
@@ -272,11 +305,22 @@ Every hit also carries the fields shared by all Vaquill searches: `id` (the same
 
 #### Sort and paging
 
-`newest` (the default without `query`), `oldest` and `commentDeadline` page by keyset with `nextCursor`.
-`relevance` (the default with `query`) pages by position and reaches the 200 best hits.
+| `sort` | Order | Items included |
+|---|---|---|
+| `relevance` | Best keyword match first. The default with `query`, and it needs one | All matches, up to the 200 best |
+| `newest` | Latest issue date first. The default without `query` | Items with an issue date |
+| `oldest` | Earliest issue date first | Items with an issue date |
+| `commentDeadline` | Soonest comment deadline first | Items with a comment deadline |
+| `effectiveDate` | Earliest effective date first | Items with an effective date |
+| `updated` | Least recently changed in our store first | All matches |
+
+`relevance` pages by position and stops after the 200th hit, where `hasMore` is `false`.
+To go further, narrow the filters or use another sort.
+The other sorts page by keyset with `nextCursor`.
+To sync incrementally, send `updatedFrom` with the time of your last run and `sort: "updated"`.
 See [Pagination](/api-guide/pagination) for how cursors work.
-A cursor is valid only with the filters and sort it came from, and anything else is a 422.
-Items with no issue date appear only under `relevance`.
+A cursor is valid only with the filters and sort it came from.
+A changed, damaged or mismatched cursor is a 422.
 
 ### Reading one notice
 
@@ -295,23 +339,167 @@ On top of the fields in a search hit, it returns:
 
 | Field | Meaning |
 |---|---|
-| `body`, `bodySha256` | The full text and its hash |
-| `crossReferences` | The citations found in the text |
+| `body` | The full text |
 | `previousActId`, `nextActId` | The notices printed before and after it in the same issue |
-| `relatedNotices` | The other notices of the same rulemaking, oldest first. Filled where the state's filing number names one rulemaking, and empty elsewhere |
-| `details` | Fields only some registers print, under their own names, such as `trackingNumber`, `department`, `hearingTime` or `ruleUrl` |
-| `year` | The publication year |
+| `statutoryAuthorityCitations` | `statutoryAuthority` split into one normalized citation per section, in printed order and without repeats. Each entry has `citation`, `raw`, `jurisdiction`, `kind` and `pinpoint`. See [Authority citations](#authority-citations) |
+| `relatedNotices` | Up to 25 notices tied to this one, oldest first. See [Related notices](#related-notices) |
+| `sourceDocument` | A record of the publisher document the notice came from, or `null` when none is archived. See [Source document](#source-document) |
+| `requestedActId` | Set only when you asked for an old id: `actId` is then the current id, and this is the one you sent |
 
-In `details`, a key is present only when the register states it.
+Search hits and single notices both carry these three fields:
+
+| Field | Meaning |
+|---|---|
+| `year` | The publication year, or `null` when the source prints none |
+| `crossReferences` | Citations read from the text: `crossReferencesUsc`, `crossReferencesCfr`, `crossReferencesCount`, `publicLawsReferenced` and `publicLawsCount`. Empty when the text cites none |
+| `details` | Fields only some registers print, under their own names, such as `trackingNumber`, `department`, `hearingTime` or `ruleUrl` |
+
+In `details`, a key is present only when the item has it.
 Arkansas lists each rule and links its filed text, which `body` then includes, with the PDF address in `ruleUrl`.
+Some keys explain a date:
+
+| Key in `details` | Meaning |
+|---|---|
+| `effectiveDateRule` | `effectiveDate` was derived from a printed rule, such as `upon_publication_issue_date` |
+| `commentDeadlineRule` | `commentDeadline` was derived from a printed comment period, such as `publication_plus_30_days` |
+| `commentDeadlinePrinted` | Oregon only: the printed comment deadline falls before the issue date, so it is a misprint. It is given here as printed and left out of `commentDeadline` |
+| `effectiveDateDropped`, `commentDeadlineDropped` | A printed date that cannot be right for this notice, as `{value, reason}`. It is left out of the date field |
+
+Other keys tell you how to read the text, the notice type or the page numbers:
+
+| Key in `details` | Meaning |
+|---|---|
+| `attachmentsReadByOcr` | Alaska: how many scanned attachments in `body` were read by OCR |
+| `exhibitNotHeld` | New Jersey: `true` when an exhibit or table that the register prints only as a link is not in `body` |
+| `noticeTypeAsPrinted` | The register's own wording, where we standardized `noticeType` |
+| `pageNote`, `issuePages` | Kansas: why the notice has no page numbers, and the page span of its issue |
+
+#### Authority citations
+
+Many registers print several statutes in one authority line, such as `sections 60.510(7), 60.550 and 448.2-109, RSMo 2000`.
+`statutoryAuthority` keeps that text as printed.
+`statutoryAuthorityCitations` gives one entry for each section in it:
+
+```json
+[
+  {"citation": "Mo. Rev. Stat. § 60.510", "raw": "60.510(7)", "jurisdiction": "MO", "kind": "state_statute", "pinpoint": "(7)"},
+  {"citation": "Mo. Rev. Stat. § 60.550", "raw": "60.550", "jurisdiction": "MO", "kind": "state_statute", "pinpoint": null},
+  {"citation": "Mo. Rev. Stat. § 448.2-109", "raw": "448.2-109", "jurisdiction": "MO", "kind": "state_statute", "pinpoint": null}
+]
+```
+
+Send any `citation` to `POST /us/statutes/resolve` to get the section's text.
+Text that names an Act but no section, such as `the Nurse Practice Act [225 ILCS 65]`, gives no entry.
+The list can therefore be shorter than the printed text suggests.
+
+#### Related notices
+
+`relatedNotices` covers the other notices of the same rulemaking and the notices linked by a register citation.
+Citation links do not need a `rulemakingId`.
+Each entry has `actId`, `issueDate`, `ruleAction`, `noticeType`, `docNumber`, `title`, `citation`, `link`, `cite` and `basis`.
+Each entry also has `agency`, `registerCite`, `pageStart`, `pageEnd` and `sourceUrl`, each `null` when we do not hold it.
+Each entry also has `volume`, `issue`, `issueDatePrecision` and `filingDate`. Check `issueDatePrecision` before showing `issueDate` as an exact day.
+Each entry also has `effectiveDate`, `commentDeadline`, `commentDeadlineDerived` and `hearingDate`, so you can lay out a rulemaking's timeline without reading each related notice.
+
+| `link` | Meaning |
+|---|---|
+| `sameRulemakingNumber` | It prints the same rulemaking number as this notice |
+| `citesThis` | Its text cites this notice |
+| `citedBy` | This notice's text cites it |
+
+For `citesThis` and `citedBy`, `cite` is the citation read from the text: a volume and page such as `48 7679`, or in Washington a filing number such as `WSR 19-03-090`.
+`basis` says how the citation was matched to a notice: `page_range`, `page_start`, `early_notice`, `affected_rules` or `doc_number`.
+Both are `null` for `sameRulemakingNumber`.
+
+#### Source document
+
+`sourceDocument` lets you check which version of the publisher's file we hold.
+We keep a private copy, and the API does not serve the file itself.
+
+| Field | Meaning |
+|---|---|
+| `sha256`, `bytes`, `contentType` | Hash, size and media type of the most recently seen version |
+| `firstSeenAt`, `lastSeenAt` | When we first and last fetched that version |
+| `versions` | How many versions we hold for this address. More than 1 means the publisher changed the file |
+| `versionHistory` | Up to 20 versions, most recently seen first, each with `sha256`, `bytes`, `contentType`, `firstSeenAt` and `lastSeenAt` |
+| `archived` | Always `true` |
 
 An unknown `actId` is a 404 and is refunded.
 An `actId` that is not a register item is a 422 and is never charged.
 A failure on our side (500, 503) is refunded.
 
+### Reading several notices
+
+`POST /us/registers/items/batch` takes `{"actIds": [...]}` with 1 to 20 ids and returns each notice in the same shape as the single-notice call.
+
+You pay for the notices returned.
+Ids that don't exist are listed in `notFound`.
+One response carries at most 1,000,000 characters of text, so ids that didn't fit are listed in `notReturned` and you can request them again.
+Neither list is charged.
+
+### Resolving a citation
+
+`GET /us/registers/resolve?citation=49%20TexReg%201234` returns the notice or notices a citation names, each shaped like a search result.
+It matches the stored volume, page, issue date or filing number exactly.
+
+| State | Citation forms |
+|---|---|
+| Texas, Illinois, Pennsylvania | `49 TexReg 1234`, `47 Ill. Reg. 1234`, `54 Pa.B. 123` |
+| New Jersey | `58 N.J.R. 123`, `58 N.J.R. 123(a)` |
+| Virginia, Maryland | `40:5 Va.R. 123`, `51:5 Md. R. 123`, or a whole issue such as `Va. Reg. 40:5` |
+| New York | `N.Y. St. Reg. Jan. 3, 2024 at 5` |
+| Washington | `Wash. St. Reg. 24-01-005`, `WSR 24-01-005` |
+| Texas filing number | `TRD-202300123`, or for 1976-1981 `Tex. Reg. Doc. No. 793940` |
+| Pennsylvania document number | `Pa.B. Doc. No. 06-214` |
+| New Jersey filing number | `PRN 2021-109` (proposal), `R.2021 d.109` (adoption) |
+| New York I.D. number | `I.D. No. AAC-01-24-00005-P` |
+| Indiana LSA document number | `LSA Document #06-187(E)`, `LSA #06-187(E)` |
+| Wisconsin emergency rule number | `EmR2418` |
+| Arizona, District of Columbia, Kansas, Kentucky | `28 A.A.R. 123`, `71 DCR 123`, `43 Kan. Reg. 123`, `50 Ky.R. 123` |
+| Louisiana, Minnesota, Missouri | `LR 50:123`, `48 SR 123`, `49 MoReg 123` |
+| Oklahoma, South Dakota, Northern Mariana Islands | `41 Ok Reg 123`, `50 SDR 12`, `46 Com. Reg. 123` |
+
+`matchType` says how the results matched:
+
+- `startPage`: the notices that begin on the cited page. Several can share a page.
+- `withinPages`: no notice begins there, so these are the ones whose pages include it.
+- `filingNumber`: the notices with that filing or document number, including Kansas notices (volume 40 on). One number can name several notices.
+- `issue`: the notices of the cited `volume:issue`, up to 50. `truncated` is true when there are more.
+
+When nothing matches, or the form isn't one listed above, `results` is empty, `reason` says why and you pay nothing.
+A filing number has to say which state it belongs to.
+Texas, Hawaii and Guam all print `Doc. No.`, so write `Tex. Reg. Doc. No. 793940` for the Texas one.
+New York pages restart in every issue, so a New York citation needs the issue date.
+
+Kansas from volume 40 (2021) and Ohio print no page numbers on their notices, so `pageStart` and `pageEnd` are `null` for them, on notices and on issues.
+In a Kansas citation such as `45 Kan. Reg. 54409`, the last number is the state's document number (`docNumber`).
+It still resolves, with `matchType` `filingNumber`, and can return several notices because the state reuses some numbers.
+
+### Keeping a copy in sync
+
+Use `updatedFrom` on search to get notices that were added or changed.
+Use `GET /us/registers/deletions` to learn which ones were removed.
+
+Note the time your run starts.
+On the next run, pass a `since` one hour before that time, follow `nextCursor` until `hasMore` is `false`, and delete each `actId` from your copy.
+The hour of overlap catches a removal that was still being saved when your last run started.
+An entry can come back twice, and deleting twice is harmless.
+
+| Parameter | Meaning |
+|---|---|
+| `since` | Only removals at or after this time (ISO 8601) |
+| `state` | Two-letter state code |
+| `limit` | Entries per page, 1 to 1000, default 200 |
+| `cursor` | `nextCursor` from the previous page |
+
+Each entry has `actId`, `state` and `deletedAt`.
+When the same notice is now served under another id, `replacedByActId` names it and `replacementReason` says why (`renumbered` or `duplicate`).
+Both are `null` when there is no replacement.
+
 ### Agencies and issues
 
 Both listings are free and are recomputed at most every 10 minutes.
+The issues listing without `year` can take up to about an hour to show a new issue.
 An unknown state code is a 404, and a known state with no items answers an empty list.
 The issues listing carries `issueUnit`, the same value as in coverage.
 Alaska has no numbered issues, so its issues are publish months, and the listing and the coverage count use that one unit.
@@ -320,8 +508,20 @@ Alaska has no numbered issues, so its issues are publish months, and the listing
 
 `GET /us/registers/{state}/agencies` lists every agency that has items in a state's register, largest first.
 Each entry has the agency name, `items`, `firstIssueDate`, `lastIssueDate` and `byRuleAction`, which lists only the actions that occur.
+It also shows how active the agency is now.
+`itemsLast12Months` counts its items dated in the 12 months up to today.
+`openForComment` counts its items whose comment deadline is today or later, and `nextCommentDeadline` is the earliest of those deadlines (null when none is open).
+Days are in UTC.
+A count of 0 can also mean the register's items carry no comment deadline.
 `itemsWithoutAgency` counts the items whose agency the register does not name or we cannot yet read, and they are not in `agencies`.
 `q` keeps the agencies whose name contains the text.
+`minItems` keeps the agencies with at least that many items (default 1).
+`ruleAction`, `issueDateFrom` and `issueDateTo` narrow the items being counted, with the same values as search, so you can ask which agencies adopted rules in one year.
+`noticeType` narrows the counted items the same way.
+`openForComment=true` keeps only the agencies with an item open for comment today (UTC).
+With these filters, every count, including `itemsWithoutAgency` and the `minItems` test, covers only the matching items.
+`limit` sets the page size, 1 to 1000 (default 200).
+When `hasMore` is `true`, pass `nextCursor` back as `cursor` with the same filters.
 
 <Accordion title="Example: list Texas agencies matching utility">
 
@@ -340,10 +540,16 @@ The `agency` filter is a contains match, so a short fragment such as `utilit` re
 #### Issues
 
 `GET /us/registers/{state}/issues` lists the issues as published, newest first, with issues that have no date last.
-Each issue has `volume`, `issue`, `issueDate`, `issueDatePrecision`, `items`, `pageStart`, `pageEnd`, `agencies` and `byRuleAction`.
-`sourceUrl` is set when every item of the issue shares one official address, and is otherwise null.
+Each issue has `volume`, `issue`, `issueDate`, `issueDatePrecision`, `registerName`, `items`, `pageStart`, `pageEnd`, `agencies`, `byRuleAction` and `sourceUrl`.
+`openForComment` counts the issue's items whose comment deadline is today (UTC) or later, and `nextCommentDeadline` is the earliest of those deadlines (null when none is open).
+`latestCommentDeadline` is the latest comment deadline in the issue, past or future.
+`sourceUrl` is the official address the issue's items share, or the most common one when they differ.
+It is `null` when no item has a public official address.
 `year` limits the list to one calendar year.
-A state with more than 500 issues answers `nextCursor`, which you pass back as `cursor` with the same `year`.
+`issueDateFrom` and `issueDateTo` (`YYYY-MM-DD`) limit it to a date range.
+`openForComment=true` keeps only the issues with an item open for comment today (UTC).
+`total` counts the issues across all pages.
+When `hasMore` is `true`, pass `nextCursor` back as `cursor` with the same `year` and date range.
 
 <Accordion title="Example: list Texas issues from 2026">
 
@@ -359,9 +565,12 @@ To list the items of an issue, search with `states`, `volume` and `issue`.
 ### Notices behind a regulation section
 
 `GET /us/statutes/section/{actId}/register-notices` starts from a state regulation section instead of a search, and returns the register notices that proposed, adopted, amended or repealed it, newest first.
-Each notice is the same object search returns, plus `matchedVia` and `matchedKey`.
+Each notice is the same object search returns, including `id`, `jurisdiction` and `url`, plus `matchedVia` and `matchedKey`.
 `matchedVia` is `section` when the notice names this exact rule, and `chapter` when it names the chapter or part above it.
 Pass `matchedVia=section` to keep only the notices that changed this exact rule; the default returns chapter-level matches too.
+`ruleAction`, `issueDateFrom` and `issueDateTo` work as they do in search, for example to list only the adopted changes since a given date.
+`commentOpenOn` (`YYYY-MM-DD`) keeps the notices whose comment period is open on that day: send today's date to see whether a change to this rule is open for comment.
+An `issueDateFrom` later than `issueDateTo` is refused with a 422.
 
 <Accordion title="Example: notices behind one Utah regulation section">
 
@@ -391,6 +600,7 @@ Read `creditsConsumed` on each response for what a call cost.
 
 A first page with no hits is refunded when the search carried a filter other than `query`, and `note` says which filters applied.
 A search with `query` only and no hits is charged, because it is an answer.
+An empty page reached with a `cursor` is charged too.
 A validation error (422) is never charged, and a failure on our side (500, 503) is refunded.
 Send an `Idempotency-Key` header to make a retry safe, as described in [Errors](/errors/codes).
 
@@ -398,8 +608,8 @@ Send an `Idempotency-Key` header to make a retry safe, as described in [Errors](
 
 | Status | Meaning |
 |---|---|
-| 404 | An unknown state code on the agencies and issues routes, or an unknown `actId`. Refunded |
-| 422 | A validation error: an unknown state code in `states`, a cursor used with other filters, or an `actId` that is not a register item. Not charged |
+| 404 | An unknown state code on the agencies and issues routes (these are free), or an unknown `actId` (refunded) |
+| 422 | A validation error, such as an unknown state code in `states`, a blank filter, an unreadable `rulemakingId`, a bad cursor or an `actId` that is not a register item. Not charged |
 | 500, 503 | A failure on our side. Refunded |
 
 Codes and retry rules are in [Errors](/errors/codes).
