@@ -36,28 +36,36 @@ The free coverage route gives the live figures and is authoritative over this pa
 | Oman | `om` | Not started |
 | Bahrain | `bh` | Not started |
 | Kuwait | `kw` | Not started |
+| Gulf-wide instruments | `gcc` | Not started |
 
 Every instrument carries its `country`.
 Leave `country` out to cover every served country.
 `GET /gcc/coverage` lists each country with its status and instrument count, and is authoritative over this table.
 A country joins the same routes and ids when its data is loaded, so code written today keeps working.
 
-## What is included for the UAE
+Every instrument also carries its `jurisdiction`: the country, or a part of it with its own law.
+For the UAE these are `ae` (federal), the emirates `ae-az`, `ae-du`, `ae-sh`, `ae-aj`, `ae-uq`, `ae-rk`, `ae-fu`, and the financial free zones `ae-difc` and `ae-adgm`.
+Each other country has one jurisdiction with its own code, and `gcc` is a Gulf-wide instrument.
+Filter on it with `jurisdiction`, a comma list such as `ae-du,ae-difc`.
+
+## Document types
 
 An instrument is one law, decree, decision, treaty, clarification or guide.
 An article is one numbered provision inside it.
+The types are the same for every country, and `jurisdiction` says whose instrument it is.
+The publisher's own label is in `publisherDocType`.
 
 | Type (`docType`) | What it covers |
 |---|---|
 | Constitution (`constitution`) | The Constitution of the United Arab Emirates. |
-| Federal law (`federal_law`) | Laws issued by the Federation. |
-| Federal decree-law (`federal_decree_law`) | Decree-laws issued by the President. |
-| Federal decree (`federal_decree`) | Federal decrees, including ratifications and appointments. |
+| Law (`law`) | A law. For the UAE, a federal law issued by the Federation. |
+| Decree-law (`decree_law`) | A decree-law. For the UAE, a federal decree-law issued by the President. |
+| Decree (`decree`) | A decree, including ratifications and appointments. |
 | Executive regulation (`executive_regulation`) | Regulations that implement a law. |
 | Cabinet decision (`cabinet_decision`) | Decisions of the Cabinet. |
 | Ministerial decision (`ministerial_decision`) | Decisions of a federal minister, for example of the Minister of Finance. |
-| Authority decision (`authority_decision`) | Decisions of the Federal Tax Authority. |
-| Public clarification (`public_clarification`) | Public clarifications published by the Federal Tax Authority. |
+| Authority decision (`authority_decision`) | Decisions of a tax authority, for the UAE the Federal Tax Authority. |
+| Public clarification (`public_clarification`) | Public clarifications published by a tax authority. |
 | Guide (`guide`) | Guides, user guides and reference notes. Guidance, not law. |
 | FAQ (`faq`) | Lists of frequently asked questions. Guidance, not law. |
 | Treaty (`treaty`) | Double tax agreements, investment treaties and protocols. |
@@ -69,6 +77,7 @@ Each file is listed with its checksum and size, and with `hostedUrl`, a stable c
 Each text of an instrument says whether it is the official text, and gives `hostedTextUrl` where we host a copy.
 Instruments link to the instruments the publisher relates to them, in both directions.
 Years run from 1971 to 2026.
+Where a publisher dates an instrument in the Hijri calendar, `hijriYear` and `issuedOnHijri` carry that date as printed, beside the Gregorian `year`.
 
 ## Languages
 
@@ -82,11 +91,11 @@ Where the publisher keeps earlier wordings of an article, you can read them with
 
 ## Not covered yet
 
-- Saudi Arabia, Qatar, Oman, Bahrain and Kuwait. The routes and the `country` filter accept them already; they return nothing until their data is loaded.
+- Saudi Arabia, Qatar, Oman, Bahrain and Kuwait. The routes and the `country` filter accept them already, and they return nothing until their data is loaded.
 - Emirate-level law, such as Dubai, DIFC and ADGM. Only UAE federal legislation is held.
 - Federal Tax Authority videos, and Office files (Word, Excel, PowerPoint) the publishers attach. They are listed with their links, but their text is not read.
 - Article text for some instruments. A share of instruments exist only as the publisher's PDF files, and their text is pending. Use `hasText=false` to list them.
-- Amendment edges between instruments, cited-by links and defined terms. Only the publisher's own related-instrument links are served.
+- Cited-by links and defined terms. Relations come from the publisher's own links (`basis: publisher_link`), from an instrument's title naming the law it amends, repeals or implements (`title_rule`), and from two publishers printing the same instrument (`type_number_year`).
 
 ## How fresh is it
 
@@ -105,6 +114,8 @@ The standard [US `corpusType` tokens](/api-guide/concepts/corpus-types) do not a
 An instrument id starts with its country and looks like `AE_UAELEG_1227`.
 An article id names its instrument: `AE_UAELEG_1227_M33741` belongs to `AE_UAELEG_1227`.
 Use the id exactly as the API returns it.
+A publisher's own id is kept as printed, so an id can contain `_`, `.`, `&`, brackets or Arabic letters, but never `/`.
+An id sent in another Unicode normal form (NFC or NFD) still finds its instrument, and an article suffix in other letter case finds its article when only one article matches.
 
 ### Routes and credits
 
@@ -114,12 +125,12 @@ The live price list is authoritative.
 | Endpoint | What it does | Credits |
 |---|---|---:|
 | `GET /gcc/coverage` | Countries and their status, sources, document types, years, freshness and every filter value. | Free |
-| `GET /gcc/instruments` | List instruments. Filter by `country` (a comma list such as `ae,sa`), `docType`, `status`, `taxTopic`, `yearFrom`, `yearTo`, `number`, `hasText` and title words `q`. | 1 per page |
+| `GET /gcc/instruments` | List instruments. Filter by `country` (a comma list such as `ae,sa`), `jurisdiction`, `docType`, `status`, `taxTopic`, `yearFrom`, `yearTo`, `number`, `hasText` and title words `q`. | 1 per page |
 | `GET /gcc/instruments/{instrumentId}` | One instrument with Gazette details, dates, status, languages and files. `expand=outline` adds the Part and Chapter tree. | 1, outline +2 |
 | `GET /gcc/instruments/{instrumentId}/provisions` | The articles in order. `view=basic` is the table of contents, `view=full` adds the text. | 1 per page, or 6 per article with text |
-| `GET /gcc/provisions/{provisionId}` | One article in Arabic, English or both. `expand=history` adds earlier wordings. | 6, history +1 |
+| `GET /gcc/provisions/{provisionId}` | One article in Arabic, English or both. `expand=history` adds earlier wordings, and the extra credit is refunded when the article has none. | 6, history +1 |
 | `GET /gcc/instruments/{instrumentId}/relations` | Instruments the publisher links to this one, and those linking to it. | 2 per page |
-| `POST /gcc/search` | Keyword search over article text. `filters.country` is a list such as `["ae"]`. `limit: 0` returns a count only. | 4, count 1 |
+| `POST /gcc/search` | Keyword search over article text, headings and instrument names. `filters.country` and `filters.jurisdiction` are lists such as `["ae"]`. `limit: 0` returns a count only. | 4, count 1 |
 | `POST /gcc/resolve` | Resolve up to 50 citations to an instrument and article. | 2 per citation that parses |
 | `GET /gcc/api-credits/pricing` | The live credit price of every route. | Free |
 | `GET /gcc/credits/balance` | Credits this key can spend now. | Free |
@@ -128,7 +139,15 @@ One credit is $0.01.
 Charges follow the platform rules: a malformed id or a failure on our side is never charged, and a well-formed id we do not hold is refunded.
 A filtered list or search that matches nothing is refunded.
 `maxCredits` refuses a call that could cost more than the cap, with a free `422`.
-An unknown `country` code is also a free `422`.
+An unknown `country` or `jurisdiction` code is also a free `422`.
+Every error, including an unknown path (`404`) and a wrong method (`405`, with an `Allow` header), is an `application/problem+json` body.
+
+### How search matches
+
+A hit contains every word of the query, and `matched` is `all_words`.
+When no article contains every word of a query of two or more words, the search runs again for any of the words, `matched` is `any_word` and `note` says so.
+Hits are ranked by relevance. An archived or repealed copy ranks below the text in force, and a guide or FAQ ranks below the law it explains.
+A query that is a citation, such as `Article 55 of Federal Decree-Law No. (8) of 2017`, searches that instrument and returns the named article first, with the resolved citation in `citation`.
 
 ### Citation forms
 
@@ -137,6 +156,10 @@ Each citation comes back as `resolved`, `ambiguous` (with candidates), `not_foun
 A citation that names an article returns the article id as well.
 Examples: `Federal Decree-Law No. (8) of 2017`, `مرسوم بقانون اتحادي رقم (47) لسنة 2022`, and `Article 55 of Federal Decree-Law No. (8) of 2017`.
 Article numbers such as `14 bis` and `14 مكرراً` match the same article.
+Federal Tax Authority decisions (`FTA Decision No. 7 of 2023`) and public clarifications by their code (`VATP045`, `TAXP001`) resolve too.
+When the same law is published by several sources, the citation resolves to one instrument, chosen in the order UAE Legislation, Federal Tax Authority, Ministry of Finance, and the other copies are listed in `alsoIn`.
+Citations of UAE legislation are read today.
+Pass `country` to read every citation in the call as one from that country. A citation the API cannot read comes back `unparsed` and is not charged.
 
 ### Limits
 
@@ -144,7 +167,8 @@ Article numbers such as `14 bis` and `14 مكرراً` match the same article.
 |---|---|
 | Citations per resolve call | 50 |
 | Query length | 500 characters |
-| Page depth | 50 pages |
+| Rows per page | 50 |
+| Deepest row a cursor reaches | 10,000 |
 | Rate limit | 30 a minute, 500 an hour, 1,000 a day |
 
 <AccordionGroup>
