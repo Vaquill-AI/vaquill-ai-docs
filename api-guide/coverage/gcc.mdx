@@ -137,7 +137,7 @@ The live price list is authoritative.
 
 One credit is $0.01.
 Charges follow the platform rules: a malformed id or a failure on our side is never charged, and a well-formed id we do not hold is refunded.
-A filtered list or search that matches nothing is refunded.
+A filtered list or search that matches nothing is refunded, and so is a search scoped to the instrument its query cites.
 `maxCredits` refuses a call that could cost more than the cap, with a free `422`.
 An unknown `country` or `jurisdiction` code is also a free `422`.
 Every error, including an unknown path (`404`) and a wrong method (`405`, with an `Allow` header), is an `application/problem+json` body.
@@ -148,6 +148,8 @@ A hit contains every word of the query, and `matched` is `all_words`.
 When no article contains every word of a query of two or more words, the search runs again for any of the words, `matched` is `any_word` and `note` says so.
 Hits are ranked by relevance. An archived or repealed copy ranks below the text in force, and a guide or FAQ ranks below the law it explains.
 A query that is a citation, such as `Article 55 of Federal Decree-Law No. (8) of 2017`, searches that instrument and returns the named article first, with the resolved citation in `citation`.
+A page shows the copies of one article from other sources once and reads past them to fill its places.
+In `GET /gcc/instruments`, a `q` that is a citation, such as `8/2017`, ranks the instrument of that number and year first, then the instruments that name it.
 
 ### Citation forms
 
