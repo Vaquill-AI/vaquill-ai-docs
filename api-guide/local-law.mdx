@@ -135,9 +135,9 @@ A section the code no longer carries is kept and marked with `withdrawnAt`.
 
 | Endpoint | What it does | Credits |
 |---|---|---:|
-| `GET /us/local-law/places` | Lists places and their codes, and walks a code's table of contents | Free, or 1 per table-of-contents level |
-| `POST /us/local-law/search` | Searches the text, or lists sections that changed since a date | 4 per page, +6 per row with `includeBody` |
-| `GET /us/local-law/sections` | Fetches 1 to 20 sections with their text, outline, dates and links | 6 per section, 2 with `fields=metadata` |
+| `GET /us/local-law/places` | Lists places and their codes, and walks a code's table of contents | Free, or 1{/*n: LOCAL_LAW_OUTLINE*/} per table-of-contents level |
+| `POST /us/local-law/search` | Searches the text, or lists sections that changed since a date | 2{/*n: LOCAL_LAW_SEARCH*/} per page, +2{/*n: LOCAL_LAW_BODY_ROW*/} per row with `includeBody` |
+| `GET /us/local-law/sections` | Fetches 1 to 20 sections with their text, outline, dates and links | 2{/*n: LOCAL_LAW_SECTION*/} per section with text, 1{/*n: LOCAL_LAW_SECTION_METADATA*/} with `fields=metadata` |
 
 Local law is not in the MCP server yet.
 All requests take `Authorization: Bearer vq_key_...` and an optional `Idempotency-Key` header, as described in [Errors](/errors/codes).
@@ -162,7 +162,7 @@ Every place, code and section has a short, stable, readable id.
 - **Which places do you hold?** Pass a `state`, or the start of a name in `q`. Free.
 - **Which codes does this place have?** Pass a `place`. Free.
 - **What is in this code?** Pass a `code` to get its top level (titles or chapters).
-  Then add each level you choose to `path` to go one step deeper, until you reach its sections. 1 credit per level.
+  Then add each level you choose to `path` to go one step deeper, until you reach its sections. 1 credit{/*credits: LOCAL_LAW_OUTLINE*/} per level.
 
 | Parameter | Meaning |
 |---|---|
@@ -376,7 +376,7 @@ curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
   "offset": 0,
   "rankingMode": "keyword",
   "notes": [],
-  "creditsConsumed": 4
+  "creditsConsumed": 2
 }
 ```
 
@@ -472,7 +472,7 @@ curl -X POST https://api.vaquill.ai/api/v1/us/local-law/search \
   "limit": 2,
   "offset": 0,
   "notes": [],
-  "creditsConsumed": 4
+  "creditsConsumed": 2
 }
 ```
 
@@ -492,7 +492,7 @@ It also carries when we first saw it and last saw it change, and two kinds of li
 | Parameter | Meaning |
 |---|---|
 | `ids` | Required. 1 to 20 section ids, repeated or comma separated. Example: `MUNI_CA_AMADORCOUNTY_CODE_12.44.140`. |
-| `fields` | `full` (default), or `metadata` to leave out the text at a lower price. Example: `full`. |
+| `fields` | `full` (default), or `metadata` to leave out the text. The price is the same. Example: `full`. |
 
 <Accordion title="Example: fetch one section">
 
@@ -533,7 +533,7 @@ curl "https://api.vaquill.ai/api/v1/us/local-law/sections?ids=MUNI_CA_AMADORCOUN
   "count": 1,
   "notFound": [],
   "notes": [],
-  "creditsConsumed": 6
+  "creditsConsumed": 1
 }
 ```
 

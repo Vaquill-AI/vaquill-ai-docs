@@ -135,8 +135,8 @@ You ran out of credits. A `402` adds the numbers behind the refusal when they ar
 {
   "detail": "Insufficient credits",
   "code": "insufficient_credits",
-  "creditsRequired": 64,
-  "creditsAvailable": 12,
+  "creditsRequired": 12,
+  "creditsAvailable": 8,
   "topUpHint": "Add credits from the Billing tab of your developer dashboard, or switch on auto top-up."
 }
 ```
@@ -170,8 +170,8 @@ The subscription already exists, so list your watches with `GET /watches` and re
 
 ### Rate limiting
 
-Limits apply per API key and scale with your plan.
-Each valid key has its own bucket, and a per-address limit at 10 times your plan limit also applies.
+Limits apply per account and scale with your plan.
+Every valid key on your account spends the same allowance, and a per-address limit at 10 times your plan limit also applies.
 A key that does not validate counts against the shared per-address bucket.
 
 Every response carries these headers:
@@ -182,8 +182,8 @@ Every response carries these headers:
 | Per hour | `X-RateLimit-Limit-Hour`, `X-RateLimit-Remaining-Hour` |
 | Per day | `X-RateLimit-Limit-Day`, `X-RateLimit-Remaining-Day`, `X-RateLimit-Reset-Day` (next UTC midnight, Unix timestamp) |
 
-On a request with an API key, `X-RateLimit-Scope` is `key` for your key's own bucket and `ip` for the shared per-address bucket.
-Exceeding a limit returns `429`.
+On a request with an API key, `X-RateLimit-Scope` is `account` for your account's allowance and `ip` for the shared per-address bucket.
+It is `key` only in the rare case that the key's account could not be read, and then the numbers describe that one key's allowance.
 Exceeding a limit returns `429`.
 See [Retrying](#retrying) for the wait hint.
 

@@ -65,14 +65,14 @@ Eight endpoints serve session laws.
 
 | Endpoint | What it does | Credits |
 |---|---|---:|
-| [`GET /us/session-laws/list`](/api-reference/us-session-laws/list-a-states-session-laws) | One state's session laws, filtered and paged | 1 per page |
-| [`POST /us/session-laws/search`](/api-reference/us-session-laws/search-the-text-of-state-session-laws) | Find laws by what they say: a question, a title, a quoted phrase, a citation or a bill number. See [Searching the text](#searching-the-text) | 4 per page |
-| [`GET /us/session-laws/{sessionLawId}`](/api-reference/us-session-laws/get-a-state-session-law-by-id-or-by-citation) | One law: identity, dates, outcome, sources, code sections affected | 2 by id, 4 by citation |
-| [`GET /us/session-laws/{sessionLawId}/body`](/api-reference/us-session-laws/get-a-state-session-laws-text-current-or-a-past-version) | The law's text, paged | 6 per page |
-| [`POST /us/session-laws/batch`](/api-reference/us-session-laws/get-many-state-session-laws-at-once-by-id-or-citation) | Up to 50 laws by id or citation, optionally with each one's first page of text | 2 per law served, +6 per text page |
-| `GET /us/session-laws/{sessionLawId}/versions` | Every version of a law's text, newest first. See [Text reliability](#text-reliability-and-older-versions) | 1 |
-| [`GET /us/session-laws/changes`](/api-reference/us-session-laws/feed-of-changes-to-the-session-law-registry) | What changed in the registry since your cursor | 1 per page |
-| [`GET /us/statutes/section/{actId}/enactments`](/api-reference/us-section-context/which-acts-a-state-publisher-lists-against-this-section) | The session laws a publisher lists against one code section | 1 |
+| [`GET /us/session-laws/list`](/api-reference/us-session-laws/list-a-states-session-laws) | One state's session laws, filtered and paged | 1{/*n: SESSION_LAWS_LIST*/} per page |
+| [`POST /us/session-laws/search`](/api-reference/us-session-laws/search-the-text-of-state-session-laws) | Find laws by what they say: a question, a title, a quoted phrase, a citation or a bill number. See [Searching the text](#searching-the-text) | 2{/*n: SESSION_LAWS_SEARCH*/} per page |
+| [`GET /us/session-laws/{sessionLawId}`](/api-reference/us-session-laws/get-a-state-session-law-by-id-or-by-citation) | One law: identity, dates, outcome, sources, code sections affected | 1{/*n: SESSION_LAWS_GET*/} by id, 2{/*n: SESSION_LAWS_GET + STATUTES_RESOLVE*/} by citation |
+| [`GET /us/session-laws/{sessionLawId}/body`](/api-reference/us-session-laws/get-a-state-session-laws-text-current-or-a-past-version) | The law's text, paged | 2{/*n: SESSION_LAWS_BODY*/} per page |
+| [`POST /us/session-laws/batch`](/api-reference/us-session-laws/get-many-state-session-laws-at-once-by-id-or-citation) | Up to 50 laws by id or citation, optionally with each one's first page of text | 1{/*n: SESSION_LAWS_BATCH_PER_ITEM*/} per law served, +2{/*n: SESSION_LAWS_BODY*/} per text page |
+| `GET /us/session-laws/{sessionLawId}/versions` | Every version of a law's text, newest first. See [Text reliability](#text-reliability-and-older-versions) | 1{/*n: SESSION_LAWS_VERSIONS*/} |
+| [`GET /us/session-laws/changes`](/api-reference/us-session-laws/feed-of-changes-to-the-session-law-registry) | What changed in the registry since your cursor | 1{/*n: SESSION_LAWS_CHANGES*/} per page |
+| [`GET /us/statutes/section/{actId}/enactments`](/api-reference/us-section-context/which-acts-a-state-publisher-lists-against-this-section) | The session laws a publisher lists against one code section | 1{/*n: STATUTES_ENACTMENTS*/} |
 
 The federal Statutes at Large are served by `/us/statutes` under [`corpusType=SESSION_LAW`](/api-guide/concepts/corpus-types).
 
@@ -235,7 +235,7 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/session-laws/search" \
   "offset": 0,
   "limit": 5,
   "hasMore": true,
-  "creditsConsumed": 4,
+  "creditsConsumed": 2,
   "processingTimeMs": 1756.6
 }
 ```
@@ -244,7 +244,7 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/session-laws/search" \
 
 The example is abridged. `count` is 5, but only the first of five results is shown.
 
-It costs 4 credits per page, and each page is a new search.
+It costs 2 credits{/*credits: SESSION_LAWS_SEARCH*/} per page, and each page is a new search.
 An empty result with no filter is charged. An empty first page under a filter is refunded.
 A request that fails validation is a `422` and is not charged.
 
@@ -328,7 +328,7 @@ Unknown fields in the body are a `422`.
   "sources": [
     { "role": "text", "url": "https://www.revisor.mn.gov/laws/2025/0/Session+Law/Chapter/1/", "hostClass": "gov" }
   ],
-  "creditsConsumed": 2
+  "creditsConsumed": 1
 }
 ```
 
@@ -343,7 +343,7 @@ Unknown fields in the body are a `422`.
 
 | Value | Meaning | `/body` |
 |---|---|---|
-| `held` | Text is served | Text, 6 credits per page |
+| `held` | Text is served | Text, 2 credits{/*credits: SESSION_LAWS_BODY*/} per page |
 | `withheld` | Text is held but not cleared for plain reading. `withheldReason` says why. Metadata is always served | `available: false`, not charged, unless you pass `includeUnverified=true` |
 | `not_held` | The law exists but has no readable text | `available: false`, not charged |
 
@@ -425,9 +425,9 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/session-laws/batch" \
 
 </Accordion>
 
-- 2 credits per law served. A miss is not charged.
-- A citation in `ids` also pays 2 credits to resolve it, as on the single route.
-- `includeBody: true` adds each law's first page of text as `body`, at 6 credits per page served. 50 laws with text is 400 credits.
+- 1 credit{/*credits: SESSION_LAWS_BATCH_PER_ITEM*/} per law served. A miss is not charged.
+- A citation in `ids` also pays 1 credit{/*credits: STATUTES_RESOLVE*/} to resolve it, as on the single route.
+- `includeBody: true` adds each law's first page of text as `body`, at 2 credits{/*credits: SESSION_LAWS_BODY*/} per page served. 50 laws with text is {50 * (PRICE.SESSION_LAWS_BATCH_PER_ITEM + PRICE.SESSION_LAWS_BODY)} credits.
 - `jurisdiction` scopes how every citation in the batch is read.
 
 ### Keeping a copy current
@@ -441,7 +441,7 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/session-laws/batch" \
 Each entry has `kind`, `sessionLawId`, `jurisdiction` and `detectedAt`, which is when we recorded the change, not an approval or effective date.
 A `withdrawn` entry means the law no longer answers at its id.
 A `merged` entry carries `mergedInto`, the id to store instead, and the old id keeps answering with that law.
-1 credit per page of up to 200 entries. An empty page is charged.
+1 credit{/*credits: SESSION_LAWS_CHANGES*/} per page of up to 200 entries. An empty page is charged.
 
 ### From a code section to the acts that changed it
 
@@ -463,7 +463,7 @@ Any other section answers `supported: false` and is refunded. `coverage.note` on
 
 It is not a complete amendment history.
 An empty list with `supported: true` means no table we hold lists the section.
-1 credit. A section that does not exist is not charged.
+1 credit{/*credits: STATUTES_ENACTMENTS*/}. A section that does not exist is not charged.
 
 ### Charges
 

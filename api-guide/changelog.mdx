@@ -27,6 +27,38 @@ The documented routes are under `/us/statutes/`.
   See [SDKs](/api-guide/sdks/overview).
 - To be told when the law changes, not when the API changes, use [Law change alerts](/api-guide/alerts).
 
+<Update label="2026-12-17" description="Lower prices" tags={["Endpoint"]}>
+
+### Changed
+
+- Reading one record without its text now costs 1 credit, down from 2. This covers a statute section, a case, a bill, a session law, a docket, a judge, and a provision or judgment without text.
+- Reading a document's full text now costs 2 credits, down from 6. This covers a section body, an opinion, a bill or session-law page, a local-law section, a legislative-history document, a register item, and a provision or judgment with its text.
+- Resolving a citation now costs 1 credit, down from 2.
+- A search now costs 2 credits, down from 4.
+- Section definitions now cost 2 credits, down from 4. Cross-state now costs 2 credits, down from 6. Cited-by stays at 2.
+- A section dossier now costs about 9 credits, down from 15.
+- On a search, `includeBody` and `includeText` now add 2 credits for each row that returns text, down from 6.
+- `POST /us/registers/search` with `includeBody` now charges 2 credits for each row that returns text, like the other searches. It used to return the text for the search price alone.
+- Batch routes charge 1 credit for each record returned. A record returned with its text costs 2 credits in all, the same as reading it on its own. A batch of 50 sections with `includeBody` costs 100 credits.
+- The GCC routes follow the same prices.
+- The Pro plan now includes 40,000 credits a month, up from 20,000. That is $400 of usage at pay-as-you-go prices. Unused credits expire at the end of each month.
+
+A credit is still $0.01. `GET /api-credits/pricing` returns the live price of every route.
+
+</Update>
+
+<Update label="2026-12-17" description="Rate limits are per account" tags={["Breaking"]}>
+
+### Changed
+
+- Your plan's rate limits now apply to your whole account, not to each API key. Every key on the account spends the same per-minute, per-hour and per-day allowance.
+- If you split traffic across several keys to get more throughput, it now shares one allowance. Email us if your plan's limits are too low for your workload.
+- `X-RateLimit-Scope` has a new value, `account`, which is what API-key requests now return. `key` is returned only when the key's account could not be read.
+
+See [Rate limiting](/errors/codes#rate-limiting).
+
+</Update>
+
 <Update label="2026-12-15" description="GCC legislation API, UAE first, and the GCC MCP server" tags={["Corpus", "Endpoint"]}>
 
 Gulf (GCC) legislation is a new corpus with its own API under `/gcc/`, one API for the six Gulf Cooperation Council countries with a `country` filter on every list and search.

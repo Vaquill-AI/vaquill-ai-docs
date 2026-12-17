@@ -69,8 +69,8 @@ Connect it to your AI assistant and ask in plain English: see the [India server]
 ## What it costs
 
 Listing the forums and benches is free.
-Browsing costs 1 [credit](/api-guide/authentication) a page, a search 2, and a text search 3.
-A matter or a document file costs 1, and a document's text costs 3.
+Browsing costs 1 [credit](/api-guide/authentication) a page and a search 2, whether it covers metadata or text.
+A matter, a document file or a document's text costs 1.
 
 ## For developers
 
@@ -82,9 +82,9 @@ Full request and response shapes are in the India API reference tab, generated f
 |---|---|---|
 | `GET /in/tribunals/forums` | The forums, with counts and document availability. | Free |
 | `GET /in/tribunals/forums/{tribunal}/benches` | A forum's bench values, with counts. | Free |
-| `GET /in/tribunals/matters` | Browse without `q`, search with it. | 1 browse, 2 search, 3 text search |
-| `GET /in/tribunals/matters/{tribunal}/{matterId}` | One matter, with its full order list. | 1 |
-| `GET /in/tribunals/matters/{tribunal}/{matterId}/file` | The matter's PDF, an order's PDF, or document text. | 1, or 3 for text |
+| `GET /in/tribunals/matters` | Browse without `q`, search with it. | 1{/*n: TRIBUNALS_LIST*/} browse, 2{/*n: TRIBUNALS_SEARCH*/} search, 2{/*n: TRIBUNALS_TEXT_SEARCH*/} text search |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}` | One matter, with its full order list. | 1{/*n: TRIBUNALS_DETAIL*/} |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}/file` | The matter's PDF, an order's PDF, or document text. | 1{/*n: TRIBUNALS_FILE*/} |
 
 A matter is the pair of a forum `code` and a `matterId`.
 Never use `matterId` alone, and never work out the forum from its prefix.
@@ -97,9 +97,9 @@ With `q`, `scope` chooses what to search:
 
 | `scope` | Searches | Credits |
 |---|---|---|
-| `metadata` (default) | Title, petitioner, respondent, case number. | 2 |
-| `text` | Document text, with snippets and page numbers. | 3 |
-| `all` | Both. | 3 |
+| `metadata` (default) | Title, petitioner, respondent, case number. | 2{/*n: TRIBUNALS_SEARCH*/} |
+| `text` | Document text, with snippets and page numbers. | 2{/*n: TRIBUNALS_TEXT_SEARCH*/} |
+| `all` | Both. | 2{/*n: TRIBUNALS_TEXT_SEARCH*/} |
 
 Words match whole, in any order. Quote words to keep them together.
 Every search reports `searchScope` and `searchedFields`, and a text search reports `textCoverage`.

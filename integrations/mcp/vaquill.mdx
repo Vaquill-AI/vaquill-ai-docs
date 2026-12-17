@@ -6,7 +6,6 @@ keywords: ["vaquill mcp", "case law mcp", "legal mcp server", "claude legal mcp"
 ---
 
 import FreeCredits from '/snippets/free-credits.mdx';
-
 The Vaquill MCP server gives any [Model Context Protocol](https://modelcontextprotocol.io) client (Claude.ai, Claude Desktop, Claude Code, Cursor, VS Code, Windsurf) access to the Vaquill AI Developer API. It covers US statutes and regulations, [session laws](/api-guide/session-laws), [bills](/api-guide/bills), [rulemaking records](/api-guide/registers), [local law](/api-guide/local-law), [legislative history](/api-guide/legislative-history) and [case law](/api-guide/case-law). See [API coverage](/api-guide/coverage). Source: [github.com/Vaquill-AI/vaquill-mcp](https://github.com/Vaquill-AI/vaquill-mcp).
 
 This page covers the US server, `https://mcp.vaquill.ai/mcp`. India is a separate host, described under [India server](#india-server), Indian regulatory publications are a third, under [Regulatory server](#regulatory-server), and Gulf legislation is a fourth, under [GCC server](#gcc-server).
@@ -452,27 +451,27 @@ The server publishes 22 tools, listed below by corpus. Costs are appended to eac
 <Accordion title="Legislation: acts, sections, amendments and citations">
   | Tool | What it does | Credits |
   |------|-------------|---------|
-  | `search_acts` | Search legislation down to the section. With no `query`, browse acts. | 2, or 1 to browse |
-  | `get_act_structure` | An act's table of contents. | 2 |
-  | `india_act_record` | One act's record, its standing and links. `include` adds versions or amendments. | 1, plus 1 for versions, 5 for amendments |
-  | `get_act_section` | One provision. `include` adds amendments, cited provisions or its text. | 2, or 3 with text |
-  | `india_act_definitions` | Defined terms and the provisions that define them. | 2 |
-  | `india_act_cited_by` | Provisions elsewhere in the corpus that name this act. | 2 |
-  | `india_act_subordinate` | Rules, regulations and notifications made under an act. | 2 |
-  | `resolve_india_citations` | The provisions named by up to 50 citations in one call, such as `s.302 IPC`. `asAtDate` resolves an IPC or CrPC number to the right side of the 2023 codes. | 2 each |
-  | `get_corresponding_provisions` | Map a repealed criminal code to its 2023 successor: IPC to BNS, CrPC to BNSS. Filter by old or new section. | 1 |
+  | `search_acts` | Search legislation down to the section. With no `query`, browse acts. | 2{/*n: ACTS_SEARCH*/}, or 1{/*n: ACTS_LIST*/} to browse |
+  | `get_act_structure` | An act's table of contents. | 2{/*n: ACTS_STRUCTURE*/} |
+  | `india_act_record` | One act's record, its standing and links. `include` adds versions or amendments. | 1{/*n: ACTS_RECORD*/}, plus 1{/*n: ACTS_VERSIONS*/} for versions, 5{/*n: ACTS_AMENDMENTS*/} for amendments |
+  | `get_act_section` | One provision. `include` adds amendments, cited provisions or its text. | 1{/*n: ACTS_SECTION*/}, or 2{/*n: ACTS_SECTION_BODY*/} with its text |
+  | `india_act_definitions` | Defined terms and the provisions that define them. | 2{/*n: ACTS_DEFINITIONS*/} |
+  | `india_act_cited_by` | Provisions elsewhere in the corpus that name this act. | 2{/*n: ACTS_CITED_BY*/} |
+  | `india_act_subordinate` | Rules, regulations and notifications made under an act. | 2{/*n: ACTS_SUBORDINATE*/} |
+  | `resolve_india_citations` | The provisions named by up to 50 citations in one call, such as `s.302 IPC`. `asAtDate` resolves an IPC or CrPC number to the right side of the 2023 codes. | 1{/*n: ACTS_RESOLVE*/} each |
+  | `get_corresponding_provisions` | Map a repealed criminal code to its 2023 successor: IPC to BNS, CrPC to BNSS. Filter by old or new section. | 1{/*n: ACTS_CORRESPONDING_PROVISIONS*/} |
   | `get_coverage` | Corpus counts by jurisdiction, regulator and status, plus coverage depth. `include=filters` adds the filter vocabulary with counts. | Free |
-  | `get_changes` | The act-level change feed of the weekly corpus sync. `actId` narrows it to one act. | 1 |
+  | `get_changes` | The act-level change feed of the weekly corpus sync. `actId` narrows it to one act. | 1{/*n: ACTS_CHANGES*/} |
 </Accordion>
 
 <Accordion title="Case law: Supreme Court and High Court judgments">
   | Tool | What it does | Credits |
   |------|-------------|---------|
-  | `search_india_cases` | Search judgments, or browse them by court and date with no query. | 2, or 1 to browse |
+  | `search_india_cases` | Search judgments, or browse them by court and date with no query. | 2{/*n: CASES_SEARCH*/}, or 1{/*n: CASES_LIST*/} to browse |
   | `list_india_courts` | The canonical court registry, with per-court holdings. | Free |
-  | `get_india_case` | One judgment's record. `include=body` adds the full text. | 1, or 4 with text |
-  | `get_india_similar_cases` | Judgments semantically closest to this one. | 2 |
-  | `resolve_india_cases` | Up to 100 case ids, neutral citations, SCR citations or case numbers to the judgments they name, in one call. | 2 each |
+  | `get_india_case` | One judgment's record. `include=body` adds the full text. | 1{/*n: CASES_DETAIL*/}, or 2{/*n: CASES_DETAIL_BODY*/} with text |
+  | `get_india_similar_cases` | Judgments semantically closest to this one. | 2{/*n: CASES_SIMILAR*/} |
+  | `resolve_india_cases` | Up to 100 case ids, neutral citations, SCR citations or case numbers to the judgments they name, in one call. | 1{/*n: CASES_RESOLVE*/} each |
 </Accordion>
 
 <Accordion title="Tribunals: matters before 15 forums">
@@ -483,16 +482,16 @@ The server publishes 22 tools, listed below by corpus. Costs are appended to eac
   | Tool | What it does | Credits |
   |------|-------------|---------|
   | `list_india_tribunal_forums` | The fifteen forums, with record counts and date spans. Call it first: it carries the `code` every other route takes. | Free |
-  | `list_india_tribunal_matters` | Browse matters, or search them with `q`. `scope=text` searches document text. | 1 browse, 2 search, 3 text |
-  | `get_india_tribunal_matter` | One matter with its order list. The authority on `decisionDate`. | 1 |
+  | `list_india_tribunal_matters` | Browse matters, or search them with `q`. `scope=text` searches document text. | 1{/*n: TRIBUNALS_LIST*/} browse, 2{/*n: TRIBUNALS_SEARCH*/} search, 2{/*n: TRIBUNALS_TEXT_SEARCH*/} text |
+  | `get_india_tribunal_matter` | One matter with its order list. The authority on `decisionDate`. | 1{/*n: TRIBUNALS_DETAIL*/} |
 </Accordion>
 
 <Accordion title="Billing and aliases">
   | Tool | What it does | Credits |
   |------|-------------|------|
   | `get_india_credit_balance` | The account-wide credit balance, shared with the US API. `usageDays` adds spend by day. | Free |
-  | `search` | Single-string search, for clients that require this exact interface. | 2 |
-  | `fetch` | Single-string fetch by id, URL or citation. | 3 |
+  | `search` | Single-string search, for clients that require this exact interface. | 2{/*n: SEARCH_CALL*/} |
+  | `fetch` | Single-string fetch by id, URL or citation. | 2{/*n: IN_TEXT_READ*/} |
 
   Prefer the typed tools to `search` and `fetch`, which cannot take filters.
 </Accordion>
@@ -524,9 +523,9 @@ Five tools, and the same `vq_key_...` as every other Vaquill server. Four read t
 | Tool | What it does | Credits |
 |---|---|---|
 | `get_regulatory_coverage` | What the corpus covers and how fresh each source is. Read it before trusting an empty result anywhere else. Without `publisherId` it returns a compact summary per publisher; pass `publisherId`, or `view` set to `sources`, for every source. | Free |
-| `search_regulatory_documents` | One route for searching and listing, with scope filters. Filter by `lane` (repeatable) and by `firstSeenFrom` and `firstSeenTo`, each a date or an ISO instant. Results page with a cursor, relevance included. | 1 |
-| `get_regulatory_document` | One document, with its body, capture history or diff on request. A requested body comes in slices of `bodyMaxChars` (default 20000) from `bodyOffset`: page on with the `bodyNextOffset` in the result until it is `null`. `versionId` reads an older capture's text. The diff lists the changed lines as `addedSample` and `removedSample`. | 1 |
-| `list_regulatory_changes` | An append-only feed: new, rechanged or retracted. Narrow it with `q`, which matches a document's current text, and with `lane`. An empty page means nothing is new: keep your cursor, and store it outside the conversation. | 1 |
+| `search_regulatory_documents` | One route for searching and listing, with scope filters. Filter by `lane` (repeatable) and by `firstSeenFrom` and `firstSeenTo`, each a date or an ISO instant. Results page with a cursor, relevance included. | 1{/*n: REG_DOCUMENTS*/} |
+| `get_regulatory_document` | One document, with its body, capture history or diff on request. A requested body comes in slices of `bodyMaxChars` (default 20000) from `bodyOffset`: page on with the `bodyNextOffset` in the result until it is `null`. `versionId` reads an older capture's text. The diff lists the changed lines as `addedSample` and `removedSample`. | 1{/*n: REG_DOCUMENT_DETAIL*/} |
+| `list_regulatory_changes` | An append-only feed: new, rechanged or retracted. Narrow it with `q`, which matches a document's current text, and with `lane`. An empty page means nothing is new: keep your cursor, and store it outside the conversation. | 1{/*n: REG_CHANGES*/} |
 | `get_india_credit_balance` | Your remaining credits, shared with every Vaquill server. | Free |
 
 ## GCC server
@@ -558,17 +557,17 @@ Costs are appended to each tool's description at startup from the live pricing t
 
 | Tool | What it does | Credits |
 |---|---|---|
-| `gcc_resolve_citations` | The instruments and articles named by up to 50 citations, in Arabic or English, such as `Article 55 of Federal Decree-Law No. (8) of 2017`. | 2 per citation that parses |
-| `gcc_search` | Keyword search over article text in Arabic or English, filterable by country, type, status, tax topic and year. | 4 |
-| `gcc_list_instruments` | Browse instruments by country, type, status, tax topic, year, number and title words. | 1 per page |
-| `gcc_get_instrument` | One instrument with its Gazette details, dates, status, languages and the publisher's files. | 1, or 3 with its outline |
-| `gcc_list_provisions` | An instrument's articles in order, as a table of contents or with their text. | 1 per page, or 6 per article with text |
-| `gcc_get_provision` | One article in Arabic, English or both, each text marked official or not. Earlier wordings on request. | 6, or 7 with history |
-| `gcc_list_relations` | Instruments the publisher links to this one, and those linking to it. | 2 per page |
+| `gcc_resolve_citations` | The instruments and articles named by up to 50 citations, in Arabic or English, such as `Article 55 of Federal Decree-Law No. (8) of 2017`. | 1{/*n: GCC_RESOLVE_PER_ITEM*/} per citation that parses |
+| `gcc_search` | Keyword search over article text in Arabic or English, filterable by country, type, status, tax topic and year. | 2{/*n: GCC_SEARCH*/} |
+| `gcc_list_instruments` | Browse instruments by country, type, status, tax topic, year, number and title words. | 1{/*n: GCC_INSTRUMENTS_PAGE*/} per page |
+| `gcc_get_instrument` | One instrument with its Gazette details, dates, status, languages and the publisher's files. | 1{/*n: GCC_INSTRUMENT*/}, or 3{/*n: GCC_INSTRUMENT + GCC_INSTRUMENT_OUTLINE*/} with its outline |
+| `gcc_list_provisions` | An instrument's articles in order, as a table of contents or with their text. | 1{/*n: GCC_PROVISIONS_PAGE*/} per page, +2{/*n: GCC_TEXT_PER_ROW*/} per article with text |
+| `gcc_get_provision` | One article in Arabic, English or both, each text marked official or not. Earlier wordings on request. | 2{/*n: GCC_PROVISION*/}, or 3{/*n: GCC_PROVISION + GCC_PROVISION_HISTORY*/} with history |
+| `gcc_list_relations` | Instruments the publisher links to this one, and those linking to it. | 2{/*n: GCC_RELATIONS_PAGE*/} per page |
 | `gcc_get_coverage` | What the corpus holds: countries and their status, document types with counts, years, freshness and every filter value. | Free |
 | `get_credit_balance` | Your remaining credits, shared with every Vaquill server. | Free |
-| `search` | Single-string search over article text, for clients that require this exact interface. | 4 |
-| `fetch` | One article by id, URL or citation, Arabic first. | 6, plus 2 for a citation |
+| `search` | Single-string search over article text, for clients that require this exact interface. | 2{/*n: GCC_SEARCH*/} |
+| `fetch` | One article by id, URL or citation, Arabic first. | 2{/*n: GCC_PROVISION*/}, plus 1{/*n: GCC_RESOLVE_PER_ITEM*/} for a citation |
 
 Prefer the typed tools to `search` and `fetch`, which cannot take filters.
 

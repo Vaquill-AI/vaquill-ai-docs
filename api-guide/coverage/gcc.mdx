@@ -5,7 +5,6 @@ description: "What the GCC legislation API covers: UAE federal law, tax authorit
 ---
 
 import FreeCredits from '/snippets/free-credits.mdx';
-
 <Note>
   This page is about **Gulf (GCC)** legislation, served by its own GCC API.
   For US statutes, see [US coverage](/api-guide/coverage).
@@ -125,13 +124,13 @@ The live price list is authoritative.
 | Endpoint | What it does | Credits |
 |---|---|---:|
 | `GET /gcc/coverage` | Countries and their status, sources, document types, years, freshness and every filter value. | Free |
-| `GET /gcc/instruments` | List instruments. Filter by `country` (a comma list such as `ae,sa`), `jurisdiction`, `docType`, `status`, `taxTopic`, `yearFrom`, `yearTo`, `number`, `hasText` and title words `q`. | 1 per page |
-| `GET /gcc/instruments/{instrumentId}` | One instrument with Gazette details, dates, status, languages and files. `expand=outline` adds the Part and Chapter tree. | 1, outline +2 |
-| `GET /gcc/instruments/{instrumentId}/provisions` | The articles in order. `view=basic` is the table of contents, `view=full` adds the text. | 1 per page, or 6 per article with text |
-| `GET /gcc/provisions/{provisionId}` | One article in Arabic, English or both. `expand=history` adds earlier wordings, and the extra credit is refunded when the article has none. | 6, history +1 |
-| `GET /gcc/instruments/{instrumentId}/relations` | Instruments the publisher links to this one, and those linking to it. | 2 per page |
-| `POST /gcc/search` | Keyword search over article text, headings and instrument names. `filters.country` and `filters.jurisdiction` are lists such as `["ae"]`. `limit: 0` returns a count only. | 4, count 1 |
-| `POST /gcc/resolve` | Resolve up to 50 citations to an instrument and article. | 2 per citation that parses |
+| `GET /gcc/instruments` | List instruments. Filter by `country` (a comma list such as `ae,sa`), `jurisdiction`, `docType`, `status`, `taxTopic`, `yearFrom`, `yearTo`, `number`, `hasText` and title words `q`. | 1{/*n: GCC_INSTRUMENTS_PAGE*/} per page |
+| `GET /gcc/instruments/{instrumentId}` | One instrument with Gazette details, dates, status, languages and files. `expand=outline` adds the Part and Chapter tree. | 1{/*n: GCC_INSTRUMENT*/}, outline +2{/*n: GCC_INSTRUMENT_OUTLINE*/} |
+| `GET /gcc/instruments/{instrumentId}/provisions` | The articles in order. `view=basic` is the table of contents, `view=full` adds the text. | 1{/*n: GCC_PROVISIONS_PAGE*/} per page, +2{/*n: GCC_TEXT_PER_ROW*/} per article with text |
+| `GET /gcc/provisions/{provisionId}` | One article in Arabic, English or both. `expand=history` adds earlier wordings, and the extra credit is refunded when the article has none. | 2{/*n: GCC_PROVISION*/}, history +1{/*n: GCC_PROVISION_HISTORY*/} |
+| `GET /gcc/instruments/{instrumentId}/relations` | Instruments the publisher links to this one, and those linking to it. | 2{/*n: GCC_RELATIONS_PAGE*/} per page |
+| `POST /gcc/search` | Keyword search over article text, headings and instrument names. `filters.country` and `filters.jurisdiction` are lists such as `["ae"]`. `limit: 0` returns a count only. | 2{/*n: GCC_SEARCH*/}, count 1{/*n: GCC_SEARCH_COUNT*/} |
+| `POST /gcc/resolve` | Resolve up to 50 citations to an instrument and article. | 1{/*n: GCC_RESOLVE_PER_ITEM*/} per citation that parses |
 | `GET /gcc/api-credits/pricing` | The live credit price of every route. | Free |
 | `GET /gcc/credits/balance` | Credits this key can spend now. | Free |
 
@@ -171,7 +170,7 @@ Pass `country` to read every citation in the call as one from that country. A ci
 | Query length | 500 characters |
 | Rows per page | 50 |
 | Deepest row a cursor reaches | 10,000 |
-| Rate limit | 30 a minute, 500 an hour, 1,000 a day |
+| Rate limit | Your plan's limits, shared with the rest of the Data API. Without a plan, 30 a minute, 500 an hour, 1,000 a day |
 
 <AccordionGroup>
 <Accordion title="Example: check what the corpus holds">

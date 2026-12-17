@@ -139,12 +139,12 @@ Every response carries `isLaw: false`, `documentType: "bill"` and [`goodLawStatu
 
 | Endpoint | What it does | Credits |
 |---|---|---:|
-| `GET /us/bills/list` | One jurisdiction's bills, filtered and paged, or every bill carrying a `billNumber` | 1 per page |
-| `POST /us/bills/search` | Keyword search over bill fields and the latest held text | 4 |
-| `GET /us/bills/{billId}` | One bill: status, latest action, sponsors, enactment links and related bills | 2, plus 1 per `include` block |
-| `GET /us/bills/{billId}/body` | One version's text, paged. The latest that can be served unless you send `version` | 6 per page |
-| `POST /us/bills/batch` | Up to 50 distinct bills by ID, sent as `ids` | 2 per bill served |
-| `GET /us/bills/changes` | Changes since your cursor | 1 per page |
+| `GET /us/bills/list` | One jurisdiction's bills, filtered and paged, or every bill carrying a `billNumber` | 1{/*n: BILLS_LIST*/} per page |
+| `POST /us/bills/search` | Keyword search over bill fields and the latest held text | 2{/*n: BILLS_SEARCH*/} |
+| `GET /us/bills/{billId}` | One bill: status, latest action, sponsors, enactment links and related bills | 1{/*n: BILLS_GET*/}, plus 1{/*n: BILLS_ACTIONS*/} per `include` block |
+| `GET /us/bills/{billId}/body` | One version's text, paged. The latest that can be served unless you send `version` | 2{/*n: BILLS_BODY*/} per page |
+| `POST /us/bills/batch` | Up to 50 distinct bills by ID, sent as `ids` | 1{/*n: BILLS_BATCH_PER_ITEM*/} per bill served |
+| `GET /us/bills/changes` | Changes since your cursor | 1{/*n: BILLS_CHANGES*/} per page |
 
 ### List bills
 
@@ -249,7 +249,7 @@ The votes block states this in `positionsCap`, and a vote whose list was cut has
 To read a cut list, set `votesOffset` so that vote comes first.
 A single roll call with more than 3,000 positions stays cut.
 
-Each block costs 1 credit.
+Each block costs 1 credit{/*credits: BILLS_ACTIONS*/}.
 An empty block is charged only when its list is complete, because then it means there were none.
 An empty block that was not collected, or an offset past the end, is not charged.
 

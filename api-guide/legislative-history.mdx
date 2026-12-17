@@ -83,8 +83,8 @@ All requests take `Authorization: Bearer vq_key_...`. Prices are in [credits](/a
 
 | Endpoint | What it does | Credits |
 |---|---|---:|
-| `POST /us/legislative-history/search` | Searches the text of one or more sources, and finds documents by what they cite | 4 per call, +6 per row with `includeText` |
-| `GET /us/legislative-history/documents/{source}/{docId}` | One document with its metadata, links and a page of its passages | 6, or 2 with `fields=metadata` |
+| `POST /us/legislative-history/search` | Searches the text of one or more sources, and finds documents by what they cite | 2{/*n: LEGHIST_SEARCH*/} per call, +2{/*n: LEGHIST_BODY_ROW*/} per row with `includeText` |
+| `GET /us/legislative-history/documents/{source}/{docId}` | One document with its metadata, links and a page of its passages | 2{/*n: LEGHIST_DOCUMENT*/}, with or without passages |
 | `GET /us/legislative-history/sources` | Lists the sources with their coverage | Free |
 
 The hosted [MCP server](/integrations/mcp/vaquill) exposes search and document fetch as the tools `search_legislative_history` and `get_legislative_history_document`.
@@ -130,7 +130,7 @@ Rows also carry typed fields lifted out of `metadata` when the source records th
 Search rows add `id`, `corpus` and `citation`, `snippet` (relevance searches), `passageSeq` and `score`, `links` (up to 25 of the document's links), `matchedReferences` (which of your requested references the document cites), and `text` when you send `includeText`.
 A field with no value is `null`.
 
-`GET /us/legislative-history/documents/{source}/{docId}` adds `body`, `bodyCodes`, `textFormat`, `fetchedAt`, `metadata` and all `links` (up to 500), and with the full text, `passages` and `nextPassageCursor`.
+`GET /us/legislative-history/documents/{source}/{docId}` adds `body`, `bodyCodes`, `textFormat`, `fetchedAt`, `metadata`, all `links` (up to 500) and `versions`, and with the full text, `passages` and `nextPassageCursor`.
 `textFormat` is `html`, `xml`, `txt`, `pdf_text` or `ocr`.
 
 `metadata`, on the document route only, carries everything the publisher records.
@@ -193,7 +193,7 @@ Other common filters are `sources`, `congress`, `chamber`, `state`, `dateFrom`, 
 | `dateFrom`, `dateTo` | Date range on `date`. `dateFrom` after `dateTo` is a 422. Type: ISO date, inclusive. |
 | `updatedSince` | Only documents our collectors last saw on or after this date. Type: ISO date. |
 | `includeNonCanonical` | Also return superseded copies and versions. Type: boolean, default `false`. |
-| `includeText` | Return the full matched passage as `text`, 6 credits per row. Needs `query`. Type: boolean, default `false`. |
+| `includeText` | Return the full matched passage as `text`, 2 credits{/*credits: LEGHIST_BODY_ROW*/} per row. Needs `query`. Type: boolean, default `false`. |
 | `sort` | Default `relevance` with a `query`, `date_desc` without. `relevance` with no `query` is a 422. Type: `relevance`, `date_desc` or `date_asc`. |
 | `groupBy` | Adds `groups`, the count of matching documents per source. Type: `source`. |
 | `limit` | Rows per page. Type: integer, 1 to 50, default 20. |
@@ -287,7 +287,7 @@ curl -X POST https://api.vaquill.ai/api/v1/us/legislative-history/search \
     }
   ],
   "notes": [],
-  "creditsConsumed": 4,
+  "creditsConsumed": 2,
   "processingTimeMs": 982.2
 }
 ```
@@ -311,6 +311,12 @@ To read the rest of the text, repeat the call with `passageCursor` set to the la
 A document's text is its passages in `seq` order; passages are about 2,000 to 4,000 characters and break on paragraph or page boundaries.
 Passages from the bound Record and other scanned sources carry `pageStart` and `pageEnd`, the printed page.
 For floor sources (`crec`, `crecb`) a passage's `speaker` is its heading.
+
+`versions` lists the document's other versions, newest first, without text and at no extra cost.
+An `edition` is another document of the same family, such as a dated edition of a CRS report or an earlier or later revision of a jury instruction; fetch it with its `docId`.
+A jury instruction revision the publisher dates only in its file name carries `revision` (`2022-03`) and `dateYear` instead of a `date`.
+A `revision` is earlier text of this same document, recorded since December 2026 when a refresh changed its text, title, date or link; it carries `versionId`, `validFrom`, `supersededAt` and `changed` (`text`, `title`, `date`, `url`).
+Each kind lists up to 200 entries; an empty list means we hold one version.
 
 | Parameter | Meaning |
 |---|---|
@@ -382,7 +388,7 @@ curl "https://api.vaquill.ai/api/v1/us/legislative-history/documents/crec/CREC-2
     ],
     "nextPassageCursor": "eyJvIjoyfQ"
   },
-  "creditsConsumed": 6,
+  "creditsConsumed": 1,
   "processingTimeMs": 629.9
 }
 ```

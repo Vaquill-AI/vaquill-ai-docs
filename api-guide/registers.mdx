@@ -115,14 +115,14 @@ All requests take `Authorization: Bearer vq_key_...`.
 | Endpoint | What it does | Credits |
 |---|---|---:|
 | `GET /us/registers/coverage` | Per state: the range of dates held, issues, gap years and field fill rates | Free |
-| `POST /us/registers/search` | Notices matching a keyword and filters, one page at a time | 4 per page |
-| `GET /us/registers/items/{actId}` | One notice: every metadata field, the full text, citations and neighbours | 2 |
-| `POST /us/registers/items/batch` | Up to 20 notices by id in one call | 2 per notice returned |
-| `GET /us/registers/resolve` | The notice a register citation names, such as `49 TexReg 1234` | 2, free if nothing matches |
+| `POST /us/registers/search` | Notices matching a keyword and filters, one page at a time | 2{/*n: REGISTERS_SEARCH*/} per page, plus 2{/*n: REGISTERS_BODY_ROW*/} per row with text when `includeBody` is set |
+| `GET /us/registers/items/{actId}` | One notice: every metadata field, the full text, citations and neighbours | 2{/*n: REGISTERS_ITEM*/} |
+| `POST /us/registers/items/batch` | Up to 20 notices by id in one call | 2{/*n: REGISTERS_ITEM_BATCH_PER_ITEM*/} per notice returned |
+| `GET /us/registers/resolve` | The notice a register citation names, such as `49 TexReg 1234` | 1{/*n: REGISTERS_RESOLVE*/}, free if nothing matches |
 | `GET /us/registers/deletions` | Notices removed from our store, for keeping a copy in sync | Free |
 | `GET /us/registers/{state}/agencies` | The agencies in one state's register, largest first | Free |
 | `GET /us/registers/{state}/issues` | The issues of one state's register, newest first | Free |
-| `GET /us/statutes/section/{actId}/register-notices` | The notices that proposed, adopted, amended or repealed one state regulation section, newest first | 1 per page |
+| `GET /us/statutes/section/{actId}/register-notices` | The notices that proposed, adopted, amended or repealed one state regulation section, newest first | 1{/*n: STATUTES_REGISTER_NOTICES*/} per page |
 
 ### Notices in statutes search
 
@@ -178,7 +178,9 @@ The fields tracked are `issueDate`, `agency`, `noticeType`, `ruleAction`, `docNu
 
 ### Searching
 
-`POST /us/registers/search` costs 4 credits per page, and each page is a new search.
+`POST /us/registers/search` costs 2 credits{/*credits: REGISTERS_SEARCH*/} per page, and each page is a new search.
+With `includeBody`, each row returned with text adds 2 credits{/*credits: REGISTERS_BODY_ROW*/}.
+The call reserves that price for `limit` rows up front and refunds every row that comes back without text.
 This request lists proposed Texas rules from November 2026:
 
 <Accordion title="Example: list proposed Texas rules from November 2026">
@@ -226,7 +228,7 @@ Narrow with `states` or `query`, then add filters for agency, rule action, dates
 | `sort` | `relevance`, `newest`, `oldest`, `commentDeadline`, `effectiveDate` or `updated`. See [Sort and paging](#sort-and-paging) |
 | `limit` | Hits per page, 1 to 100 (1 to 20 with `includeBody`). Default 20 |
 | `cursor` | `nextCursor` from the previous page |
-| `includeBody` | Adds each notice's full text as `body` |
+| `includeBody` | Adds each notice's full text as `body`, at 2 credits{/*credits: REGISTERS_BODY_ROW*/} per row with text |
 
 </Accordion>
 
@@ -324,7 +326,7 @@ A changed, damaged or mismatched cursor is a 422.
 
 ### Reading one notice
 
-`GET /us/registers/items/{actId}` costs 2 credits and returns the whole record.
+`GET /us/registers/items/{actId}` costs 2 credits{/*credits: REGISTERS_ITEM*/} and returns the whole record.
 
 <Accordion title="Example: read one notice">
 
@@ -581,8 +583,8 @@ curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_UT_UAC_R592_9_3/re
 
 </Accordion>
 
-It costs 1 credit per page, and `total` counts every match the filter keeps.
-A citation sent in place of the `actId` (for example `Utah Admin. Code R592-9-3`) adds the 2-credit `/resolve` fee.
+It costs 1 credit{/*credits: STATUTES_REGISTER_NOTICES*/} per page, and `total` counts every match the filter keeps.
+A citation sent in place of the `actId` (for example `Utah Admin. Code R592-9-3`) adds the `/resolve` fee of 1 credit{/*credits: STATUTES_RESOLVE*/}.
 These are not charged:
 
 - A section that does not exist (404).

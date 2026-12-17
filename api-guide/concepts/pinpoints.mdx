@@ -15,7 +15,7 @@ Subsections are more reliable in some jurisdictions than others (see [Coverage b
 - Always check `matched`. A pinpoint can name a unit the section does not have, and the call still succeeds.
 - If the unit continues a sentence that starts above it, `leadIn` holds the opening words. Quote `leadIn` plus the unit's `text`.
 - `structure.quality` says how far to trust the split. Confirm a `heuristic` unit against the section text.
-- A pinpoint costs nothing extra. A resolve is 2 credits per citation and a body is 6 credits.
+- A pinpoint costs nothing extra. A resolve is 1 credit{/*credits: STATUTES_RESOLVE*/} per citation and a body is 2 credits{/*credits: STATUTES_BODY*/}.
 
 ## Where it works
 
@@ -92,7 +92,7 @@ If a unit's `text` is empty and `children` is not, read the children.
 
 <Accordion title="Example: look up 625 ILCS 5/11-601(c)">
 
-A resolve with a pinpoint costs 2 credits per citation.
+A resolve with a pinpoint costs 1 credit{/*credits: STATUTES_RESOLVE*/} per citation.
 
 <CodeGroup>
 ```bash cURL
@@ -174,7 +174,7 @@ A trimmed response (`section` is cut to two fields):
     "charEnd": 1693,
     "structure": { "source": "request_time", "quality": "verified", "builder": "text-grammar/1:il", "textSha256": "dfbee9..." }
   },
-  "creditsConsumed": 2.0
+  "creditsConsumed": 1.0
 }
 ```
 
@@ -270,7 +270,7 @@ if (pin.matched) {
 <Accordion title="Pinpoints in a document: extract-citations">
 
 `POST /us/statutes/extract-citations` finds every citation in a block of text. With `resolve: true` it resolves each one, priced per distinct citation.
-The two citations below cost 4 credits.
+The two citations below cost {2 * PRICE.STATUTES_RESOLVE} credits.
 
 ```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/extract-citations \
@@ -290,7 +290,7 @@ A trimmed response:
     { "citation": "625 ILCS 5/11-601", "raw": "625 ILCS 5/11-601(c)", "pinpoint": "(c)", "resolved": true, "actId": "STATE_IL_C625_A5_S11-601" }
   ],
   "counts": { "found": 2, "distinctSections": 2, "resolved": 2, "unresolved": 0, "skipped": 0 },
-  "creditsConsumed": 4.0
+  "creditsConsumed": 2.0
 }
 ```
 
@@ -305,7 +305,7 @@ A trimmed response:
 
 <Accordion title="Pinpoints from an act ID: the body route">
 
-With an `actId`, ask the body route for the unit. You get the full body and the unit together, for 6 credits.
+With an `actId`, ask the body route for the unit. You get the full body and the unit together, for 2 credits{/*credits: STATUTES_BODY*/}.
 
 ```bash
 curl -G https://api.vaquill.ai/api/v1/us/statutes/section/STATE_IL_C625_A5_S11-601/body \
