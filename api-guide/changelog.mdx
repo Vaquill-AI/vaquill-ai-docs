@@ -59,6 +59,44 @@ See [Rate limiting](/errors/codes#rate-limiting).
 
 </Update>
 
+<Update label="2026-12-16" description="GCC: sharper search and resolve, cleaner UAE text, neutral document types" tags={["Breaking", "Endpoint", "Fix"]}>
+
+### Changed
+
+- `docType` uses the same names in every GCC country: `law`, `decree_law` and `decree`. Filters and responses use these names. If you stored or filtered on the federal names, switch to them.
+- Instruments carry `hijriYear` next to `year`, for countries that date their laws in the Hijri calendar.
+- `GET /gcc/coverage` says for each country and source whether it is loaded or not started. A country not started returns empty pages.
+
+### Search
+
+- A hit contains every word of the query, and `matched` is `all_words`. When no article contains every word, the search runs again for any word, `matched` is `any_word` and `note` says so.
+- Words in an article heading or the instrument name count toward a hit. Archived or repealed copies, guides and FAQs rank below the law in force.
+- A query that is a citation, such as `Article 55 of Federal Decree-Law No. (8) of 2017`, searches that instrument and returns the named article first, with the resolved citation in `citation`.
+- Each page holds `limit` hits. Copies of an article from other sources are shown once and no longer leave a page short.
+- A search scoped to the instrument its query cites is refunded when it finds nothing, like any filtered search.
+- In `GET /gcc/instruments`, a `q` that is a citation (`Federal Decree-Law No. 8 of 2017`, `8/2017`, `FDL 47/2022`) ranks that instrument first. Relevance is the default order when `q` is sent.
+
+### Resolve
+
+- A law published by several sources resolves to one instrument, chosen in the order UAE Legislation, Federal Tax Authority, Ministry of Finance. The other copies are listed in `alsoIn`.
+- Federal Tax Authority decisions (`FTA Decision No. 7 of 2023`) and public clarifications by code (`VATP045`, `TAXP001`) resolve.
+- `Article -1`, `Article 99999` and a year where the number belongs come back `unparsed` instead of matching a wrong article.
+
+### Fixed
+
+- Every Federal Tax Authority and Ministry of Finance id works on every id route, including ids with `_`, `.`, `&`, brackets or Arabic letters. Some answered `422` before.
+- An Arabic id matches however its characters are encoded (NFC or NFD).
+- `expand=history` is refunded when the article has no earlier wordings.
+- An unknown GCC path returns a problem+json `404`, and a wrong method a `405` with `Allow`. An id containing `/` or `%2F` is a `422`.
+- A misspelled parameter name gets a "did you mean" hint.
+- Federal Tax Authority instruments carry the number printed first in their title, and `issuedOn` is the instrument's own date, not the date the website posted it.
+- Arabic-only UAE Legislation records link to the Arabic page. Ministry of Finance treaties carry their Arabic names, and each file's language matches the file.
+- Article text read from PDFs no longer includes page numbers, running headers and footers, letterheads, address footers or footnote markers. The English and Arabic files of one Federal Tax Authority instrument are one record, and no page is served twice.
+
+See [How search matches](/api-guide/coverage/gcc#how-search-matches) and [Citation forms](/api-guide/coverage/gcc#citation-forms).
+
+</Update>
+
 <Update label="2026-12-15" description="GCC legislation API, UAE first, and the GCC MCP server" tags={["Corpus", "Endpoint"]}>
 
 Gulf (GCC) legislation is a new corpus with its own API under `/gcc/`, one API for the six Gulf Cooperation Council countries with a `country` filter on every list and search.

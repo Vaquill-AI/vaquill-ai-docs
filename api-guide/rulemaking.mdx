@@ -57,17 +57,17 @@ Nine `GET` routes serve rulemaking.
 Use an API key with the `research:read` scope, as in [Authentication](/api-guide/authentication).
 Prices are in [credits](/api-guide/authentication).
 
-| Endpoint | What it does | Credits | Source |
-|---|---|---:|---|
-| `GET /us/rulemaking/dockets/{docketId}` | One docket, with document counts by type and the comment count when measured | 1{/*n: RULEMAKING_DOCKET*/} | Regulations.gov |
-| `GET /us/rulemaking/dockets/list` | Dockets, most recently modified first, filtered | 1{/*n: RULEMAKING_DOCKETS*/} per page | Regulations.gov |
-| `GET /us/rulemaking/dockets/{docketId}/documents` | The documents of one docket in posting order | 1{/*n: RULEMAKING_DOCUMENTS*/} per page | Regulations.gov |
-| `GET /us/rulemaking/rins/{rin}` | Everything held for one RIN, with the quality of every link | 3{/*n: RULEMAKING_RIN*/} | All sources |
-| `GET /us/rulemaking/rins/{rin}/agenda` | Unified Agenda history of one RIN, newest edition first | 1{/*n: RULEMAKING_AGENDA*/} per page | Unified Agenda |
-| `GET /us/rulemaking/coverage` | What is held, per source, and how fresh it is | Free | All sources |
-| `GET /us/rulemaking/committee-records/list` | Rules Committee records, most recent first, filtered | 1{/*n: RULEMAKING_COMMITTEE_RECORDS*/} per page | uscourts.gov |
-| `GET /us/rulemaking/committee-records/{recordId}` | One committee record, its dockets and rule links, and a window of page text | 2{/*n: RULEMAKING_COMMITTEE_RECORD*/} | uscourts.gov |
-| `GET /us/rulemaking/lsa` | Every change the List of Sections Affected records for one CFR part or section, from January 1997, oldest first | 2{/*n: RULEMAKING_LSA*/} per page | GPO List of Sections Affected |
+| Endpoint | What it does | Source |
+| --- | --- | --- |
+| `GET /us/rulemaking/dockets/{docketId}` | One docket, with document counts by type and the comment count when measured | Regulations.gov |
+| `GET /us/rulemaking/dockets/list` | Dockets, most recently modified first, filtered. Charged per page. | Regulations.gov |
+| `GET /us/rulemaking/dockets/{docketId}/documents` | The documents of one docket in posting order. Charged per page. | Regulations.gov |
+| `GET /us/rulemaking/rins/{rin}` | Everything held for one RIN, with the quality of every link | All sources |
+| `GET /us/rulemaking/rins/{rin}/agenda` | Unified Agenda history of one RIN, newest edition first. Charged per page. | Unified Agenda |
+| `GET /us/rulemaking/coverage` | What is held, per source, and how fresh it is. Free. | All sources |
+| `GET /us/rulemaking/committee-records/list` | Rules Committee records, most recent first, filtered. Charged per page. | uscourts.gov |
+| `GET /us/rulemaking/committee-records/{recordId}` | One committee record, its dockets and rule links, and a window of page text | uscourts.gov |
+| `GET /us/rulemaking/lsa` | Every change the List of Sections Affected records for one CFR part or section, from January 1997, oldest first. Charged per page. | GPO List of Sections Affected |
 
 ### Look up a RIN
 
@@ -401,11 +401,11 @@ A part with no LSA entries answers an empty list and is not charged.
 ### CFR section and part routes
 
 Two routes in the statutes family list the Federal Register documents behind CFR text.
-Each costs 2 credits{/*credits: STATUTES_RULEMAKING*/}.
+Each is charged per call.
 
 | Endpoint | What it does |
 |---|---|
-| `GET /us/statutes/section/{actId}/rulemaking` | Documents linked to one CFR section. `actId` is an act id such as `CFR_T21_P314_S314_50`, or a citation such as `21 CFR 314.50`, which adds the resolve fee of 1 credit{/*credits: STATUTES_RESOLVE*/} |
+| `GET /us/statutes/section/{actId}/rulemaking` | Documents linked to one CFR section. `actId` is an act id such as `CFR_T21_P314_S314_50`, or a citation such as `21 CFR 314.50`, which adds the citation resolve charge |
 | `GET /us/statutes/part/{title}/{part}/rulemaking` | Rules, proposed rules and held notices that reference one CFR part, newest first |
 
 A lookup that finds nothing, a part or section that does not exist, and a failure are not charged.
@@ -429,7 +429,7 @@ The part route also takes these parameters:
 | Parameter | Meaning |
 |---|---|
 | `years` | Calendar years read, this one included: 1 to 12, default 5. Early in a year, `years=1` covers only the days elapsed so far. The years read are echoed in `years` |
-| `limit`, `cursor` | `limit` is 1 to 2000. Without it the response holds every row, which can be thousands for a busy part over many years. With it, `nextCursor` goes back as `cursor`, and is `null` on the last page. Each page costs 2 credits{/*credits: STATUTES_RULEMAKING*/} |
+| `limit`, `cursor` | `limit` is 1 to 2000. Without it the response holds every row, which can be thousands for a busy part over many years. With it, `nextCursor` goes back as `cursor`, and is `null` on the last page. Each page is charged. |
 
 The part response adds `cfrTitle`, `cfrPart`, `totalDocuments` (rows found across the years read, before any `limit` cut), `years` and `coverage`.
 Notices are held in part: withdrawals, comment period extensions and reopenings, significant guidance and negotiated rulemaking announcements.

@@ -5,7 +5,7 @@ description: "Read the text of a US court opinion as html or plain text, with ci
 
 A decision has one opinion or several: a majority, a concurrence, a dissent.
 `GET /us/cases/{caseId}` lists them in `opinions`, and `GET /us/opinions/{opinionId}` returns the text of one.
-It costs 2 credits{/*credits: CASE_LAW_OPINION*/} per opinion, and each opinion of a decision is read and charged on its own.
+It is charged per opinion, and each opinion of a decision is read and charged on its own.
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/opinions/USOP_3F9A2B1C4D5E6F708192?format=html" \
@@ -39,7 +39,7 @@ A withdrawn case answers `410` and is not charged.
 ## Several opinions in one call
 
 `POST /us/opinions/batch` takes up to 20 distinct `opinionIds` and a `format`, and returns each opinion as above under `results`, in the order sent.
-It costs 2 credits{/*credits: CASE_LAW_OPINION*/} per opinion served.
+It is charged per opinion served.
 An unknown id (or one of a withdrawn case) lands in `notFound`, and an opinion with no text in that format in `bodyUnavailable`.
 Neither is charged.
 One answer holds at most 2,000,000 characters of text.
@@ -63,7 +63,7 @@ A citation to a decision we hold is wrapped in a `cite` element carrying that de
 
 Pass `data-case-id` to `GET /us/cases/{caseId}` or `POST /us/cases/batch`.
 A citation to a decision we do not hold is plain text, so a `cite` is a link we can follow, not a guarantee that every citation has one.
-For the same list with mention counts and no parsing, use `GET /us/cases/{caseId}/citations?direction=cites`, or `GET /us/opinions/{opinionId}/citations?direction=cites` for one opinion (1 credit{/*credits: CASE_LAW_OPINION_CITATIONS*/} per page).
+For the same list with mention counts and no parsing, use `GET /us/cases/{caseId}/citations?direction=cites`, or `GET /us/opinions/{opinionId}/citations?direction=cites` for one opinion (charged per page).
 
 ## Footnotes and page numbers
 

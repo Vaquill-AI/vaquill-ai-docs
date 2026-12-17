@@ -137,14 +137,14 @@ Every response carries `isLaw: false`, `documentType: "bill"` and [`goodLawStatu
 
 ### Endpoints
 
-| Endpoint | What it does | Credits |
-|---|---|---:|
-| `GET /us/bills/list` | One jurisdiction's bills, filtered and paged, or every bill carrying a `billNumber` | 1{/*n: BILLS_LIST*/} per page |
-| `POST /us/bills/search` | Keyword search over bill fields and the latest held text | 2{/*n: BILLS_SEARCH*/} |
-| `GET /us/bills/{billId}` | One bill: status, latest action, sponsors, enactment links and related bills | 1{/*n: BILLS_GET*/}, plus 1{/*n: BILLS_ACTIONS*/} per `include` block |
-| `GET /us/bills/{billId}/body` | One version's text, paged. The latest that can be served unless you send `version` | 2{/*n: BILLS_BODY*/} per page |
-| `POST /us/bills/batch` | Up to 50 distinct bills by ID, sent as `ids` | 1{/*n: BILLS_BATCH_PER_ITEM*/} per bill served |
-| `GET /us/bills/changes` | Changes since your cursor | 1{/*n: BILLS_CHANGES*/} per page |
+| Endpoint | What it does |
+| --- | --- |
+| `GET /us/bills/list` | One jurisdiction's bills, filtered and paged, or every bill carrying a `billNumber`. Charged per page. |
+| `POST /us/bills/search` | Keyword search over bill fields and the latest held text |
+| `GET /us/bills/{billId}` | One bill: status, latest action, sponsors, enactment links and related bills. Each `include` block adds a charge. |
+| `GET /us/bills/{billId}/body` | One version's text, paged. The latest that can be served unless you send `version`. Charged per page. |
+| `POST /us/bills/batch` | Up to 50 distinct bills by ID, sent as `ids`. Charged per bill served. |
+| `GET /us/bills/changes` | Changes since your cursor. Charged per page. |
 
 ### List bills
 
@@ -249,7 +249,7 @@ The votes block states this in `positionsCap`, and a vote whose list was cut has
 To read a cut list, set `votesOffset` so that vote comes first.
 A single roll call with more than 3,000 positions stays cut.
 
-Each block costs 1 credit{/*credits: BILLS_ACTIONS*/}.
+Each block is charged.
 An empty block is charged only when its list is complete, because then it means there were none.
 An empty block that was not collected, or an offset past the end, is not charged.
 
@@ -313,7 +313,7 @@ Some publishers show additions by other means, such as capital letters, and thos
 
 Check `markupStatus`.
 Text is withheld when the marks were lost or when we cannot tell whether the version carries any.
-The response then has `available: false`, a `reason`, no text, and costs 0 credits.
+The response then has `available: false`, a `reason`, no text, and is not charged.
 Use `sourceUrl` to read the publisher's copy.
 
 Check `textKind`.

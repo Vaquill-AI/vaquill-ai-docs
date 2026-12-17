@@ -69,8 +69,9 @@ Connect it to your AI assistant and ask in plain English: see the [India server]
 ## What it costs
 
 Listing the forums and benches is free.
-Browsing costs 1 [credit](/api-guide/authentication) a page and a search 2, whether it covers metadata or text.
-A matter, a document file or a document's text costs 1.
+Browsing and search are each charged per page, whether a search covers metadata or text.
+A matter, a document file or a document's text is charged per call.
+The console shows each endpoint's price, and [Authentication](/api-guide/authentication) explains credits.
 
 ## For developers
 
@@ -78,13 +79,13 @@ The base URL is `https://api.vaquill.ai/api/v1`.
 Every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and the scope `cases:read`.
 Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
 
-| Endpoint | What it does | Credits |
-|---|---|---|
-| `GET /in/tribunals/forums` | The forums, with counts and document availability. | Free |
-| `GET /in/tribunals/forums/{tribunal}/benches` | A forum's bench values, with counts. | Free |
-| `GET /in/tribunals/matters` | Browse without `q`, search with it. | 1{/*n: TRIBUNALS_LIST*/} browse, 2{/*n: TRIBUNALS_SEARCH*/} search, 2{/*n: TRIBUNALS_TEXT_SEARCH*/} text search |
-| `GET /in/tribunals/matters/{tribunal}/{matterId}` | One matter, with its full order list. | 1{/*n: TRIBUNALS_DETAIL*/} |
-| `GET /in/tribunals/matters/{tribunal}/{matterId}/file` | The matter's PDF, an order's PDF, or document text. | 1{/*n: TRIBUNALS_FILE*/} |
+| Endpoint | What it does |
+| --- | --- |
+| `GET /in/tribunals/forums` | The forums, with counts and document availability. Free. |
+| `GET /in/tribunals/forums/{tribunal}/benches` | A forum's bench values, with counts. Free. |
+| `GET /in/tribunals/matters` | Browse without `q`, search with it. Browse, search and text search are priced separately. |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}` | One matter, with its full order list. |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}/file` | The matter's PDF, an order's PDF, or document text. |
 
 A matter is the pair of a forum `code` and a `matterId`.
 Never use `matterId` alone, and never work out the forum from its prefix.
@@ -95,11 +96,11 @@ Both take `tribunal`, `year`, `decidedFrom`, `decidedTo`, `isJudgment`, `bench`,
 Without `q`, results are newest first (`sort=oldest` reverses), and `caseNumber` finds an exact number within one `tribunal`.
 With `q`, `scope` chooses what to search:
 
-| `scope` | Searches | Credits |
-|---|---|---|
-| `metadata` (default) | Title, petitioner, respondent, case number. | 2{/*n: TRIBUNALS_SEARCH*/} |
-| `text` | Document text, with snippets and page numbers. | 2{/*n: TRIBUNALS_TEXT_SEARCH*/} |
-| `all` | Both. | 2{/*n: TRIBUNALS_TEXT_SEARCH*/} |
+| `scope` | Searches |
+| --- | --- |
+| `metadata` (default) | Title, petitioner, respondent, case number. |
+| `text` | Document text, with snippets and page numbers. |
+| `all` | Both. |
 
 Words match whole, in any order. Quote words to keep them together.
 Every search reports `searchScope` and `searchedFields`, and a text search reports `textCoverage`.

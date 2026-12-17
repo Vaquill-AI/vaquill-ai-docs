@@ -83,7 +83,7 @@ The table covers 25 charged and 11 free operations.
 </Accordion>
 
 The `iter_*` / `*All` paging helpers and the batch helpers are charged when the call they repeat is charged.
-`extract_statute_citations` costs 0 credits when `resolve` is false.
+`extract_statute_citations` is free when `resolve` is false.
 
 <Accordion title="Operations without an SDK method">
   The published Python, TypeScript and Go clients have no method for these:
@@ -96,7 +96,7 @@ The `iter_*` / `*All` paging helpers and the batch helpers are charged when the 
 </Accordion>
 
 Prices are not hard-coded in the SDKs. `client.pricing.get()` is free and returns the live price list.
-Some charged calls return 0 credits (for example a body that is not held), so read the figure from the response.
+Some charged calls are not charged in the end (for example a body that is not held), so read the figure from the response.
 
 ## Retries and timeouts
 
@@ -182,7 +182,7 @@ Pass `max_credits` (Python) or `maxCredits` (TypeScript) when you create the cli
 Once responses on that client have reported that many credits, charged calls raise `SpendGuardExceeded` / throw `SpendGuardExceededError` before sending anything.
 It checks what is already spent, not the cost of the next call.
 `client.credits_spent` / `client.creditsSpent` shows the running total, shared with derived clients.
-A replayed response counts as 0 credits, and free calls are never blocked.
+A replayed response is not counted against the guard, and free calls are never blocked.
 
 <Accordion title="How the guard stays exact">
   While a guard is set, charged calls on the client and its derived clients run one at a time, from the check to the moment their credits are counted, so concurrent calls cannot all pass the check and overshoot the cap.

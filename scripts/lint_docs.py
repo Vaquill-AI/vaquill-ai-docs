@@ -6,6 +6,11 @@ Checks:
   2. No em dash or en dash in any .mdx file, docs.json, llms.txt or README.md.
   3. No hard-wrapped prose (a sentence split across two lines).
   4. A short list of banned phrases in prose.
+  5. Per-call prices are stated in one place only: snippets/price-table.mdx. Any other page states
+     the billing rule in words and links to the table, so a reprice is one edit in the backend
+     plus `scripts/docs/export_prices.py`. A price marker ({/*credits: X*/}) or a typed per-call
+     price ("2 credits") anywhere else fails. The changelog keeps its historical numbers as plain
+     text, and account amounts (thousands of credits, "1 credit = $0.01") are not per-call prices.
 
 Pages that .mintignore hides are skipped. Snippets are always checked.
 Run from anywhere: python3 scripts/lint_docs.py
@@ -102,6 +107,33 @@ def split_frontmatter(text: str) -> tuple[dict[str, tuple[str, int]], int]:
     return fm, 0
 
 
+#: The one page that states per-call prices, and the page that records past ones.
+PRICE_PAGES = ("snippets/price-table.mdx",)
+HISTORY_PAGES = ("api-guide/changelog.mdx",)
+PRICE_MARKER_RE = re.compile(r"\{/\*\s*(?:n|credits|usd)\s*:")
+#: "2 credits", "12 credits". Not "40,000 credits" or "5000 credits" (account amounts), not
+#: "1 credit = $0.01" (the conversion rate).
+TYPED_PRICE_RE = re.compile(r"(?<![\d,.$])(\d{1,3})\s?credits?\b(?!\s*=)")
+
+
+def check_prices(rel: str, lines: list[str], errors: list[str]) -> None:
+    if rel in PRICE_PAGES:
+        return
+    in_fence = False
+    for n, line in enumerate(lines, 1):
+        if re.match(r"^\s*(```|~~~)", line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if PRICE_MARKER_RE.search(line):
+            errors.append(f"{rel}:{n}: price marker outside {PRICE_PAGES[0]} (state the rule in words, link the table)")
+        elif rel not in HISTORY_PAGES:
+            m = TYPED_PRICE_RE.search(re.sub(r"`[^`]*`", "", line))
+            if m:
+                errors.append(f"{rel}:{n}: typed price '{m.group(0)}' (state the rule in words, link the table)")
+
+
 def is_prose(line: str) -> bool:
     s = line.strip()
     return bool(s) and not STRUCTURAL_RE.match(line) and not LIST_RE.match(line)
@@ -181,6 +213,7 @@ def main() -> int:
             if any(d in line for d in DASHES):
                 errors.append(f"{rel}:{n}: em or en dash")
         check_body(rel, lines, body_start, errors)
+        check_prices(rel, lines, errors)
 
     for name in ("docs.json", "llms.txt", "README.md"):
         f = ROOT / name

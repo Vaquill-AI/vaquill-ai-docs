@@ -118,21 +118,20 @@ An id sent in another Unicode normal form (NFC or NFD) still finds its instrumen
 
 ### Routes and credits
 
-The Credits column is a snapshot.
-The live price list is authoritative.
+The live price list is authoritative for every route's price.
 
-| Endpoint | What it does | Credits |
-|---|---|---:|
-| `GET /gcc/coverage` | Countries and their status, sources, document types, years, freshness and every filter value. | Free |
-| `GET /gcc/instruments` | List instruments. Filter by `country` (a comma list such as `ae,sa`), `jurisdiction`, `docType`, `status`, `taxTopic`, `yearFrom`, `yearTo`, `number`, `hasText` and title words `q`. | 1{/*n: GCC_INSTRUMENTS_PAGE*/} per page |
-| `GET /gcc/instruments/{instrumentId}` | One instrument with Gazette details, dates, status, languages and files. `expand=outline` adds the Part and Chapter tree. | 1{/*n: GCC_INSTRUMENT*/}, outline +2{/*n: GCC_INSTRUMENT_OUTLINE*/} |
-| `GET /gcc/instruments/{instrumentId}/provisions` | The articles in order. `view=basic` is the table of contents, `view=full` adds the text. | 1{/*n: GCC_PROVISIONS_PAGE*/} per page, +2{/*n: GCC_TEXT_PER_ROW*/} per article with text |
-| `GET /gcc/provisions/{provisionId}` | One article in Arabic, English or both. `expand=history` adds earlier wordings, and the extra credit is refunded when the article has none. | 2{/*n: GCC_PROVISION*/}, history +1{/*n: GCC_PROVISION_HISTORY*/} |
-| `GET /gcc/instruments/{instrumentId}/relations` | Instruments the publisher links to this one, and those linking to it. | 2{/*n: GCC_RELATIONS_PAGE*/} per page |
-| `POST /gcc/search` | Keyword search over article text, headings and instrument names. `filters.country` and `filters.jurisdiction` are lists such as `["ae"]`. `limit: 0` returns a count only. | 2{/*n: GCC_SEARCH*/}, count 1{/*n: GCC_SEARCH_COUNT*/} |
-| `POST /gcc/resolve` | Resolve up to 50 citations to an instrument and article. | 1{/*n: GCC_RESOLVE_PER_ITEM*/} per citation that parses |
-| `GET /gcc/api-credits/pricing` | The live credit price of every route. | Free |
-| `GET /gcc/credits/balance` | Credits this key can spend now. | Free |
+| Endpoint | What it does |
+| --- | --- |
+| `GET /gcc/coverage` | Countries and their status, sources, document types, years, freshness and every filter value. Free. |
+| `GET /gcc/instruments` | List instruments. Filter by `country` (a comma list such as `ae,sa`), `jurisdiction`, `docType`, `status`, `taxTopic`, `yearFrom`, `yearTo`, `number`, `hasText` and title words `q`. Charged per page. |
+| `GET /gcc/instruments/{instrumentId}` | One instrument with Gazette details, dates, status, languages and files. `expand=outline` adds the Part and Chapter tree. The outline adds a charge. |
+| `GET /gcc/instruments/{instrumentId}/provisions` | The articles in order. `view=basic` is the table of contents, `view=full` adds the text. Charged per page, plus per article returned with text. |
+| `GET /gcc/provisions/{provisionId}` | One article in Arabic, English or both. `expand=history` adds earlier wordings, and the added charge is refunded when the article has none. |
+| `GET /gcc/instruments/{instrumentId}/relations` | Instruments the publisher links to this one, and those linking to it. Charged per page. |
+| `POST /gcc/search` | Keyword search over article text, headings and instrument names. `filters.country` and `filters.jurisdiction` are lists such as `["ae"]`. `limit: 0` returns a count only. A count-only call (`limit: 0`) is priced separately. |
+| `POST /gcc/resolve` | Resolve up to 50 citations to an instrument and article. Charged per citation that parses. |
+| `GET /gcc/api-credits/pricing` | The live credit price of every route. Free. |
+| `GET /gcc/credits/balance` | Credits this key can spend now. Free. |
 
 One credit is $0.01.
 Charges follow the platform rules: a malformed id or a failure on our side is never charged, and a well-formed id we do not hold is refunded.

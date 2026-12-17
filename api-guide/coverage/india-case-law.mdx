@@ -70,8 +70,9 @@ Connect it to your AI assistant and ask in plain English: see the [India server]
 ## What it costs
 
 Listing the courts is free.
-Browsing costs 1 [credit](/api-guide/authentication) a page, and a search costs 2.
-Reading a judgment's details costs 1, and 2 with its full text.
+Browsing and search are each charged per page.
+Reading a judgment's details is charged per call, and reading it with its full text is priced separately.
+The console shows each endpoint's price, and [Authentication](/api-guide/authentication) explains credits.
 
 ## For developers
 
@@ -79,15 +80,15 @@ The base URL is `https://api.vaquill.ai/api/v1`.
 Every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and the scope `cases:read`.
 Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
 
-| Endpoint | What it does | Credits |
-|---|---|---|
-| `GET /in/courts` | Courts held, with counts and date range. | Free |
-| `GET /in/cases/search` | Search with `q`, or browse without it. | 2{/*n: CASES_SEARCH*/} with `q`, 1{/*n: CASES_LIST*/} without |
-| `GET /in/cases/{caseId}` | One judgment. `include=body` adds the text. | 1{/*n: CASES_DETAIL*/}, or 2{/*n: CASES_DETAIL_BODY*/} with text |
-| `GET /in/cases/{caseId}/file` | The archived file as bytes. | 1{/*n: CASES_FILE*/} |
-| `GET /in/cases/{caseId}/similar` | Judgments closest in meaning. | 2{/*n: CASES_SIMILAR*/} |
-| `GET /in/cases/resolve` | One citation or case number to a judgment. | 1{/*n: CASES_RESOLVE*/} |
-| `POST /in/cases/resolve` | Up to 100 inputs at once. | 1{/*n: CASES_RESOLVE*/} per distinct input |
+| Endpoint | What it does |
+| --- | --- |
+| `GET /in/courts` | Courts held, with counts and date range. Free. |
+| `GET /in/cases/search` | Search with `q`, or browse without it. A search with `q` and a browse without it are priced separately. |
+| `GET /in/cases/{caseId}` | One judgment. `include=body` adds the text. Reading it with text is priced separately. |
+| `GET /in/cases/{caseId}/file` | The archived file as bytes. |
+| `GET /in/cases/{caseId}/similar` | Judgments closest in meaning. |
+| `GET /in/cases/resolve` | One citation or case number to a judgment. |
+| `POST /in/cases/resolve` | Up to 100 inputs at once. Charged per distinct input. |
 
 A `caseId` is stable. Supreme Court ids look like `2020_INSC_548`, and High Court ids like `MPHC020138372016`.
 
@@ -134,7 +135,7 @@ The record comes back under `case`. It holds the title, court, date, case number
 Check `hasText` and `hasFile` before asking for either.
 `include=body` puts the full text in `case.body`. `include=body,segments` adds the position of each passage.
 Read `case.body.complete` before relying on the text.
-When it is `false`, `missingChunkIndexes` names the gaps, and the 1 credit{/*credits: CASES_BODY*/} for the text is refunded.
+When it is `false`, `missingChunkIndexes` names the gaps, and the charge for the text is refunded.
 
 <AccordionGroup>
 <Accordion title="Example: read a judgment with its full text">

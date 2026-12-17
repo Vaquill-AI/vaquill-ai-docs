@@ -5,13 +5,13 @@ description: "List the US courts we hold, see what is held per court and year, a
 
 Check the courts before you build on them.
 
-| Endpoint | What it returns | Credits |
-|---|---|---:|
-| `GET /us/courts` | Courts, ordered by `courtId`, with `include=coverage` | Free |
-| `GET /us/courts/{courtId}` | One court, with `include=coverage` | Free |
-| `GET /us/judges` | Judges, ordered by name | 1{/*n: CASE_LAW_JUDGES_LIST*/} per page |
-| `GET /us/judges/{judgeId}` | One judge, with case counts on request | 1{/*n: CASE_LAW_JUDGE*/}, or 3{/*n: CASE_LAW_JUDGE + CASE_LAW_JUDGE_STATS*/} with `include=stats` |
-| `GET /us/judges/{judgeId}/disclosures` | A judge's financial disclosure reports, newest year first | 1{/*n: CASE_LAW_DISCLOSURES_LIST*/} per page |
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /us/courts` | Courts, ordered by `courtId`, with `include=coverage`. Free. |
+| `GET /us/courts/{courtId}` | One court, with `include=coverage`. Free. |
+| `GET /us/judges` | Judges, ordered by name. Charged per page. |
+| `GET /us/judges/{judgeId}` | One judge, with case counts on request. `include=stats` adds a charge. |
+| `GET /us/judges/{judgeId}/disclosures` | A judge's financial disclosure reports, newest year first. Charged per page. |
 
 ## Courts
 
@@ -62,8 +62,8 @@ A judge id comes from a case's `panel`, an opinion's `authorJudgeId` or this lis
 A field we do not hold is `null`, and a list we do not hold is empty.
 
 `include=stats` adds `stats`, counts of the judge's cases: `cases`, `byYear`, `byCourt`, `byRole` (`authored` and `panel`, which overlap) and `byOutcome`.
-It adds 2 credits{/*credits: CASE_LAW_JUDGE_STATS*/} to the same charge.
-If the count times out, the profile is still served with `stats: null` and only those 2 credits{/*credits: CASE_LAW_JUDGE_STATS*/} are refunded.
+It adds a charge to the same call.
+If the count times out, the profile is still served with `stats: null` and only that added charge is refunded.
 `byOutcome` counts the [`outcome`](/api-guide/case-law#the-case-record) of each decision, not whether this judge was in the majority.
 
 For a judge's cases use `GET /us/cases/list?judgeId=...`, newest first.
@@ -75,5 +75,5 @@ Federal judges file disclosure reports.
 Each has `reportYear`, `reportType` and `pageCount`.
 We hold no report files yet, so `fileId` is `null`.
 
-An empty page is charged, so a judge with no reports costs 1 credit{/*credits: CASE_LAW_DISCLOSURES_LIST*/}.
+An empty page is charged, so a judge with no reports is still charged for the page.
 An unknown judge or court is a `404` and is not charged.

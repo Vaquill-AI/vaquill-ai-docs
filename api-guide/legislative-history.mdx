@@ -81,11 +81,11 @@ All requests take `Authorization: Bearer vq_key_...`. Prices are in [credits](/a
 
 ### Endpoints
 
-| Endpoint | What it does | Credits |
-|---|---|---:|
-| `POST /us/legislative-history/search` | Searches the text of one or more sources, and finds documents by what they cite | 2{/*n: LEGHIST_SEARCH*/} per call, +2{/*n: LEGHIST_BODY_ROW*/} per row with `includeText` |
-| `GET /us/legislative-history/documents/{source}/{docId}` | One document with its metadata, links and a page of its passages | 2{/*n: LEGHIST_DOCUMENT*/}, with or without passages |
-| `GET /us/legislative-history/sources` | Lists the sources with their coverage | Free |
+| Endpoint | What it does |
+| --- | --- |
+| `POST /us/legislative-history/search` | Searches the text of one or more sources, and finds documents by what they cite. Charged per call, plus per row returned with text when `includeText` is set. |
+| `GET /us/legislative-history/documents/{source}/{docId}` | One document with its metadata, links and a page of its passages. The same charge with or without passages. |
+| `GET /us/legislative-history/sources` | Lists the sources with their coverage. Free. |
 
 The hosted [MCP server](/integrations/mcp/vaquill) exposes search and document fetch as the tools `search_legislative_history` and `get_legislative_history_document`.
 
@@ -193,7 +193,7 @@ Other common filters are `sources`, `congress`, `chamber`, `state`, `dateFrom`, 
 | `dateFrom`, `dateTo` | Date range on `date`. `dateFrom` after `dateTo` is a 422. Type: ISO date, inclusive. |
 | `updatedSince` | Only documents our collectors last saw on or after this date. Type: ISO date. |
 | `includeNonCanonical` | Also return superseded copies and versions. Type: boolean, default `false`. |
-| `includeText` | Return the full matched passage as `text`, 2 credits{/*credits: LEGHIST_BODY_ROW*/} per row. Needs `query`. Type: boolean, default `false`. |
+| `includeText` | Return the full matched passage as `text`, charged per row. Needs `query`. Type: boolean, default `false`. |
 | `sort` | Default `relevance` with a `query`, `date_desc` without. `relevance` with no `query` is a 422. Type: `relevance`, `date_desc` or `date_asc`. |
 | `groupBy` | Adds `groups`, the count of matching documents per source. Type: `source`. |
 | `limit` | Rows per page. Type: integer, 1 to 50, default 20. |

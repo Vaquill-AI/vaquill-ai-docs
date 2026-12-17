@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = "https://api.vaquill.ai/api/v1/in/"
-SEED = Path(os.environ.get("TRACKER_SEED", ROOT.parent.parent / "Consulting-Work/regulatory-tracker/seeds/sources.sql"))
+SEED = Path(os.environ.get("TRACKER_SEED", ROOT.parent / "regulatory-tracker/seeds/sources.sql"))
 
 GROUPS = {
     "Financial markets, banking and insurance": "sebi rbi irdai pfrda ifsca nsdl cdsl dfs nfra fiu-ind",
