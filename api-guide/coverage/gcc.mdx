@@ -95,7 +95,7 @@ Where the publisher keeps earlier wordings of an article, you can read them with
 - Emirate-level law, such as Dubai, DIFC and ADGM. Only UAE federal legislation is held.
 - Federal Tax Authority videos, and Office files (Word, Excel, PowerPoint) the publishers attach. They are listed with their links, but their text is not read.
 - Article text for some instruments. A share of instruments exist only as the publisher's PDF files, and their text is pending. Use `hasText=false` to list them.
-- Cited-by links and defined terms. Relations come from the publisher's own links (`basis: publisher_link`), from an instrument's title naming the law it amends, repeals or implements (`title_rule`), and from two publishers printing the same instrument (`type_number_year`).
+- Cited-by links and defined terms. Relations come from the publisher's own links (`basis: publisher_link`), from an instrument's title naming the law it amends, repeals or implements (`title_rule`), from two publishers printing the same instrument (`type_number_year`), and from two publishers printing one treaty, each in its own language, matched on the other state and the signing date (`partner_signing_date`).
 
 ## How fresh is it
 
@@ -146,7 +146,11 @@ Every error, including an unknown path (`404`) and a wrong method (`405`, with a
 A hit contains every word of the query, and `matched` is `all_words`.
 When no article contains every word of a query of two or more words, the search runs again for any of the words, `matched` is `any_word` and `note` says so.
 Hits are ranked by relevance. An archived or repealed copy ranks below the text in force, and a guide or FAQ ranks below the law it explains.
+Send `"sort": "newest"` to see what changed lately: the articles of the most recent instrument come first, best match first within one instrument.
+An instrument is dated by its year, then its issue date, and when the publisher prints no issue date, by the day it was added to the API.
+`"sort": "oldest"` is the reverse, and every order returns the same hits and the same `total`.
 A query that is a citation, such as `Article 55 of Federal Decree-Law No. (8) of 2017`, searches that instrument and returns the named article first, with the resolved citation in `citation`.
+A citation of an instrument alone, such as `Ministerial Decision No. 269 of 2026`, returns that instrument's articles in document order.
 A page shows the copies of one article from other sources once and reads past them to fill its places.
 In `GET /gcc/instruments`, a `q` that is a citation, such as `8/2017`, ranks the instrument of that number and year first, then the instruments that name it.
 
@@ -196,6 +200,16 @@ curl -X POST https://api.vaquill.ai/api/v1/gcc/search \
   -H "Authorization: Bearer vq_key_..." \
   -H "Content-Type: application/json" \
   -d '{"query": "small business relief", "language": "en", "filters": {"country": ["ae"]}, "limit": 5}'
+```
+
+</Accordion>
+<Accordion title="Example: the newest e-invoicing rules first">
+
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/gcc/search \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{"query": "electronic invoicing", "sort": "newest", "filters": {"country": ["ae"]}, "limit": 10}'
 ```
 
 </Accordion>
