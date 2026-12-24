@@ -4,7 +4,7 @@ description: "Read US court docket records and oral argument records"
 ---
 
 A docket is a court's record of one proceeding: its caption, dates and judge.
-We do not hold docket entries, filed documents or recordings yet.
+We do not hold docket entries or filed documents yet. Many oral arguments have a recording.
 A decision belongs to a docket, and a docket can hold several decisions and oral arguments.
 
 | Endpoint | What it returns |
@@ -45,20 +45,20 @@ A cursor issued for other filters, or an altered one, is a `422` and is not char
 `GET /us/dockets/{docketId}` adds the assigned judge, nature of suit, `entryCount`, `caseIds` (the decisions made in the docket) and `oralArgumentIds`.
 Party names and docket text are served with personal identifiers masked.
 
-{/* Unpublished while GET /us/files/{fileId} is off. Restore when it is served.
-
 ## Downloading a file
 
-`GET /us/files/{fileId}` returns a signed link with the file's `mediaType`, `byteSize`, `pageCount` and `sha256`:
+`GET /us/files/{fileId}` returns a signed link to a file, such as the recording of an oral argument, with its `mediaType`, `byteSize` and `sha256`:
 
 ```json
 {
-  "fileId": "USFILE_3F9A2B1C4D5E6F708192",
-  "mediaType": "application/pdf",
-  "byteSize": 482113,
-  "sha256": "...",
+  "fileId": "USFILE_E8F527F27C41A4803F93",
+  "oralArgumentId": "USARG_103B70374185E9FF1E1C",
+  "kind": "audio",
+  "mediaType": "audio/mpeg",
+  "byteSize": 60235776,
+  "sha256": "ae83e226...",
   "url": "https://...",
-  "expiresAt": "2026-11-21T10:05:00Z",
+  "expiresAt": "2026-12-24T09:34:52Z",
   "expiresInSeconds": 300,
   "creditsConsumed": 5
 }
@@ -68,12 +68,9 @@ The response is abridged.
 Fetching the `url` costs nothing more, and it stops working at `expiresAt`, so do not store it.
 A file that is not verified, or an unknown id, is a `404` and is not charged.
 A file of a withdrawn case is a `410`, also not charged.
-The same route serves the report file of a [financial disclosure](/api-guide/case-law-courts-and-judges#financial-disclosures) and the recording of an oral argument.
-
-*/}
 
 ## Oral arguments
 
 `GET /us/oral-arguments/list` takes `courtId`, `docketId` and a `dateFrom` to `dateTo` argument window, newest first.
 Each argument has its docket, court, `dateArgued`, `durationSeconds`, judges and `audioAvailable`.
-We hold no recordings yet, so `audioAvailable` is `false`.
+When `audioAvailable` is `true`, pass `audioFileId` to `GET /us/files/{fileId}` for the recording.

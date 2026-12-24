@@ -13,6 +13,7 @@ Every alert names the sections that changed, and for an amended section you can 
 - **One part of a source.** For example, only 21 CFR part 314.
 - **One exact section.** For example, a single federal rule or one state section.
 - **Pending changes to a Federal Rule.** You are told when a proposed amendment moves a stage, before the text changes.
+- **An event board.** Court decisions, bill actions, state session laws and federal rulemaking steps are reported as events, not as text changes. See [Event boards](#event-boards).
 
 Alerts go to a web address you control (a webhook), to an email address, or both.
 The sources you can watch are called boards, and each is identified by `corpusType` and `state`.
@@ -26,9 +27,10 @@ Free routes still count against your rate limit.
 | Endpoint | What it does |
 | --- | --- |
 | `GET /boards` | List the boards you can watch. Free. |
+| `GET /boards/case_law/courts` | List the courts a case-law board covers, to build a `scope.courts` picker. Free. |
 | `GET /watches` | List your watches. Free. |
 | `POST /watches` | Create a watch. Free. |
-| `PATCH /watches/{watchId}` | Pause, resume or rotate a destination. Free. |
+| `PATCH /watches/{watchId}` | Pause, resume, rotate a destination, or change `scope`. Free. |
 | `DELETE /watches/{watchId}` | Remove a watch. Free. |
 | `POST /watches/{watchId}/test` | Fire a one-off test delivery. Free. |
 | `GET /watches/{watchId}/deliveries` | Webhook delivery history. Free. |
@@ -41,10 +43,11 @@ Two plan limits apply to watches:
 
 | Plan | Webhook delivery | Watches |
 |---|---|---|
-| Business | Yes | Up to 100 |
+| Business | Yes | Up to 500 |
 | Every other plan | No. A watch with `channel` set to `webhook` or `both` returns **403**. Email works on every plan | Up to 3 |
 
-Going over the watch cap returns **429**. Delete a watch before creating another, or upgrade.
+Going over the watch cap (3 outside Business, up to 100 on Business) returns **429** with code `quota_exceeded` and `retryable: false`, so do not retry it. Branch on `code`, not on the status alone, because a rate-limit 429 shares the status. Delete a watch before creating another, or upgrade.
+A rate-limit **429** is a different case. Its code is `rate_limited`, and you should wait for the `Retry-After` header before you retry.
 
 ## Boards and watches
 
@@ -102,23 +105,38 @@ for b in all_boards():
 
 You can also filter with `corpusType` and `state`. Pass `state=federal` for boards with no state (USC, eCFR, the Federal Register). Omitting `state` is not the same.
 
-<Accordion title="Example: boards response">
+<Accordion title="Example: boards response for two boards">
 
 ```json
 {
   "data": {
     "boards": [
       {"corpusType": "state", "state": "wa", "label": "State statutes WA", "cadence": "monthly",
-       "scopable": true, "scopeBrowseCorpus": "STATE"},
+       "scopable": true, "sourceScopable": false, "agencyScopable": false,
+       "scopeBrowseCorpus": "STATE",
+       "lastRetrievedAt": "2026-08-16T19:35:23.038075+00:00",
+       "publishesSourceChangedOn": false, "changeSignal": "continuous"},
       {"corpusType": "federal_register", "label": "Federal Register", "cadence": "daily",
-       "scopable": false, "scopeBrowseCorpus": null}
+       "scopable": false, "sourceScopable": false, "agencyScopable": false,
+       "lastRetrievedAt": "2026-08-17T06:10:09.637043+00:00",
+       "publishesSourceChangedOn": false, "changeSignal": "continuous"}
     ],
-    "total": 312,
+    "total": 2,
     "hasMore": false
   },
   "meta": { "processingTimeMs": 12.4, "creditsConsumed": 0 }
 }
 ```
+
+A field that does not apply to a board is omitted, not sent as `null`.
+The Federal Register board above has no `state` and no `scopeBrowseCorpus`.
+A board can also carry `sources` and `agencies` arrays, which list the values a `source` or `agency` scope accepts.
+
+Three fields tell you how to read a board's silence:
+
+- `lastRetrievedAt`: when we last checked the source. Read it with `cadence`.
+- `changeSignal`: `continuous` when the publisher revises the law as it changes. `edition_only` when the publisher issues periodic editions and we only detect a new edition arriving. On an `edition_only` board, silence does not mean the law is unchanged.
+- `publishesSourceChangedOn`: whether change events on the board can carry `sourceChangedOn`, the publisher's own date for the change. Where it is `false`, that field never appears, so do not wait for it. Where it is `true`, the date is still absent for some sections and for every `removed` section, and absent means unknown, so do not substitute `detectedAt`.
 
 </Accordion>
 
@@ -169,10 +187,15 @@ watch = resp.json()["data"]
 - **`webhookSecret`** (optional): stored encrypted, never returned. When set, every delivery is HMAC-signed (see below).
 - **`webhookAuth`** (optional): a credential we send on every delivery, so your gateway can authenticate us. See [Authenticating our deliveries](#authenticating-our-deliveries).
 - `webhookUrl` must be a public address. Loopback, private, link-local and cloud metadata addresses are rejected.
-- **`corpusType`**: a value `GET /boards` returns. Send the board key (`state_regulation`) or the search-style token (`REGULATION` becomes `state_regulation`, `USC` becomes `usc`). Case does not matter. Any other value is a `422` that lists the allowed values. These cannot be watched: `constitution`, `executive_action`, `agency_action`, `cfr_annual`, `usc_annual`, `federal_rules_annual`, `federal_rules_proposed`, `us_treaty`, `state_session_law`, `state_register` and `federal_bill`.
-- `404` if the `corpusType` and `state` pair does not match a board. `409` if you already have a watch on that board, channel and `scope`. Different scopes on the same board and channel are separate watches, so you can follow several parts at once.
+- **`corpusType`**: a value `GET /boards` returns. Send the board key (`state_regulation`) or the search-style token (`REGULATION` becomes `state_regulation`, `USC` becomes `usc`). Case does not matter. Any other value is a `422` that lists the allowed values. These cannot be watched: `constitution`, `executive_action`, `agency_action`, `cfr_annual`, `usc_annual`, `federal_rules_annual`, `federal_rules_proposed`, `us_treaty`, `state_register` and `federal_bill`. The `GET /boards` list is the authority, and a value it does not return is refused.
+- A missing `webhookUrl` (channel `webhook` or `both`) or `emailAddress` (channel `email` or `both`) is a `422` whose `errors[]` names the field. Other refusals about the request itself, such as an unsafe `webhookUrl`, a bad `emailAddress` or an unsupported `scope`, are a `400` with a `detail` sentence. A malformed body is checked before your alert count, so it is never answered with a `429`. `404` if the `corpusType` and `state` pair does not match a board. `409` if you already have a watch on the same board, channel and scope. Different scopes on the same board and channel are separate watches, so you can follow several parts at once.
 
-`GET /watches` lists your watches. `PATCH /watches/{watchId}` pauses (`isActive: false`), resumes, or rotates a destination without losing history. `DELETE /watches/{watchId}` removes it.
+`GET /watches` lists your watches. `limit` is 1 to 200 (default 100) and `offset` pages past it. The response carries `data.total` and `data.hasMore` (also in `meta.hasMore`), both exact, so you can tell 116 from 100 without a second request.
+`PATCH /watches/{watchId}` edits one or more of these fields without losing history: `isActive` (`false` pauses, `true` resumes), `webhookUrl`, `webhookSecret`, `emailAddress`, `webhookAuth` and `scope`.
+`channel` cannot be changed, so create a new watch to switch channel.
+A body with no patchable field, or with an unknown field, is a `422` that names what you can patch.
+A `PATCH` that moves `scope` onto one you already hold on the same board and channel is a `409`.
+`DELETE /watches/{watchId}` removes the watch.
 
 ## Narrow a watch to a citation
 
@@ -248,6 +271,69 @@ Instead, name one section with the `actId` that search results and change events
   A renumbered section gets a new act_id, so the watch stops matching. The watch fires once with a `removed` event for the old act_id.
 </Tip>
 
+## Narrow a court-decision alert to courts
+
+A `case_law` board reports every new decision for its jurisdiction. There is one board per state, DC and territory, plus the federal board for the federal and military courts. To follow only some of those courts, set `scope.courts` to a list of court ids.
+
+List the ids a board accepts with `GET /boards/case_law/courts`. Omit `state` for the federal board, or pass a state code for that state's courts.
+
+<Accordion title="Example: the courts of one board">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/boards/case_law/courts?state=ca" \
+  -H "X-API-Key: $VAQUILL_API_KEY"
+```
+
+```json
+{
+  "data": {
+    "corpusType": "case_law",
+    "state": "ca",
+    "maxCourts": 300,
+    "courts": [
+      {
+        "courtId": "cal",
+        "name": "California Supreme Court",
+        "shortName": "Cal.",
+        "level": "supreme",
+        "system": "state",
+        "stateCode": "CA",
+        "isActive": true
+      }
+    ]
+  },
+  "meta": { "processingTimeMs": 4.2, "creditsConsumed": 0 }
+}
+```
+
+</Accordion>
+
+Courts come ordered by level (supreme, appellate, bankruptcy appellate, trial, bankruptcy, special, agency, attorney general), then by name. `isActive` is `false` for a court that no longer issues decisions. It stays listable and watchable.
+
+<Accordion title="Example: watch two California courts">
+
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/watches \
+  -H "X-API-Key: $VAQUILL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "corpusType": "case_law",
+    "state": "ca",
+    "channel": "email",
+    "emailAddress": "alerts@example.com",
+    "scope": { "courts": ["cal", "calctapp"] }
+  }'
+```
+
+</Accordion>
+
+- `courts` holds 1 to 300 distinct ids. Ids keep their case, so copy them as `GET /boards/case_law/courts` returns them. We store them sorted.
+- It cannot be combined with another scope form, and it is accepted only on `case_law` boards. `scopeCourts` on `GET /boards` is `true` for exactly those boards.
+- Every id must exist and belong to the board the alert is on. Federal courts go on the federal board and a state's courts go on that state's board. An unknown or off-board id is a `422` that names up to 10 of them.
+- If we cannot read the court list when you create or change the alert, you get a `503` and nothing is saved. Retry shortly.
+- `PATCH /watches/{watchId}` with a new `courts` list replaces the old one. Send `"scope": null` to go back to the whole board.
+- Email subjects name the scope, for example `Case law CA (2 courts) was updated`.
+
 ## Authenticating our deliveries
 
 Two independent options are available. Set neither, either, or both.
@@ -255,7 +341,7 @@ Two independent options are available. Set neither, either, or both.
 | | `webhookSecret` | `webhookAuth` |
 | --- | --- | --- |
 | Answers | Is this body intact and from Vaquill? | Is this caller allowed in? |
-| Sends | `X-Vaquill-Signature: sha256=<hex>` | `Authorization`, or a header you name |
+| Sends | `webhook-signature` (and the deprecated `X-Vaquill-Signature`) | `Authorization`, or a header you name |
 | Checked by | Your handler, recomputing an HMAC | Your gateway, before your code runs |
 
 <Accordion title="Delivery credential schemes">
@@ -307,19 +393,28 @@ A delivery is a `POST` to your `webhookUrl`:
 Headers:
   Content-Type: application/json
   X-Vaquill-Event: board.updated
-  X-Vaquill-Signature: sha256=<hex>   (only when webhookSecret is set)
+  webhook-id: msg_...                 (only when webhookSecret is set)
+  webhook-timestamp: 1786075800       (only when webhookSecret is set)
+  webhook-signature: v1,<base64>      (only when webhookSecret is set)
+  X-Vaquill-Signature: sha256=<hex>   (deprecated, only when webhookSecret is set)
 
 Body:
 {
   "event": "board.updated",
   "corpusType": "cfr",
+  "state": null,
   "boardLabel": "Code of Federal Regulations",
+  "scope": {"title": "21", "part": "314"},
+  "sectionsAdded": 0,
+  "sectionsAmended": 1,
+  "sectionsRemoved": 0,
   "rowsAdded": 4,
-  "rowsUpdated": 2,
+  "rowsUpdated": 480,
   "rowsDeleted": 0,
   "refreshLogId": 4412,
   "changes": [
-    {"changeKind": "amended", "actId": "CFR_T21_P314_S314_50", "citation": "21 CFR 314.50", "title": "Content and format of an NDA"}
+    {"id": 91, "changeKind": "amended", "actId": "CFR_T21_P314_S314_50", "citation": "21 CFR 314.50",
+     "title": "Content and format of an NDA", "detectedAt": "2026-08-07T04:10:00Z"}
   ],
   "changesOverflowCount": 0,
   "deliveryId": "9f2b1e0a-...:4412",
@@ -329,17 +424,76 @@ Body:
 
 </Accordion>
 
-`changes` holds at most 10 items. `changesOverflowCount` is the count beyond that. `changeKind` is `added`, `amended`, or `removed`. `citation` and `title` are null for some corpora, so fall back to `actId`.
+`changes` lists every changed section in the refresh, within the watch's scope.
+Each item carries the same `id` and `detectedAt` as `GET /watches/{watchId}/changes`, so you can pass `id` as `sinceId` or to the diff route.
+`changesOverflowCount` is kept for compatibility and is normally 0. `changeKind` is `added`, `amended`, or `removed`. `citation` and `title` are null for some corpora, so fall back to `actId`.
+An event board adds `summary` and `url` to each item (see [Event boards](#event-boards)).
 
-`deliveryId` is stable per watch per refresh event, so you can use it to deduplicate.
+The body carries two sets of counters over different populations.
+Read `sectionsAdded`, `sectionsAmended` and `sectionsRemoved`.
+They count sections, one per change event, the same unit as `changes`, and they are narrowed by the watch's `scope`.
+They are omitted when the refresh classified no change events.
+Read `rowsAdded`, `rowsUpdated` and `rowsDeleted` only if you already built on them.
+They are raw storage counters for the whole board, they are never narrowed by `scope`, and they do not share a unit with each other.
+A watch scoped to 21 CFR part 314 can receive `rowsUpdated: 480` next to `sectionsAmended: 1`.
+
+`scope` echoes the scope of the watch the delivery went to, so you can see which population the `sections*` counters were counted over.
+
+When a held batch of amendments is released days or weeks after the refresh that detected it, the body also carries `"delayedNotice": {"detectedLate": true, "note": "Detected after the change took effect"}`.
+In that case `detectedAt` reads as fresh news but the change took effect earlier.
+
+`deliveryId` is stable per watch per refresh event, including across our own retries, so you can use it to deduplicate.
+Deliveries do not follow redirects.
+A `3xx` answer is a failed delivery, so register the final URL of your endpoint.
+Answer with any `2xx` to acknowledge.
 
 ### Verifying the signature
 
-`X-Vaquill-Signature` is an HMAC of the request body. It is sent only when you set `webhookSecret`.
+Two signatures are sent when you set `webhookSecret`.
+Verify the Standard Webhooks one.
+The `X-Vaquill-Signature` header is deprecated, and stays in place for at least 12 months.
 
-Compute `HMAC-SHA256(webhookSecret, raw_request_body_bytes)` and compare it, in constant time, to the hex digest after `sha256=`. Use the raw bytes you received, before parsing JSON. Re-serializing the parsed object changes key order and the digest will not match.
+**Standard Webhooks (preferred).** Each delivery carries `webhook-id`, `webhook-timestamp` (Unix seconds) and `webhook-signature` (`v1,<base64>`).
+While a secret rotates, `webhook-signature` can hold several `v1,` values separated by spaces, and any one of them matching is enough.
+The signed string is `{webhook-id}.{webhook-timestamp}.{raw body}`, and the signature is the base64 of its HMAC-SHA256.
+The key is the base64 decoding of the part after `whsec_` when your secret starts with `whsec_`. Otherwise the key is the UTF-8 bytes of the secret.
+Reject a `webhook-timestamp` more than five minutes from your clock, so an old delivery that someone captured cannot be sent again later.
+`webhook-id` is stable across retries of one delivery.
 
-<Accordion title="Example: verify the signature">
+<Accordion title="Example: verify the Standard Webhooks signature">
+
+```python Python
+import base64
+import hashlib
+import hmac
+import time
+
+def verify(secret: str, headers: dict, raw_body: bytes, tolerance: int = 300) -> bool:
+    if abs(time.time() - int(headers["webhook-timestamp"])) > tolerance:
+        return False
+    if secret.startswith("whsec_"):
+        key = base64.b64decode(secret[len("whsec_"):])
+    else:
+        key = secret.encode()
+    signed = f"{headers['webhook-id']}.{headers['webhook-timestamp']}.".encode() + raw_body
+    expected = base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode()
+    for part in headers["webhook-signature"].split():
+        version, _, sig = part.partition(",")
+        if version == "v1" and hmac.compare_digest(sig, expected):
+            return True
+    return False
+```
+
+</Accordion>
+
+**Deprecated: `X-Vaquill-Signature`.** It is `sha256=<hex>`, the HMAC-SHA256 of the raw request body.
+Its key is always the UTF-8 bytes of your secret as you stored it, including a secret that starts with `whsec_`.
+Compare it in constant time to the hex digest after `sha256=`.
+It has no timestamp, so it cannot tell you a delivery is old.
+
+Use the raw bytes you received, before parsing JSON, for either signature. Re-serializing the parsed object changes key order and the digest will not match.
+
+<Accordion title="Example: verify the deprecated signature">
 
 ```python Python
 import hashlib
@@ -369,6 +523,24 @@ curl -X POST https://api.vaquill.ai/api/v1/watches/{watchId}/test \
 </Accordion>
 
 `GET /watches/{watchId}/deliveries` returns webhook delivery history (attempt number, status code, success, error), newest first. Email-only watches always return an empty list here.
+Page back with `beforeId` set to `meta.nextBeforeId`.
+
+### Delivery health
+
+Nothing notifies you when your endpoint starts failing.
+We alert ourselves after three failures in a row, but we send you no email and no callback.
+A watch stays active and keeps being dispatched while every delivery fails, so silence from your endpoint is not evidence that the law did not change.
+Poll the deliveries route on a schedule of your own and read these fields before you read the list:
+
+| Field | Meaning |
+| --- | --- |
+| `consecutiveFailures` | How many of the most recent attempts failed in a row. |
+| `consecutiveFailuresTruncated` | `true` when the streak fills the whole page, so the run is at least this long. |
+| `deliveryHealth` | `ok`, `failing` once `consecutiveFailures` reaches 3, or `blocked` when the newest attempt was not sent because your plan no longer includes webhook delivery. The row's `error` says so. |
+
+`error` on an attempt says why it failed.
+When your endpoint answered `3xx`, it includes the redirect target.
+`GET /watches` also shows `lastNotifiedAt` for each watch.
 
 ## What changed, and the diff
 
@@ -464,8 +636,8 @@ while True:
 | `beforeId` | Return changes with an `id` less than this. Use it to page back into history. |
 | `since` | ISO-8601 timestamp, strictly after. Combines with `sinceId`. Less exact than `sinceId`, but useful if you only kept a `detectedAt` from a webhook body. |
 | `changeKind` | `added`, `amended`, or `removed`. Repeat for several: `?changeKind=added&changeKind=amended`. |
-| `order` | `desc` (default) for recent activity. `asc` when catching up from a cursor. |
-| `limit` | 1 to 200, default 50. `meta.hasMore` is true when the page filled to `limit`. Keep calling with the new cursor until it is false. |
+| `order` | `desc` for recent activity, or `asc` when catching up from a cursor. The default is `desc`, but it is `asc` whenever you send `sinceId`, so a cursor walk never skips rows. |
+| `limit` | 1 to 200, default 50. `meta.hasMore` is exact: it is true only when more rows follow this page. Keep calling with the new cursor until it is false. Unknown query parameters are ignored, and this route is already scoped to the alert's own board, so `corpusType` and `state` do nothing here. |
 
 </Accordion>
 
@@ -512,7 +684,13 @@ A change can be retracted. Its `id` then stops appearing in the feed and its dif
 
 ### Read the diff for one change
 
-When `hasDiff` is `true`, call `GET /watches/{watchId}/changes/{changeId}/diff` for the section's text before and after that change. It is a charged call, whether or not both sides are available, so check `hasDiff` first.
+When `hasDiff` is `true`, call `GET /watches/{watchId}/changes/{changeId}/diff` for the section's text before and after that change. You are charged only for a diff that answers the question its kind asks, and `meta.creditsConsumed` reports what was billed.
+An `amended` change needs both sides.
+An `added` change returns the after side only, and a `removed` change returns the before side only.
+Each of those one-sided answers is complete and is charged normally.
+These cases are refunded in full, so `creditsConsumed` is `0`: an `amended` change that is missing a side, an `amended` change whose two sides are identical, and a change that resolves no text at all.
+Check `hasDiff` first to avoid a wasted call.
+A watch on an [event board](#event-boards) answers `409` and charges nothing.
 
 <Accordion title="Example: read a diff">
 
@@ -552,6 +730,34 @@ if diff["hasBefore"] and diff["hasAfter"]:
 
 `hasDiff` (on the change) and `hasBefore` and `hasAfter` (on the diff) can be `false`. An `added` change has nothing to compare against, and `corpusType=cfr` never reports a diff. Every other corpus reports a diff for every `amended` change.
 
+## Event boards
+
+Four boards report events instead of text changes: `case_law` (court decisions), `bill` (bill actions), `state_session_law` (session laws) and `federal_rulemaking` (rulemaking steps).
+Run `GET /boards` to see which of them you can watch and which have a `state`.
+A change on one of these boards is one item, such as a decision, a bill action, a session law or a rulemaking step.
+It has no before and after text.
+
+- Each item in the change feed and in `changes[]` of a webhook carries a `summary`, one line on what happened, and a `url`, the API path of the item itself.
+- `hasDiff` is always `false`. `GET /watches/{watchId}/changes/{changeId}/diff` answers `409` and charges nothing. The `409` detail names the item's `url`, so read the item there.
+- These boards are not `scopable`, so `scope` with `title`, `chapter`, `part` or `section` does not apply. Only `case_law` takes a scope, a list of `courts` (see above). Leave `scope` out on the others.
+
+<Accordion title="Example: an event item in a webhook">
+
+```json
+{
+  "id": 4021,
+  "changeKind": "added",
+  "actId": "CASE_...",
+  "citation": null,
+  "title": "Doe v. Roe",
+  "detectedAt": "2026-08-07T04:10:00Z",
+  "summary": "Decision issued",
+  "url": "/api/v1/us/cases/..."
+}
+```
+
+</Accordion>
+
 ## Pending Federal Rules amendments
 
 A watch on a Federal Rule (`corpusType=federal_rules`) also fires when a pending amendment to that rule moves a stage.
@@ -581,6 +787,148 @@ The rule's own text has not changed on that day. An event looks like this:
 A lifecycle event is not counted in `sectionsAmended`.
 `FEDERAL_RULES_ANNUAL` and `FEDERAL_RULES_PROPOSED` have no boards of their own. Watch the rule.
 See [Federal coverage](/api-guide/coverage/federal).
+
+## Keyword alerts
+
+A source watch follows a whole board.
+A keyword watch follows words across every board.
+You write a rule, and we tell you when a change to the law matches it.
+There is one alerts resource, `/watches`, and a keyword alert is a watch with `kind: "keyword"`.
+Every route below is free, takes the same API key as the rest of `/watches`, and is rate limited the same way.
+A key needs `watches:write` to create, change or delete an alert, and `watches:read` to read them.
+
+<Accordion title="Example: create a keyword alert">
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.vaquill.ai/api/v1/watches \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "kind": "keyword",
+    "name": "Data breach law",
+    "keyword": { "mode": "any", "words": ["data breach", "notification"] },
+    "filters": { "states": ["ca", "tx"], "changeKinds": ["added", "amended"] },
+    "channel": "both",
+    "emailAddress": "alerts@example.com",
+    "webhookUrl": "https://example.com/hooks/law-changes",
+    "digest": { "cadence": "daily", "sendHourLocal": 8, "timezone": "America/New_York" }
+  }'
+```
+
+```python Python
+import requests
+
+resp = requests.post(
+    "https://api.vaquill.ai/api/v1/watches",
+    headers={"Authorization": "Bearer vq_key_..."},
+    json={
+        "kind": "keyword",
+        "name": "Data breach law",
+        "keyword": {"mode": "any", "words": ["data breach", "notification"]},
+        "filters": {"states": ["ca", "tx"], "changeKinds": ["added", "amended"]},
+        "channel": "both",
+        "emailAddress": "alerts@example.com",
+        "webhookUrl": "https://example.com/hooks/law-changes",
+        "digest": {"cadence": "daily", "sendHourLocal": 8, "timezone": "America/New_York"},
+    },
+)
+alert = resp.json()["data"]
+```
+</CodeGroup>
+
+</Accordion>
+
+The create call answers `201` with `{ data, meta }`, and adds `warnings` when the rule has something worth knowing.
+`data.keyword.ruleSentence` says the rule back in plain English, for example "Sections that newly contain data breach and notification, in California and Texas statutes".
+A keyword alert answers `corpusType: null` and `state: null`, and adds `kind`, `name`, `keyword`, `filters`, `digest`, `lastMatchedAt` and `matchesLast30Days`.
+The alert starts from the moment you create it and never replays older changes.
+The delivery fields (`channel`, `webhookUrl`, `webhookSecret`, `webhookAuth`, `emailAddress`) are the same as a source watch, and so are their rules.
+A webhook needs the Business plan.
+
+### The rule
+
+`keyword` has these fields.
+
+| Field | Meaning |
+|---|---|
+| `mode` | `any` matches a change that contains any word. `all` needs every word. `advanced` takes an `expression`. Default `any`. |
+| `words` | The words for `any` and `all`. A phrase with spaces stays together. |
+| `expression` | For `advanced`, the Library Boolean syntax: `AND`, `OR`, `NOT`, quotes, `*`, `/n` and `/s`. |
+| `fields` | `text` looks in the section text. `title` looks in the title only. Default `text`. |
+| `matchMode` | `new_text` or `any_change`. Default `new_text`. |
+
+With `new_text`, an added section matches on its new text.
+An amended section matches when its new text matches and its old text did not.
+A removed section matches on its last text, and the match says `matchedIn: "removed_text"`.
+With `any_change`, an amended section matches when either its old or its new text matches.
+Boards that report events instead of text (bills, session laws, rulemaking and court decisions) match on title, citation and summary, and say `matchedIn: "title"`.
+
+`filters` narrows what the alert hears: `corpusTypes`, `states` and `changeKinds` (`added`, `amended`, `removed`).
+A missing or empty list means all.
+
+An invalid rule is a `400` whose `detail` is the Boolean engine's own message.
+
+### Delivery and the digest
+
+A webhook is sent as soon as a refresh produces matches, one delivery per alert per refresh.
+It is the source delivery body unchanged (`deliveryId`, `changes[]` and the counters), plus `alert: { id, kind: "keyword", name }` and a `match` object on every item.
+`corpusType` and `state` in the body are `null`, since one delivery can span boards.
+`deliveryId` is stable per alert per refresh, so you can dedupe on it.
+Signing, retries and the delivery log work exactly as for a source watch, and `GET /watches/{id}/deliveries` lists them.
+
+Email follows the `digest` object, and a webhook is never held back by it.
+`cadence` is `instant`, `daily` or `weekly` (default `daily`), `sendHourLocal` is 0 to 23, `sendWeekday` is 1 (Monday) to 7 (Sunday) for `weekly`, and `timezone` is an IANA name.
+Every email carries the unsubscribe link of a watch, and it works the same way.
+
+### Manage alerts
+
+- `GET /watches?kind=keyword` lists your keyword alerts, and `kind=source` lists the others.
+- `PATCH /watches/{id}` takes any create field except `kind`, plus `isActive`. Turning an alert back on starts it from now, so changes made while it was off are not replayed.
+- `DELETE /watches/{id}` removes the alert and its matches.
+- `POST /watches/{id}/test` sends a sample delivery to a keyword alert's webhook.
+
+Another account's alert is a `404`, never a `403`.
+The watch limit of your plan counts both kinds, and at most 50 of them may be keyword alerts, so the 51st create is a `409`.
+
+### Read what matched
+
+`GET /watches/{id}/changes` lists the changes a keyword alert matched, newest first, with the same paging as a source watch.
+Each row is a normal change plus a `match` object.
+
+<Accordion title="Example: one match">
+
+```json
+{
+  "id": 4112,
+  "corpusType": "state",
+  "state": "ca",
+  "actId": "STATE_CA_CIV_1798_82",
+  "citation": "Cal. Civ. Code 1798.82",
+  "title": "Breach of security notice",
+  "changeKind": "amended",
+  "detectedAt": "2026-12-19T04:10:00Z",
+  "match": {
+    "matchedIn": "body",
+    "snippet": { "text": "...when a data breach occurs...", "marks": [[15, 26]] }
+  }
+}
+```
+
+</Accordion>
+
+`snippet.marks` are `[start, end]` character offsets of the matched words inside `snippet.text`.
+`GET /watches/{id}/changes/{changeId}/diff` accepts a change that matched the alert and answers the before and after text.
+
+### Preview before you create
+
+Add `?dryRun=true` to `POST /watches` and nothing is stored.
+It works for both kinds, answers `200`, and runs the alert over the last 90 days of changes.
+The answer is `{ data: { daysCovered, eventsEvaluated, matchCount, stoppedEarly, samples }, warnings, meta }`, and `samples` are change rows (with `match` for a keyword alert).
+For a source watch it counts the changes its board and `scope` would have sent.
+The run is bounded to 90 days, 1,000 events and 8 seconds.
+`stoppedEarly` is `true` when a bound ended it first, and `daysCovered` then says how far back it reached.
+Zero matches is reported as zero.
 
 ## Related
 

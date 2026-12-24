@@ -27,6 +27,49 @@ The documented routes are under `/us/statutes/`.
   See [SDKs](/api-guide/sdks/overview).
 - To be told when the law changes, not when the API changes, use [Law change alerts](/api-guide/alerts).
 
+<Update label="2026-12-24" description="GCC: Saudi Arabia, Qatar, Oman, Bahrain and Kuwait, hosted files, treaties and newest-first search" tags={["Corpus", "Endpoint", "Fix"]}>
+
+### Countries
+
+- Saudi Arabia, Qatar, Oman, Bahrain and Kuwait are served, beside the United Arab Emirates. Only Gulf-wide instruments (`gcc`) are not started yet.
+- Saudi Arabia: laws and regulations from the Bureau of Experts at the Council of Ministers, and tax and zakat legislation and guidance from the Zakat, Tax and Customs Authority.
+- Qatar: legislation from the Al Meezan legal portal, and tax legislation and guidance from the General Tax Authority.
+- Oman: tax legislation from the Ministry of Justice and Legal Affairs and the Tax Authority.
+- Bahrain: tax and customs legislation from the Legislation and Legal Opinion Commission, and tax legislation and treaties from the National Bureau for Revenue.
+- Kuwait: tax laws, decisions, circulars and treaties from the Ministry of Finance, and the economic and minimum tax laws of the Kuwait Direct Investment Promotion Authority.
+- The corpus holds 5,431 instruments and 134,765 articles, dated 1950 to 2026. Citations of every served country resolve.
+
+### New fields and filters
+
+- Every instrument carries `jurisdiction`, and lists and search filter on it with a comma list such as `ae-du,ae-difc`.
+- `GET /gcc/instruments` filters on `taxTopic` and `hasText`. `hasText=false` lists the instruments held as the publisher's files only.
+- `publisherDocType` carries the publisher's own label beside `docType`, and `issuedOnHijri` a Hijri issue date as printed, beside `hijriYear`.
+- `hostedUrl` on each file and `hostedTextUrl` on each text give a stable copy we host, where one is published. Each text carries `official`.
+- A treaty carries `treaty`, with the other state (`partner`) and the signing date (`signedOn`).
+- Each relation carries its `basis`: `publisher_link`, `title_rule`, `type_number_year` (two publishers printing the same instrument) or `partner_signing_date` (two publishers printing one treaty, each in its own language).
+
+### Search
+
+- `"sort": "newest"` puts the articles of the most recent instrument first, and `"sort": "oldest"` the reverse. Every order returns the same hits and the same `total`.
+- With one country in the filter, that country's own name is left out of the words a list or search ranks by, so `Saudi VAT law` with `sa` ranks like `VAT law`. A body's name, such as `Central Bank of Bahrain`, is kept.
+
+### Resolve
+
+- Without `country`, a citation that fits the law of several countries comes back `ambiguous`, with each country's instrument in `candidates`. One that several countries could mean and none of them holds comes back `not_found`, and `note` names those countries.
+- An article of a law named only by its title, such as `Article 2 of the Value Added Tax Law`, resolves without `country` when one listed instrument has exactly that title, and is `ambiguous` when several countries have one. When none has, it comes back `unparsed` with a `note` and is not charged.
+- An executive regulation resolves to the Cabinet decision that issued it, never to the law it implements.
+- A tax treaty can be cited by its other state, such as `UAE-France tax treaty`, and resolves to the double tax agreement, never to the investment treaty.
+- A Saudi law printed by both the Bureau of Experts and the Zakat, Tax and Customs Authority, such as the VAT law, resolves to the Bureau of Experts copy, with the other in `alsoIn`. It came back `ambiguous` or `not_found` before.
+
+### Fixed
+
+- A citation of a country with nothing loaded is not charged, and `note` says why.
+- `GET /gcc/coverage` says what each source holds in words, such as "article text for 397, the publisher's files only for 4", and never "files only for 0".
+
+See [GCC legislation coverage](/api-guide/coverage/gcc), [How search matches](/api-guide/coverage/gcc#how-search-matches) and [Citation forms](/api-guide/coverage/gcc#citation-forms).
+
+</Update>
+
 <Update label="2026-12-17" description="Lower prices" tags={["Endpoint"]}>
 
 ### Changed
@@ -97,10 +140,10 @@ See [How search matches](/api-guide/coverage/gcc#how-search-matches) and [Citati
 
 </Update>
 
-<Update label="2026-12-15" description="GCC legislation API, UAE first, and the GCC MCP server" tags={["Corpus", "Endpoint"]}>
+<Update label="2026-12-15" description="GCC legislation API and the GCC MCP server" tags={["Corpus", "Endpoint"]}>
 
 Gulf (GCC) legislation is a new corpus with its own API under `/gcc/`, one API for the six Gulf Cooperation Council countries with a `country` filter on every list and search.
-The United Arab Emirates is served first: the Constitution, federal laws, decree-laws, executive regulations, Cabinet and ministerial decisions, Federal Tax Authority decisions, clarifications and guides, and the tax treaties the Ministry of Finance publishes, in Arabic and English.
+It holds the law of the United Arab Emirates: the Constitution, federal laws, decree-laws, executive regulations, Cabinet and ministerial decisions, Federal Tax Authority decisions, clarifications and guides, and the tax treaties the Ministry of Finance publishes, in Arabic and English.
 You can search article text, read one article, resolve Arabic and English citations, and see the instruments the publisher relates to each other.
 The same API key and credit balance work here.
 See [GCC legislation coverage](/api-guide/coverage/gcc) for the routes, prices and limits, and the GCC API reference tab for every field.
