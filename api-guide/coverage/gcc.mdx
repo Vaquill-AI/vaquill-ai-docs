@@ -1,7 +1,7 @@
 ---
 title: "GCC legislation coverage"
 sidebarTitle: "GCC legislation"
-description: "What the GCC legislation API covers: law, tax authority material and treaties of the UAE, Saudi Arabia, Qatar, Oman, Bahrain and Kuwait, in Arabic and English, by country."
+description: "Law, tax material and treaties of the UAE, Saudi Arabia, Qatar, Oman, Bahrain and Kuwait, in Arabic and English."
 ---
 
 import FreeCredits from '/snippets/free-credits.mdx';
@@ -12,15 +12,8 @@ import FreeCredits from '/snippets/free-credits.mdx';
 </Note>
 
 The GCC API covers the six Gulf Cooperation Council countries in one API, with a `country` filter on every list and search.
-The United Arab Emirates, Saudi Arabia, Qatar, Oman, Bahrain and Kuwait are served today.
-For the UAE it gives you federal legislation from the official federal legislation portal, and tax legislation and guidance from the Federal Tax Authority and the Ministry of Finance.
+
 You can search the text of articles in Arabic or English, read a single article, and see how an instrument is published and related to others.
-It covers the Constitution, federal laws, decree-laws, decrees, executive regulations, Cabinet and ministerial decisions, Federal Tax Authority decisions, public clarifications and guides, and the double tax and investment treaties the Ministry of Finance publishes.
-For Saudi Arabia it gives you laws and regulations from the Bureau of Experts at the Council of Ministers, and tax and zakat legislation and guidance from the Zakat, Tax and Customs Authority.
-For Qatar it gives you legislation from the Al Meezan legal portal, and tax legislation and guidance from the General Tax Authority.
-For Bahrain it gives you tax and customs legislation from the Legislation and Legal Opinion Commission, and tax legislation and treaties from the National Bureau for Revenue.
-For Oman it gives you tax legislation: royal decrees and decisions from the Ministry of Justice and Legal Affairs, and tax legislation from the Tax Authority.
-For Kuwait it gives you tax laws, decisions, circulars and tax treaties from the Ministry of Finance, and the economic and minimum tax laws of the Kuwait Direct Investment Promotion Authority.
 
 <Columns cols={3}>
   <Card title="5,400+">instruments</Card>
@@ -33,30 +26,39 @@ The free coverage route gives the live figures and is authoritative over this pa
 
 ## Countries
 
-| Country | Code (`country`) | Status |
-|---|---|---|
-| United Arab Emirates | `ae` | Served |
-| Saudi Arabia | `sa` | Served |
-| Qatar | `qa` | Served |
-| Oman | `om` | Served, tax legislation |
-| Bahrain | `bh` | Served, tax and customs legislation |
-| Kuwait | `kw` | Served, tax legislation |
-| Gulf-wide instruments | `gcc` | Not started |
+| Country | Code (`country`) | What is served | Sources |
+|---|---|---|---|
+| United Arab Emirates | `ae` | Federal legislation, tax legislation and guidance, tax and investment treaties | Official federal legislation portal, Federal Tax Authority, Ministry of Finance |
+| Saudi Arabia | `sa` | Laws and regulations, tax and zakat legislation and guidance | Bureau of Experts at the Council of Ministers, Zakat, Tax and Customs Authority |
+| Qatar | `qa` | Legislation, tax legislation and guidance | Al Meezan legal portal, General Tax Authority |
+| Oman | `om` | Tax legislation: royal decrees, decisions and tax rules | Ministry of Justice and Legal Affairs, Tax Authority |
+| Bahrain | `bh` | Tax and customs legislation, tax treaties | Legislation and Legal Opinion Commission, National Bureau for Revenue |
+| Kuwait | `kw` | Tax laws, decisions, circulars and tax treaties, economic and minimum tax laws | Ministry of Finance, Kuwait Direct Investment Promotion Authority |
+| Gulf-wide instruments | `gcc` | Not started | |
 
-Every instrument carries its `country`.
-Leave `country` out to cover every served country.
-`GET /gcc/coverage` lists each country with its status and instrument count, and is authoritative over this table.
-A country joins the same routes and ids when its data is loaded, so code written today keeps working.
+For the UAE this includes the Constitution, federal laws, decree-laws, decrees, executive regulations, Cabinet and ministerial decisions, Federal Tax Authority decisions, public clarifications and guides, and the double tax and investment treaties the Ministry of Finance publishes.
+
+- Every instrument carries its `country`.
+- Leave `country` out to cover every served country.
+- `GET /gcc/coverage` lists each country with its status and instrument count, and is authoritative over this table.
+
+### Jurisdictions
 
 Every instrument also carries its `jurisdiction`: the country, or a part of it with its own law.
-For the UAE these are `ae` (federal), the emirates `ae-az`, `ae-du`, `ae-sh`, `ae-aj`, `ae-uq`, `ae-rk`, `ae-fu`, and the financial free zones `ae-difc` and `ae-adgm`.
-Each other country has one jurisdiction with its own code, and `gcc` is a Gulf-wide instrument.
+
+| Country | Jurisdiction codes |
+|---|---|
+| United Arab Emirates | `ae` (federal), the emirates `ae-az`, `ae-du`, `ae-sh`, `ae-aj`, `ae-uq`, `ae-rk`, `ae-fu`, and the financial free zones `ae-difc` and `ae-adgm` |
+| Every other country | One jurisdiction, with the country code |
+| Gulf-wide instruments | `gcc` |
+
 Filter on it with `jurisdiction`, a comma list such as `ae-du,ae-difc`.
 
 ## Document types
 
 An instrument is one law, decree, decision, treaty, clarification or guide.
 An article is one numbered provision inside it.
+
 The types are the same for every country, and `jurisdiction` says whose instrument it is.
 The publisher's own label is in `publisherDocType`.
 
@@ -71,60 +73,70 @@ The publisher's own label is in `publisherDocType`.
 | Ministerial decision (`ministerial_decision`) | Decisions of a federal minister, for example of the Minister of Finance. |
 | Authority decision (`authority_decision`) | Decisions of a tax authority, for the UAE the Federal Tax Authority. |
 | Public clarification (`public_clarification`) | Public clarifications published by a tax authority. |
-| Guide (`guide`) | Guides, user guides and reference notes. Guidance, not law. |
-| FAQ (`faq`) | Lists of frequently asked questions. Guidance, not law. |
+| Guide (`guide`) | Guides, user guides and reference notes. |
+| FAQ (`faq`) | Lists of frequently asked questions. |
 | Treaty (`treaty`) | Double tax agreements, investment treaties and protocols. |
 | GCC agreement (`gcc_agreement`) | Gulf Cooperation Council agreements, such as the VAT and excise frameworks. |
 | Other (`other`) | Instruments that fit none of the types above. The publisher's own label is in `publisherDocType`. |
 
-Each instrument carries its Arabic and English titles, number and year, status, Gazette number and date, issue and effective dates, and the publisher's source files.
-Each file is listed with its checksum and size, and with `hostedUrl`, a stable copy we host, where one is published.
-Each text of an instrument says whether it is the official text, and gives `hostedTextUrl` where we host a copy.
-Instruments link to the instruments the publisher relates to them, in both directions.
-Years run from 1950 to 2026.
-Where a publisher dates an instrument in the Hijri calendar, `hijriYear` and `issuedOnHijri` carry that date as printed, beside the Gregorian `year`.
-A treaty carries `treaty`, with the other state as the publisher prints it (`partner`) and the signing date (`signedOn`), each null when the publisher does not print it. `treaty` is null for every other instrument.
+### What each instrument carries
+
+- Its Arabic and English titles, number and year, status, Gazette number and date, and issue and effective dates. Years run from 1950 to 2026.
+- The publisher's source files, each with its checksum and size, and with `hostedUrl`, a stable copy we host, where one is published.
+- For each text, whether it is the official text, and `hostedTextUrl` where we host a copy.
+- Links to the instruments the publisher relates to it, in both directions.
+- `hijriYear` and `issuedOnHijri`, where a publisher dates an instrument in the Hijri calendar, carrying that date as printed beside the Gregorian `year`.
+- `treaty`, for a treaty, with the other state as the publisher prints it (`partner`) and the signing date (`signedOn`). Each is null when the publisher does not print it, and `treaty` is null for every other instrument.
+
+### Where relations come from
+
+| `basis` | Meaning |
+|---|---|
+| `publisher_link` | The publisher's own link between the two instruments. |
+| `title_rule` | An instrument's title names the law it amends, repeals or implements. |
+| `type_number_year` | Two publishers print the same instrument. |
+| `partner_signing_date` | Two publishers print one treaty, each in its own language, matched on the other state and the signing date. |
 
 ## Languages
 
-Article text comes in Arabic, English or both, depending on what the publisher printed.
-The language filter takes `ar`, `en` or `both`.
-Most Arabic text is complete.
-English text exists for a smaller share of instruments, and each instrument says which languages it has and which one is binding.
-For UAE federal legislation the Arabic text is the official text, and English is the publisher's translation.
-Each article text carries `official`, `true` only where the publisher says the text is official.
-Where the publisher keeps earlier wordings of an article, you can read them with `expand=history`.
+- Article text comes in Arabic, English or both, depending on what the publisher printed.
+- The language filter takes `ar`, `en` or `both`.
+- Most Arabic text is complete. English text exists for a smaller share of instruments, and each instrument says which languages it has and which one is binding.
+- For UAE federal legislation the Arabic text is the official text, and English is the publisher's translation.
+- Each article text carries `official`, `true` only where the publisher says the text is official.
+- Where the publisher keeps earlier wordings of an article, you can read them with `expand=history`.
 
 ## Not covered yet
 
 - Bahraini legislation outside tax and customs, and the guides and FAQs of its National Bureau for Revenue.
 - Omani and Kuwaiti legislation outside tax, and the guides and FAQs of the Omani Tax Authority.
 - The Saudi official gazette (Umm Al-Qura) and the decisions of the Saudi Zakat, Tax and Customs Committees.
-- Gulf-wide instruments (`gcc`). The routes and the `country` filter accept the code already, and it returns nothing until its data is loaded.
+- Gulf-wide instruments (`gcc`). The code is accepted and returns empty pages for now.
 - Emirate-level law, such as Dubai, DIFC and ADGM. Only UAE federal legislation is held.
-- Federal Tax Authority videos, and Office files (Word, Excel, PowerPoint) the publishers attach. They are listed with their links, but their text is not read.
+- Federal Tax Authority videos, and Office files (Word, Excel, PowerPoint) the publishers attach. They are listed with their links, without their text.
 - Article text for some instruments. A share of instruments exist only as the publisher's PDF files, and their text is pending. Use `hasText=false` to list them.
-- Cited-by links and defined terms. Relations come from the publisher's own links (`basis: publisher_link`), from an instrument's title naming the law it amends, repeals or implements (`title_rule`), from two publishers printing the same instrument (`type_number_year`), and from two publishers printing one treaty, each in its own language, matched on the other state and the signing date (`partner_signing_date`).
+- Cited-by links and defined terms.
 
 ## How fresh is it
 
 The coverage route reports the date of the last collection.
+
 There is no change feed yet, and the API serves one current text per instrument.
 
 ## For developers
 
-The base URL is `https://api.vaquill.ai/api/v1`, and every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)).
-`GET /gcc/coverage` and `GET /gcc/api-credits/pricing` are free.
-Full request and response shapes are in the GCC API reference tab, generated from the [GCC OpenAPI document](https://api.vaquill.ai/gcc/openapi.json).
-The standard [US `corpusType` tokens](/api-guide/concepts/corpus-types) do not apply here.
+- The base URL is `https://api.vaquill.ai/api/v1`, and every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)).
+- `GET /gcc/coverage` and `GET /gcc/api-credits/pricing` are free.
+- Full request and response shapes are in the GCC API reference tab, generated from the [GCC OpenAPI document](https://api.vaquill.ai/gcc/openapi.json).
+- The standard [US `corpusType` tokens](/api-guide/concepts/corpus-types) do not apply here.
 
 ### Ids
 
-An instrument id starts with its country and looks like `AE_UAELEG_1227`.
-An article id names its instrument: `AE_UAELEG_1227_M33741` belongs to `AE_UAELEG_1227`.
-Use the id exactly as the API returns it.
-A publisher's own id is kept as printed, so an id can contain `_`, `.`, `&`, brackets or Arabic letters, but never `/`.
-An id sent in another Unicode normal form (NFC or NFD) still finds its instrument, and an article suffix in other letter case finds its article when only one article matches.
+- An instrument id starts with its country and looks like `AE_UAELEG_1227`.
+- An article id names its instrument: `AE_UAELEG_1227_M33741` belongs to `AE_UAELEG_1227`.
+- Use the id exactly as the API returns it.
+- Ids can contain `_`, `.`, `&`, brackets or Arabic letters. They never contain `/`.
+- Arabic ids match in either Unicode form (NFC or NFD).
 
 ### Routes and credits
 
@@ -143,48 +155,88 @@ The live price list is authoritative for every route's price.
 | `GET /gcc/api-credits/pricing` | The live credit price of every route. Free. |
 | `GET /gcc/credits/balance` | Credits this key can spend now. Free. |
 
-One credit is $0.01.
-Charges follow the platform rules: a malformed id or a failure on our side is never charged, and a well-formed id we do not hold is refunded.
-A filtered list or search that matches nothing is refunded, and so is a search scoped to the instrument its query cites.
-`maxCredits` refuses a call that could cost more than the cap, with a free `422`.
-An unknown `country` or `jurisdiction` code is also a free `422`.
-Every error, including an unknown path (`404`) and a wrong method (`405`, with an `Allow` header), is an `application/problem+json` body.
+One credit is $0.01. Charges follow the platform rules:
+
+- A malformed id or a failure on our side is never charged.
+- A well-formed id we do not hold is refunded.
+- A filtered list or search that matches nothing is refunded.
+- `maxCredits` refuses a call that could cost more than the cap, with a free `422`.
+- An unknown `country` or `jurisdiction` code is also a free `422`.
+- Errors are `application/problem+json`, including `404` for an unknown path and `405` for a wrong method.
 
 ### How search matches
 
-A hit contains every word of the query, and `matched` is `all_words`.
-When no article contains every word of a query of two or more words, the search runs again for any of the words, `matched` is `any_word` and `note` says so.
-Hits are ranked by relevance. An archived or repealed copy ranks below the text in force, and a guide or FAQ ranks below the law it explains.
-Send `"sort": "newest"` to see what changed lately: the articles of the most recent instrument come first, best match first within one instrument.
-An instrument is dated by its year, then its issue date, and when the publisher prints no issue date, by the day it was added to the API.
-`"sort": "oldest"` is the reverse, and every order returns the same hits and the same `total`.
-A query that is a citation, such as `Article 55 of Federal Decree-Law No. (8) of 2017`, searches that instrument and returns the named article first, with the resolved citation in `citation`.
-A citation of an instrument alone, such as `Ministerial Decision No. 269 of 2026`, returns that instrument's articles in document order.
-A page shows the copies of one article from other sources once and reads past them to fill its places.
-In `GET /gcc/instruments`, a `q` that is a citation, such as `8/2017`, ranks the instrument of that number and year first, then the instruments that name it.
-When a list or search is filtered to one country, that country's own name is left out of the words it ranks by, so `Saudi VAT law` with `sa` ranks like `VAT law`.
-A name that is part of a body's name, such as `Central Bank of Bahrain`, is kept, and so is a query that is nothing but the name.
+**Which articles match**
+
+- A hit contains every word of the query, and `matched` is `all_words`.
+- When no article has every word, the search falls back to any word. Then `matched` is `any_word` and `note` says so.
+
+**Ranking and sort order**
+
+- Hits are ranked by relevance.
+- An archived or repealed copy ranks below the text in force, and a guide or FAQ ranks below the law it explains.
+- Copies of one article from other sources appear once.
+- `"sort": "newest"` puts the most recent instruments first, and `"sort": "oldest"` the oldest. Instruments are dated by year, then issue date.
+
+**Citations in a query**
+
+| Query | What you get |
+|---|---|
+| A citation of an article, such as `Article 55 of Federal Decree-Law No. (8) of 2017` | That instrument is searched and the named article comes first, with the resolved citation in `citation`. |
+| A citation of an instrument alone, such as `Ministerial Decision No. 269 of 2026` | That instrument's articles in document order. |
+| A `q` in `GET /gcc/instruments` that is a citation, such as `8/2017` | The instrument of that number and year first, then the instruments that name it. |
+
+**Country names in a query**
+
+- When a list or search is filtered to one country, that country's own name is left out of the words it ranks by. So `Saudi VAT law` with `sa` ranks like `VAT law`.
+- A name inside a body's name, such as `Central Bank of Bahrain`, is kept.
 
 ### Citation forms
 
-`POST /gcc/resolve` accepts Arabic and English forms.
-Each citation comes back as `resolved`, `ambiguous` (with candidates), `not_found` or `unparsed`, in the order you sent them.
+`POST /gcc/resolve` accepts Arabic and English forms, and answers in the order you sent the citations.
 A citation that names an article returns the article id as well.
-Examples: `Federal Decree-Law No. (8) of 2017`, `مرسوم بقانون اتحادي رقم (47) لسنة 2022`, and `Article 55 of Federal Decree-Law No. (8) of 2017`.
-Article numbers such as `14 bis` and `14 مكرراً` match the same article.
-Federal Tax Authority decisions (`FTA Decision No. 7 of 2023`) and public clarifications by their code (`VATP045`, `TAXP001`) resolve too.
-An executive regulation resolves to the Cabinet decision that issued it, never to the law it implements: `Executive Regulation of Federal Decree-Law No. 8 of 2017` is Cabinet Decision No. 52 of 2017.
-A tax treaty can be cited by its other state, such as `UAE-France tax treaty` or `الاتفاقية الضريبية مع فرنسا`. It resolves to the double tax agreement, never to the investment treaty with the same state.
-When the same law is published by several sources, the citation resolves to one instrument, chosen in the order UAE Legislation, Federal Tax Authority, Ministry of Finance, and the other copies are listed in `alsoIn`.
-A Saudi law printed by both the Bureau of Experts and the Zakat, Tax and Customs Authority, such as the VAT law, resolves to the Bureau of Experts copy, with the other in `alsoIn`.
+
+| Status | Meaning |
+|---|---|
+| `resolved` | One instrument (and article, when named) matches. |
+| `ambiguous` | Several instruments match. They are listed in `candidates`. |
+| `not_found` | The citation was read, but no instrument we hold matches. |
+| `unparsed` | The API cannot read the citation. Not charged. |
+
+**Forms that resolve**
+
+| Form | Example |
+|---|---|
+| A law or decree-law, in English | `Federal Decree-Law No. (8) of 2017` |
+| A law or decree-law, in Arabic | `مرسوم بقانون اتحادي رقم (47) لسنة 2022` |
+| An article of an instrument | `Article 55 of Federal Decree-Law No. (8) of 2017` |
+| An added article (`bis`) | `14 bis` and `14 مكرراً` match the same article |
+| A Federal Tax Authority decision | `FTA Decision No. 7 of 2023` |
+| A public clarification, by its code | `VATP045`, `TAXP001` |
+| A tax treaty, by its other state | `UAE-France tax treaty`, `الاتفاقية الضريبية مع فرنسا` |
+| An article of a law named by its title | `Article 2 of the Value Added Tax Law` |
+
+**What a citation resolves to**
+
+- An executive regulation resolves to the Cabinet decision that issued it. `Executive Regulation of Federal Decree-Law No. 8 of 2017` resolves to Cabinet Decision No. 52 of 2017.
+- A tax treaty cited by its other state resolves to the double tax agreement with that state.
+- When several UAE sources publish the same law, the citation resolves to one instrument, chosen in the order UAE Legislation, Federal Tax Authority, Ministry of Finance. The other copies are listed in `alsoIn`.
+- A Saudi law printed by both the Bureau of Experts and the Zakat, Tax and Customs Authority, such as the VAT law, resolves to the Bureau of Experts copy, with the other in `alsoIn`.
+
+**Choosing a country**
+
 Citations of the legislation of every served country are read today.
-Pass `country` to read every citation in the call as one from that country. A citation the API cannot read comes back `unparsed` and is not charged.
-Without `country`, a citation that fits the law of several countries, such as `Cabinet Decision No. 5 of 2019`, comes back `ambiguous`, with the instrument of each country in `candidates`.
-Send `country=ae` when you want the UAE answer.
-A citation that names its country, such as `Federal Law No. 7 of 2017`, needs no `country`.
-Without `country`, a citation that several countries could mean and that none of them holds comes back `not_found`, and `note` names those countries.
-An article of a law named only by its title, such as `Article 2 of the Value Added Tax Law`, resolves without `country` when one listed instrument has exactly that title, and comes back `ambiguous` when several countries have one.
-When no listed instrument has exactly that title, it comes back `unparsed` with a `note`, and is not charged.
+
+- A citation that names its country, such as `Federal Law No. 7 of 2017`, needs no `country`.
+- Pass `country` to read every citation in the call as one from that country.
+- Without `country`, a citation that fits the law of several countries, such as `Cabinet Decision No. 5 of 2019`, comes back `ambiguous`, with the instrument of each country in `candidates`. Send `country=ae` when you want the UAE answer.
+- Without `country`, a citation that several countries could mean and that none of them holds comes back `not_found`, and `note` names those countries.
+
+**Articles cited by a law's title**
+
+- `Article 2 of the Value Added Tax Law` resolves without `country` when one listed instrument has exactly that title.
+- It comes back `ambiguous` when several countries have one.
+- When no listed instrument has exactly that title, it comes back `unparsed` with a `note`, and is not charged.
 
 ### Limits
 

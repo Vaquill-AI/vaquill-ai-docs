@@ -1,10 +1,11 @@
 ---
 title: "Point-in-time law"
-description: "Get the text of a US provision as it read on a past date."
+description: "Get the text of a US provision as it read on a past date, or as it reads from a printed future date."
 ---
 
 Statutes and rules change.
 Point-in-time law lets you ask what a provision said on a past date as well as what it says today.
+It also answers a [future date](#future-dates) where the publisher already prints the text that starts then.
 Use it when the question is dated: what an employer's duty was on the day of the conduct, or which version of a rule a 2019 contract incorporated.
 
 Add `asOf=YYYY-MM-DD` to the section body call (`GET /us/statutes/section/{actId}/body`).
@@ -24,6 +25,8 @@ curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_ID_IDAPA_16_03_21_
 | Question | Use |
 |---|---|
 | What did this section say on a date? | `asOf` on `/section/{actId}/body` |
+| What will it say on a date ahead? | `asOf` with that date (see [Future dates](#future-dates)) |
+| Which dated versions of this section do you hold? | `versions` on `/section/{actId}` (see [Dated versions](#dated-versions)) |
 | What changed, and when? | [`/section/{actId}/changes`](/api-guide/concepts/section-intelligence) |
 | Give me the whole 2004 CFR as printed | `corpusType=CFR_ANNUAL` |
 | Tell me when it changes from now on | [Law change alerts](/api-guide/alerts) |
@@ -39,27 +42,37 @@ In plain words: where a publisher issues dated editions, you get the edition in 
 |---|---|---|---|
 | `observed_change` | `live` | We saw no change after your date, so today's text is returned. | Yes |
 | `observed_change` | `reconstructed` | Text rebuilt from the first change we saw after your date. | Yes |
-| `observed_change` | `unavailable` | The section changed but we cannot rebuild the earlier text. No text. | No, refunded |
-| `stored_edition` | `published` | The publisher's own edition, verbatim. | Yes |
-| `stored_edition` | `unavailable` | No edition we hold covers your date. No text. | No, refunded |
+| `observed_change` | `unavailable` | We hold no text for your date: the section changed and we cannot rebuild it, or the text we hold is newer than your date. No text. | No, refunded |
+| `stored_edition` | `published` | The publisher's own edition or dated version, verbatim. | Yes |
+| `stored_edition` | `unavailable` | No edition or dated version we hold covers your date. No text. | No, refunded |
 
-`observed_change` answers every corpus that has no published editions. It reaches back only as far as we have tracked changes for that source.
+`observed_change` answers past dates in every corpus that has no published editions. It reaches back only as far as we have tracked changes for that source.
 
 `stored_edition` answers from a publisher's dated edition: `CFR_ANNUAL`, the U.S. Code, the Copyright Compendium and the OFAC FAQs.
 A date between two editions, or before the first, is out of coverage. We do not answer it from a neighboring edition.
+The U.S. Code is the exception: a date that neither of its editions covers is answered by `observed_change`.
 
-On `observed_change`, `existed: false` means the section was first added after your date. That is a definite answer, so it is charged.
-On `stored_edition` with `source: "unavailable"`, `existed` is always `false`. Read `source` and `outOfCoverageReason` instead.
+`stored_edition` also answers every future date, in any corpus.
+Where a publisher prints an effective window on a text, that text is not returned as the law on a past date outside the window.
+You get the version we hold that covers your date, marked `stored_edition`, or no text and a refund.
+
+On `observed_change`, `existed: false` means the first event we captured after your date is the section's addition to our corpus.
+That usually means it did not exist yet, but we may only have first seen an older section then, and the `note` says so.
+The call is charged.
+With `source: "unavailable"`, `existed` is normally `true`. It is not proof that the section existed, only that we hold no text for your date.
+Read `source` and `outOfCoverageReason` instead.
 
 | Field | Meaning |
 |---|---|
 | `requested` | The date you asked for. |
-| `existed` | On `observed_change`, false when the section did not exist yet on your date. |
+| `existed` | False when we have reason to say the section was not there on your date. On `observed_change` that means it was first added to our corpus later (see above). True is not proof that it existed. |
 | `basisChangeId` | The change event that supplied this text. Null unless `source` is `reconstructed`. |
 | `observedFrom` | The earliest change we captured for this section. |
-| `isBounded` | On `observed_change`, true marks a bounded reconstruction (see the warning below). On `stored_edition`, true means your date falls inside an edition we hold. |
+| `isBounded` | On `observed_change`, true marks a bounded reconstruction (see the warning below). On `stored_edition`, true means an edition or dated version we hold covers your date. |
 | `coverage` | The same limit in prose, safe to show a reader. |
 | `outOfCoverageReason` | `stored_edition` only. Why no text came back. It names the earliest edition we hold when your date is before it. |
+| `versionEffectiveFrom` | Future dates. The day the served version takes effect. It can be `null` for a version already in force. |
+| `versionEffectiveUntil` | Future dates. The day the next version takes over. `null` when we hold no later version. |
 | `resolvedEditionYear`, `scheduledEditionYear`, `editionsObserved` | `CFR_ANNUAL` only. The edition year served, the year the revision schedule computed, and the editions held. |
 | `html` | Always null on an `asOf` answer. Read `plain`. |
 
@@ -71,6 +84,56 @@ To see the event behind a `reconstructed` answer, call [`GET /us/statutes/sectio
   Show this to your readers.
 </Warning>
 
+## Future dates
+
+Some publishers print the next version of a section before it takes effect.
+Where we hold that text, `asOf` with a date ahead returns it.
+
+- A date is answered only when a version we hold covers it. Before the change date that is today's text, and from the change date it is the new text.
+- When we hold no dated change to the section, no text comes back (`available: false`, `asOf.source: "unavailable"`) and the call is refunded. That does not mean the section will stay as it is.
+- A later act can still change a version that has not started. Read `note`.
+- The text comes back as `plain`. With `format=html`, `markdown`, `content` or `operative` you also get `plain`, and `note` says so.
+- A date more than 10 years ahead is a `422` and is not charged.
+
+<Accordion title="Example: a Colorado statute after its change date">
+
+```bash
+curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_CO_T6_A1_P17_S6-1-1702/body?asOf=2027-02-01" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "actId": "STATE_CO_T6_A1_P17_S6-1-1702_Peff20270101",
+  "plain": "...",
+  "available": true,
+  "source": "dated_version",
+  "note": "...",
+  "asOf": {
+    "requested": "2027-02-01",
+    "engine": "stored_edition",
+    "source": "published",
+    "existed": true,
+    "isBounded": true,
+    "versionEffectiveFrom": "2027-01-01",
+    "versionEffectiveUntil": null,
+    "coverage": "..."
+  }
+}
+```
+
+The `actId` on the response is the version that was served, so it can differ from the one you asked for.
+
+</Accordion>
+
+## Dated versions
+
+`GET /us/statutes/section/{actId}` returns `versions` beside `section`: every dated version we hold, oldest first, this one included.
+Each entry has `actId`, `effectiveFrom`, `effectiveUntil` (the day the next version takes over) and `versionStatus` (`current`, `future` or `superseded`).
+An empty list means we hold one text.
+`null` means the versions could not be read on this request, so it does not mean there are none.
+Two versions can share one `actId`. To read either one, call `/body` with `asOf` set to a day inside its window.
+
 ## How each corpus answers
 
 Each [corpus type](/api-guide/concepts/corpus-types) answers in one of the two ways above.
@@ -78,7 +141,7 @@ Each [corpus type](/api-guide/concepts/corpus-types) answers in one of the two w
 | Corpus | How | Point-in-time behavior |
 |---|---|---|
 | `CFR_ANNUAL` | Edition | 31 annual editions, 1996-2026, all 49 titles. |
-| `USC` | Edition | Two editions: one current through January 6, 2025 (served only for that date) and the current release point, which governs from September 2, 2026. Other dates return no text. |
+| `USC` | Edition, then observed change | The current release point answers dates from September 2, 2026. The 2024 print (January 6, 2025) is held only for the few sections that the move to release points retired, so for any other section treat an answer for that date as unverified. Other past dates are answered by `observed_change`: often today's text with `isBounded: true`, which is unverified, or no text and a refund when we know today's text is newer than your date. |
 | `FEDERAL_RULES` | Edition | Past texts of the Federal Rules, back to January 26, 1998. Pass the rule's current `actId`. |
 | `copyright_compendium` | Edition | Three releases (2014, 2017, 2021). |
 | `ofac_faq` | Separate document | Prior FAQ versions are separate documents with `actStatus: "superseded"`. |
@@ -124,20 +187,20 @@ The request asks what an Idaho rule said on June 1, 2026.
 </Accordion>
 
 <Accordion title="Response for a date no held edition covers">
-A U.S. Code date that no held edition covers returns no text and no charge:
+A `stored_edition` date that no held edition covers returns no text and is refunded.
+A U.S. Code date is not answered this way: it goes to `observed_change`.
 
 ```json
 {
-  "actId": "USC_T29_C8_S207",
   "plain": null,
   "available": false,
   "asOf": {
-    "requested": "2019-06-01",
+    "requested": "1990-01-01",
     "engine": "stored_edition",
     "source": "unavailable",
-    "existed": false,
+    "existed": true,
     "isBounded": false,
-    "outOfCoverageReason": "We hold no published edition governing 2019-06-01, so the text in force on that date is not served. The earliest edition we hold is dated 2025-01-06, which is after your date."
+    "outOfCoverageReason": "..."
   }
 }
 ```

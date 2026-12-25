@@ -27,7 +27,9 @@ It is conservative: we only say a section is good law when the jurisdiction publ
   The field is `null` when currency checking is disabled.
 </Warning>
 
-`actStatus` is the publisher's own status, stored as printed.
+`actStatus` is the publisher's own status.
+Where the publisher dates the text, we read that status against today.
+A section that starts later is `not_yet_effective`, and one whose printed end has passed is `unknown`.
 `goodLawStatus` is derived from it.
 Both appear on `POST /us/statutes/search`, `GET /us/statutes/section/{actId}` and `POST /us/statutes/sections`.
 
@@ -74,10 +76,56 @@ We keep the publisher's own word instead of merging values, so a section whose w
 
 `POST /us/statutes/search` has two filters, and they are not opposites.
 
-- `excludeRepealed: true` drops every section whose own status is dead or dormant. The rest are not all good law: read `goodLawStatus` on each result, where `good_law` is checked and `unknown` is unchecked.
+- `excludeRepealed: true` drops every section whose own status is dead or dormant, and every federal regulation a court vacated as a whole. The rest are not all good law: read `goodLawStatus` on each result, where `good_law` is checked and `unknown` is unchecked.
 - `actStatus` keeps only the statuses you name, as a string or a list. Use it for a compliance diff that asks what was lost, for example `{ "query": "security deposit", "state": "tx", "actStatus": ["repealed", "expired"] }`.
 
 Any value from the table above is accepted. An unrecognized value returns a 422. Combining a dead status with `excludeRepealed: true` also returns a 422.
+
+Both filters read the status as recorded, before the date check above.
+Read `actStatus` and `goodLawStatus` on each result.
+
+## Court decisions on federal regulations
+
+A federal regulation can stay printed in the C.F.R. after a court vacates or enjoins it.
+`courtActions` lists the decisions on our reviewed list that reach the section.
+
+| What the court did | `goodLawStatus` | `goodLawBasis` |
+| --- | --- | --- |
+| Vacated the whole section | `not_good_law` | `vacated_by_court` |
+| Vacated part of it, or vacated it to a stated extent | `unknown` | `partly_vacated_by_court` |
+| Enjoined or stayed enforcement, or gave relief to named parties | `unknown` | `court_order_limits_enforcement` |
+
+Each entry has `caseName`, `court`, `docket`, `decided`, `action`, `scope`, `geographicScope`, `paragraphs`, `note`, `appealStatus`, `sourceUrl` and `reviewedOn`.
+`action` is `vacated`, `vacated_to_extent`, `enforcement_enjoined` or `stayed`.
+`scope` is `whole` or `part`, and `geographicScope` is `nationwide`, `parties`, `states` or `not_determined`.
+A `null` `appealStatus` means the appeal status was not checked, not that there is no appeal.
+
+The list does not cover every court decision.
+`courtActions: null` does not show that no court has acted, so check for litigation before you rely on a contested rule.
+
+## Adopted changes not yet in the text
+
+An act or a state register notice can change a section before the publisher's code prints the change.
+Where we can tie one to a section, the result has `adoptedAfterCurrentThrough: true` and a `pendingAdoptions` list.
+The text still reads as `currentThrough` or `currencyNote` says.
+Only adopted changes that are in effect are listed, never proposals.
+
+These fields are filled on some sections of:
+
+- Regulations of Colorado, New York, Oregon, Texas and Washington.
+- Statutes of Connecticut and Oregon.
+
+For any other state the fields can be empty, and empty does not mean no change is pending.
+In the states above, an empty field does not show that the section is current either.
+
+| `pendingAdoptions` entry field | Meaning |
+| --- | --- |
+| `idNo` | On a statute, a `sessionLawId` you can read at `GET /us/session-laws/{sessionLawId}`. On a regulation, the notice number in that state's register. |
+| `scope` | `section` when the change names this section. `part` when it names the Part containing it (New York only). |
+| `action` | `amended`, `repealed`, `replaced` or `added`. Absent when not known. |
+| `effectiveDate` | The date of the change, as `YYYY-MM-DD`. `null` when the notice states none. |
+| `agency`, `issueDate` | Who adopted it, and the date of the register issue or of approval. |
+| `noticeUrl` | The notice on the register's own site. Absent where we may not link to that site. |
 
 ## Currency and move pointers
 

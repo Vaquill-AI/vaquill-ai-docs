@@ -25,48 +25,74 @@ The documented routes are under `/us/statutes/`.
 - A Breaking entry has a **Changed** heading that says what to do, and an entry that deprecates a route says so.
 - SDK releases are announced here with the **SDK** tag.
   See [SDKs](/api-guide/sdks/overview).
-- To be told when the law changes, not when the API changes, use [Law change alerts](/api-guide/alerts).
+- [Law change alerts](/api-guide/alerts) send a webhook or email when a source you follow changes.
 
-<Update label="2026-12-24" description="GCC: Saudi Arabia, Qatar, Oman, Bahrain and Kuwait, hosted files, treaties and newest-first search" tags={["Corpus", "Endpoint", "Fix"]}>
+<Update label="2026-12-25" description="Future dates, dated versions, court decisions and pending changes" tags={["Endpoint", "Fix"]}>
 
-### Countries
+### New
 
-- Saudi Arabia, Qatar, Oman, Bahrain and Kuwait are served, beside the United Arab Emirates. Only Gulf-wide instruments (`gcc`) are not started yet.
-- Saudi Arabia: laws and regulations from the Bureau of Experts at the Council of Ministers, and tax and zakat legislation and guidance from the Zakat, Tax and Customs Authority.
-- Qatar: legislation from the Al Meezan legal portal, and tax legislation and guidance from the General Tax Authority.
-- Oman: tax legislation from the Ministry of Justice and Legal Affairs and the Tax Authority.
-- Bahrain: tax and customs legislation from the Legislation and Legal Opinion Commission, and tax legislation and treaties from the National Bureau for Revenue.
-- Kuwait: tax laws, decisions, circulars and treaties from the Ministry of Finance, and the economic and minimum tax laws of the Kuwait Direct Investment Promotion Authority.
-- The corpus holds 5,431 instruments and 134,765 articles, dated 1950 to 2026. Citations of every served country resolve.
-
-### New fields and filters
-
-- Every instrument carries `jurisdiction`, and lists and search filter on it with a comma list such as `ae-du,ae-difc`.
-- `GET /gcc/instruments` filters on `taxTopic` and `hasText`. `hasText=false` lists the instruments held as the publisher's files only.
-- `publisherDocType` carries the publisher's own label beside `docType`, and `issuedOnHijri` a Hijri issue date as printed, beside `hijriYear`.
-- `hostedUrl` on each file and `hostedTextUrl` on each text give a stable copy we host, where one is published. Each text carries `official`.
-- A treaty carries `treaty`, with the other state (`partner`) and the signing date (`signedOn`).
-- Each relation carries its `basis`: `publisher_link`, `title_rule`, `type_number_year` (two publishers printing the same instrument) or `partner_signing_date` (two publishers printing one treaty, each in its own language).
-
-### Search
-
-- `"sort": "newest"` puts the articles of the most recent instrument first, and `"sort": "oldest"` the reverse. Every order returns the same hits and the same `total`.
-- With one country in the filter, that country's own name is left out of the words a list or search ranks by, so `Saudi VAT law` with `sa` ranks like `VAT law`. A body's name, such as `Central Bank of Bahrain`, is kept.
-
-### Resolve
-
-- Without `country`, a citation that fits the law of several countries comes back `ambiguous`, with each country's instrument in `candidates`. One that several countries could mean and none of them holds comes back `not_found`, and `note` names those countries.
-- An article of a law named only by its title, such as `Article 2 of the Value Added Tax Law`, resolves without `country` when one listed instrument has exactly that title, and is `ambiguous` when several countries have one. When none has, it comes back `unparsed` with a `note` and is not charged.
-- An executive regulation resolves to the Cabinet decision that issued it, never to the law it implements.
-- A tax treaty can be cited by its other state, such as `UAE-France tax treaty`, and resolves to the double tax agreement, never to the investment treaty.
-- A Saudi law printed by both the Bureau of Experts and the Zakat, Tax and Customs Authority, such as the VAT law, resolves to the Bureau of Experts copy, with the other in `alsoIn`. It came back `ambiguous` or `not_found` before.
+- **Future dates:** `asOf` on `GET /us/statutes/section/{actId}/body` now accepts a future date. You get the text when the publisher already prints what starts then. Otherwise no text comes back and the call is refunded. Before, every future date was a `422`. See [Future dates](/api-guide/point-in-time#future-dates).
+- **Dated versions:** `GET /us/statutes/section/{actId}` returns `versions`, and the `asOf` block has `versionEffectiveFrom` and `versionEffectiveUntil`.
+- **Court decisions:** federal regulations carry `courtActions`, with new `goodLawBasis` values for vacated and enjoined sections. See [Court decisions](/api-guide/concepts/status-and-currency#court-decisions-on-federal-regulations).
+- **Pending changes:** `adoptedAfterCurrentThrough` and `pendingAdoptions` now reach some regulations in Colorado, New York, Oregon, Texas and Washington, and some statutes in Connecticut and Oregon. For other states they can be empty, which does not mean no change is pending.
+- **Citations:** a Colorado regulation rule held only inside a larger document returns that document with `repair.kind: "inside_document"`.
 
 ### Fixed
 
-- A citation of a country with nothing loaded is not charged, and `note` says why.
-- `GET /gcc/coverage` says what each source holds in words, such as "article text for 397, the publisher's files only for 4", and never "files only for 0".
+- A federal regulation on our reviewed court list no longer reads `good_law`. `excludeRepealed` leaves out one vacated as a whole.
+- `actStatus` is read against the dates the publisher prints, so a section that starts later reads `not_yet_effective`.
+- A past `asOf` date no longer returns text whose printed dates do not cover it.
+- Subsections: some U.S. Code pinpoints that stopped at the parent unit now reach the one you named. A long section that could not be looked up in time is ready when you retry.
+- Alerts: Colorado statute boards read `changeSignal: "edition_only"`, because the publisher issues one edition a year.
 
-See [GCC legislation coverage](/api-guide/coverage/gcc), [How search matches](/api-guide/coverage/gcc#how-search-matches) and [Citation forms](/api-guide/coverage/gcc#citation-forms).
+</Update>
+
+<Update label="2026-12-24" description="GCC: five more countries, hosted files, treaties and newest-first search" tags={["Corpus", "Endpoint", "Fix"]}>
+
+### Countries
+
+Saudi Arabia, Qatar, Oman, Bahrain and Kuwait join the United Arab Emirates.
+
+| Country | What is served |
+|---|---|
+| Saudi Arabia | Laws and regulations from the Bureau of Experts, and tax and zakat legislation and guidance from the Zakat, Tax and Customs Authority |
+| Qatar | Legislation from Al Meezan, and tax legislation and guidance from the General Tax Authority |
+| Oman | Tax legislation from the Ministry of Justice and Legal Affairs and the Tax Authority |
+| Bahrain | Tax and customs legislation from the Legislation and Legal Opinion Commission, and tax legislation and treaties from the National Bureau for Revenue |
+| Kuwait | Tax laws, decisions, circulars and treaties from the Ministry of Finance, and two laws of the Kuwait Direct Investment Promotion Authority |
+
+The corpus now holds 5,431 instruments and 134,765 articles, from 1950 to 2026.
+
+### New fields and filters
+
+- `jurisdiction` on every instrument, with a filter that takes a comma list such as `ae-du,ae-difc`.
+- `taxTopic` and `hasText` filters on `GET /gcc/instruments`.
+- `publisherDocType`, the publisher's own label for the document type.
+- `issuedOnHijri`, the Hijri issue date as printed.
+- `hostedUrl` on files and `hostedTextUrl` on texts, links to copies we host.
+- `official` on each text.
+- `treaty` on treaties, with `partner` and `signedOn`.
+- `basis` on each relation. See [Where relations come from](/api-guide/coverage/gcc#where-relations-come-from).
+
+### Search
+
+- `"sort": "newest"` and `"sort": "oldest"` order hits by the instrument's date.
+- With one country in the filter, its name is dropped from the ranking words, so `Saudi VAT law` with `sa` ranks like `VAT law`.
+
+### Resolve
+
+- A citation that fits several countries comes back `ambiguous`, with each country's match in `candidates`.
+- `Article 2 of the Value Added Tax Law` and other articles cited by a law's title resolve.
+- An executive regulation resolves to the Cabinet decision that issued it.
+- A tax treaty can be cited by its other state, such as `UAE-France tax treaty`.
+- A Saudi law held by both Saudi publishers resolves to the Bureau of Experts copy, with the other in `alsoIn`.
+
+### Fixed
+
+- A citation of a country with nothing loaded is free, and `note` explains why.
+- `GET /gcc/coverage` describes each source in words, such as "article text for 397, the publisher's files only for 4".
+
+See [GCC legislation coverage](/api-guide/coverage/gcc).
 
 </Update>
 
@@ -94,7 +120,7 @@ A credit is still $0.01. `GET /api-credits/pricing` returns the live price of ev
 
 ### Changed
 
-- Your plan's rate limits now apply to your whole account, not to each API key. Every key on the account spends the same per-minute, per-hour and per-day allowance.
+- Your plan's rate limits now apply to your whole account. Every key on the account spends the same per-minute, per-hour and per-day allowance.
 - If you split traffic across several keys to get more throughput, it now shares one allowance. Email us if your plan's limits are too low for your workload.
 - `X-RateLimit-Scope` has a new value, `account`, which is what API-key requests now return. `key` is returned only when the key's account could not be read.
 
@@ -115,7 +141,7 @@ See [Rate limiting](/errors/codes#rate-limiting).
 - A hit contains every word of the query, and `matched` is `all_words`. When no article contains every word, the search runs again for any word, `matched` is `any_word` and `note` says so.
 - Words in an article heading or the instrument name count toward a hit. Archived or repealed copies, guides and FAQs rank below the law in force.
 - A query that is a citation, such as `Article 55 of Federal Decree-Law No. (8) of 2017`, searches that instrument and returns the named article first, with the resolved citation in `citation`.
-- Each page holds `limit` hits. Copies of an article from other sources are shown once and no longer leave a page short.
+- Each page holds `limit` hits. Copies of an article from other sources are shown once.
 - A search scoped to the instrument its query cites is refunded when it finds nothing, like any filtered search.
 - In `GET /gcc/instruments`, a `q` that is a citation (`Federal Decree-Law No. 8 of 2017`, `8/2017`, `FDL 47/2022`) ranks that instrument first. Relevance is the default order when `q` is sent.
 
@@ -123,7 +149,7 @@ See [Rate limiting](/errors/codes#rate-limiting).
 
 - A law published by several sources resolves to one instrument, chosen in the order UAE Legislation, Federal Tax Authority, Ministry of Finance. The other copies are listed in `alsoIn`.
 - Federal Tax Authority decisions (`FTA Decision No. 7 of 2023`) and public clarifications by code (`VATP045`, `TAXP001`) resolve.
-- `Article -1`, `Article 99999` and a year where the number belongs come back `unparsed` instead of matching a wrong article.
+- `Article -1`, `Article 99999` and a year where the number belongs come back `unparsed`.
 
 ### Fixed
 
@@ -132,7 +158,7 @@ See [Rate limiting](/errors/codes#rate-limiting).
 - `expand=history` is refunded when the article has no earlier wordings.
 - An unknown GCC path returns a problem+json `404`, and a wrong method a `405` with `Allow`. An id containing `/` or `%2F` is a `422`.
 - A misspelled parameter name gets a "did you mean" hint.
-- Federal Tax Authority instruments carry the number printed first in their title, and `issuedOn` is the instrument's own date, not the date the website posted it.
+- Federal Tax Authority instruments carry the number printed first in their title, and `issuedOn` is the instrument's own date.
 - Arabic-only UAE Legislation records link to the Arabic page. Ministry of Finance treaties carry their Arabic names, and each file's language matches the file.
 - Article text read from PDFs no longer includes page numbers, running headers and footers, letterheads, address footers or footnote markers. The English and Arabic files of one Federal Tax Authority instrument are one record, and no page is served twice.
 

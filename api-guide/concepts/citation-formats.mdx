@@ -131,11 +131,11 @@ These optional fields appear on `GET` and `POST /us/statutes/resolve` only when 
 | absent | One section | Exactly that section | None | `42 U.S.C. § 1983` gives `USC_T42_C21_S1983` |
 | `container` | A chapter, series, article, part or amendment | The first section in force inside it (the first of all when none is) | `container` | `Mo. Code Regs. Ann. tit. 10, § 40-6` gives `STATE_MO_CSR_T10_D40_C6_S010`, a chapter of 12 sections |
 | `multiple` | Several sections in one citation | The first of them | `citedSections` | `42 U.S.C. §§ 1983-1985` gives `USC_T42_C21_S1983` |
-| `repaired` | A recognized miscite of a code name | The section the repair names | `repair` | `N.Y. Jud. Ct. Acts Law § 475` gives `STATE_NY_AJUD_A15_S475`, read as `N.Y. Judiciary Law § 475` |
+| `repaired` | A recognized miscite, or a unit we hold only inside a larger document | The section the repair names, or the whole document | `repair` | `N.Y. Jud. Ct. Acts Law § 475` gives `STATE_NY_AJUD_A15_S475`, read as `N.Y. Judiciary Law § 475` |
 | `register_reference` | A state register page, issue or filing | The register item, or a rule whose history cites it | `registerReference` | `36 Pa. Bull. 510` gives `SREGISTER_PA_V36_P510` |
 
 <Warning>
-  A flagged answer is the first of several sections, or a correction of what you wrote.
+  A flagged answer is the first of several sections, a correction of what you wrote, or a larger document that holds what you cited.
 </Warning>
 
 <AccordionGroup>
@@ -167,8 +167,12 @@ These optional fields appear on `GET` and `POST /us/statutes/resolve` only when 
   <Accordion title="multiple: several sections in one citation">
     `citedSections` lists the sections you named, as written. A range such as `1983-1985` is one entry.
   </Accordion>
-  <Accordion title="repaired: a recognized miscite of a code name">
-    `repair` has `kind` (only `code_name`), `cited` (the part we corrected), `interpretedAs`, and `alternatives` (other sections the code name could mean, often empty).
+  <Accordion title="repaired: a miscite we read through, or a unit inside a larger document">
+    `repair` has `kind`, `cited` (the part we corrected), `interpretedAs`, and `alternatives` (other sections the citation could mean, often empty).
+    `kind` is an open set of values, such as `code_name`, so do not treat it as a closed list. `interpretedAs` says in words what was read.
+
+    `kind: "inside_document"` means we hold the rule or section you cited only inside a larger document, such as a Code of Colorado Regulations file we do not split.
+    `section` is that whole document, not the text of the unit, and no `subsection` is echoed.
 
     Example for `N.Y. Jud. Ct. Acts Law § 475`:
 

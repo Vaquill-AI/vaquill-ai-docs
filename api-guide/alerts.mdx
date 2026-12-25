@@ -5,7 +5,8 @@ description: "Subscribe to a jurisdiction or corpus and get a webhook or email w
 
 Get told when a law you care about changes, without checking yourself.
 Pick a source, such as Washington state statutes or the federal regulations, and we send a webhook or an email when it changes.
-Every alert names the sections that changed, and for an amended section you can read the old and new text side by side.
+Every alert names the sections that changed.
+For an amended section you can read the old and new text side by side, where we captured the earlier text.
 
 ## What you can watch
 
@@ -135,7 +136,7 @@ A board can also carry `sources` and `agencies` arrays, which list the values a 
 Three fields tell you how to read a board's silence:
 
 - `lastRetrievedAt`: when we last checked the source. Read it with `cadence`.
-- `changeSignal`: `continuous` when the publisher revises the law as it changes. `edition_only` when the publisher issues periodic editions and we only detect a new edition arriving. On an `edition_only` board, silence does not mean the law is unchanged.
+- `changeSignal`: `continuous` when the publisher revises the law as it changes. `edition_only` when the publisher issues periodic editions and we only detect a new edition arriving. On an `edition_only` board, silence does not mean the law is unchanged. Colorado statutes (`state`, `co`) are one: the publisher issues one edition a year.
 - `publishesSourceChangedOn`: whether change events on the board can carry `sourceChangedOn`, the publisher's own date for the change. Where it is `false`, that field never appears, so do not wait for it. Where it is `true`, the date is still absent for some sections and for every `removed` section, and absent means unknown, so do not substitute `detectedAt`.
 
 </Accordion>
@@ -189,6 +190,8 @@ watch = resp.json()["data"]
 - `webhookUrl` must be a public address. Loopback, private, link-local and cloud metadata addresses are rejected.
 - **`corpusType`**: a value `GET /boards` returns. Send the board key (`state_regulation`) or the search-style token (`REGULATION` becomes `state_regulation`, `USC` becomes `usc`). Case does not matter. Any other value is a `422` that lists the allowed values. These cannot be watched: `constitution`, `executive_action`, `agency_action`, `cfr_annual`, `usc_annual`, `federal_rules_annual`, `federal_rules_proposed`, `us_treaty`, `state_register` and `federal_bill`. The `GET /boards` list is the authority, and a value it does not return is refused.
 - A missing `webhookUrl` (channel `webhook` or `both`) or `emailAddress` (channel `email` or `both`) is a `422` whose `errors[]` names the field. Other refusals about the request itself, such as an unsafe `webhookUrl`, a bad `emailAddress` or an unsupported `scope`, are a `400` with a `detail` sentence. A malformed body is checked before your alert count, so it is never answered with a `429`. `404` if the `corpusType` and `state` pair does not match a board. `409` if you already have a watch on the same board, channel and scope. Different scopes on the same board and channel are separate watches, so you can follow several parts at once.
+
+Each watch on a board carries that board's `changeSignal`, so check it when a watch stays quiet.
 
 `GET /watches` lists your watches. `limit` is 1 to 200 (default 100) and `offset` pages past it. The response carries `data.total` and `data.hasMore` (also in `meta.hasMore`), both exact, so you can tell 116 from 100 without a second request.
 `PATCH /watches/{watchId}` edits one or more of these fields without losing history: `isActive` (`false` pauses, `true` resumes), `webhookUrl`, `webhookSecret`, `emailAddress`, `webhookAuth` and `scope`.
@@ -427,6 +430,8 @@ Body:
 `changes` lists every changed section in the refresh, within the watch's scope.
 Each item carries the same `id` and `detectedAt` as `GET /watches/{watchId}/changes`, so you can pass `id` as `sinceId` or to the diff route.
 `changesOverflowCount` is kept for compatibility and is normally 0. `changeKind` is `added`, `amended`, or `removed`. `citation` and `title` are null for some corpora, so fall back to `actId`.
+`added` means our refresh saw the item for the first time. It is usually a new section, but it can also be an older one we had not held before, so read the section's own effective date.
+Colorado regulations are tracked one CCR rule series at a time (for example `10 CCR 2505-10`), so a change names the series, not the rule inside it.
 An event board adds `summary` and `url` to each item (see [Event boards](#event-boards)).
 
 The body carries two sets of counters over different populations.
@@ -728,7 +733,9 @@ if diff["hasBefore"] and diff["hasAfter"]:
 
 </Accordion>
 
-`hasDiff` (on the change) and `hasBefore` and `hasAfter` (on the diff) can be `false`. An `added` change has nothing to compare against, and `corpusType=cfr` never reports a diff. Every other corpus reports a diff for every `amended` change.
+`hasDiff` (on the change) and `hasBefore` and `hasAfter` (on the diff) can be `false`. An `added` change has nothing to compare against.
+An `amended` change has a diff only when we captured the earlier text, and some do not have one.
+Check `hasDiff` before you call the diff route.
 
 ## Event boards
 
