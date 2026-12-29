@@ -1,28 +1,29 @@
 ---
 title: "MCP Servers"
 sidebarTitle: "Overview"
-description: "Connect Vaquill AI's US legal corpus to Claude, Cursor, VS Code, Windsurf, and any other MCP client."
+description: "Connect Vaquill AI to Claude, ChatGPT, Gemini, Cursor and other AI assistants."
 keywords: ["mcp server legal", "claude legal mcp", "cursor legal research", "vs code legal research", "model context protocol legal"]
 ---
 
 import FreeCredits from '/snippets/free-credits.mdx';
 
-Connect Vaquill to the AI assistant you already use, and it can look up US statutes, regulations and case law, quote the official text, and check citations. Setup takes a few minutes. The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is the standard that lets an assistant call outside tools like this.
+Connect Vaquill AI to your AI assistant, and it can look up the law, quote the official text and check citations.
+The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is the standard that makes this work.
 
 ## Pick your assistant
 
 <CardGroup cols={2}>
   <Card title="Claude" href="/integrations/mcp/claude-connector">
-    Click Connect and sign in. No key needed. Works in claude.ai, Claude Desktop, Claude Code and Cowork. Also listed in the [Claude Connectors Directory](https://claude.ai/directory/vaquill-ai-primary-law).
+    Click Connect and sign in. Also listed in the [Claude Connectors Directory](https://claude.ai/directory/vaquill-ai-primary-law).
   </Card>
   <Card title="Claude Code plugin" href="/integrations/mcp/claude-plugin">
-    The same tools plus ten research commands and a US statute research skill.
+    Adds ten research commands and a US statute research skill.
   </Card>
   <Card title="ChatGPT and Codex" href="/integrations/mcp/chatgpt">
-    Add the server URL and sign in. No key needed.
+    Add the server address and sign in.
   </Card>
   <Card title="Harvey" href="/integrations/mcp/harvey">
-    In beta in Harvey's Connector Library. An admin enables it, and each user signs in.
+    In beta in Harvey's Connector Library.
   </Card>
   <Card title="Gemini Enterprise" href="/integrations/mcp/gemini">
     An admin adds the server once, and each user signs in.
@@ -31,7 +32,7 @@ Connect Vaquill to the AI assistant you already use, and it can look up US statu
     Install the plugin and sign in.
   </Card>
   <Card title="Cursor, VS Code, Windsurf" href="/integrations/mcp/vaquill">
-    Key-based setup for editors and any other MCP client.
+    Setup with an API key, for editors and any other MCP client.
   </Card>
 </CardGroup>
 
@@ -39,46 +40,21 @@ Connect Vaquill to the AI assistant you already use, and it can look up US statu
 
 ## Which server do I add?
 
-Vaquill runs four separate MCP servers. Add each one you need as its own connector.
+There are four servers.
+Add each one you need as its own connector.
 
-| What you need | Server URL | How to authenticate |
-| --- | --- | --- |
-| [US law, including case law](/integrations/mcp/vaquill#quickstart) | `https://mcp.vaquill.ai/mcp` | Sign in with a Vaquill account, or send `Authorization: Bearer vq_key_...` |
-| [India law and case law](/integrations/mcp/vaquill#india-server): Central and State Acts, court judgments, tribunal records | `https://in-mcp.vaquill.ai/mcp` | Sign in with a Vaquill account, or send an API key as a bearer token |
-| [India regulatory publications](/integrations/mcp/vaquill#regulatory-server): circulars, notifications and orders from regulators such as SEBI and RBI | `https://reg-mcp.vaquill.ai/mcp` | Sign in with a Vaquill account, or send an API key with the `reg:read` permission as a bearer token |
-| [Gulf (GCC) legislation](/integrations/mcp/vaquill#gcc-server): UAE federal laws, decree-laws and decisions in Arabic and English, tax law included | `https://gcc-mcp.vaquill.ai/mcp` | Sign in with a Vaquill account, or send an API key as a bearer token |
+| What you need | Server address |
+| --- | --- |
+| [US law, including case law](/integrations/mcp/vaquill#quickstart) | `https://mcp.vaquill.ai/mcp` |
+| [India law, court judgments and tribunal records](/integrations/mcp/vaquill#india-server) | `https://in-mcp.vaquill.ai/mcp` |
+| [India regulatory publications](/integrations/mcp/vaquill#regulatory-server), such as SEBI and RBI circulars | `https://reg-mcp.vaquill.ai/mcp` |
+| [Gulf (GCC) legislation](/integrations/mcp/vaquill#gcc-server), in Arabic and English | `https://gcc-mcp.vaquill.ai/mcp` |
 
-- You sign in once per server. The same API key and credit balance work on all of them.
-- Only the US server is listed in the Claude and ChatGPT directories and in Harvey's Connector Library. Add the other servers as a custom connector by URL, for example **Settings > Connectors > Add custom connector** on claude.ai.
-- Each server also accepts the key in the URL path, such as `https://in-mcp.vaquill.ai/s/vq_key_...`. On the US server that form still works but is deprecated, so send the key as a bearer header instead.
+- On every server, sign in with your Vaquill AI account or send an API key as a bearer token. The regulatory server needs a key with the `reg:read` permission.
+- You sign in once per server. One key and one credit balance work on all of them.
+- Only the US server is listed in the Claude and ChatGPT directories and in Harvey. Add the others as a custom connector by address.
 
-The rest of this page covers the US server.
-
-## What it covers
-
-Statutes, regulations, [case law](/api-guide/case-law) and the rest of the US corpus. See [API Coverage](/api-guide/coverage) for the current matrix.
-
-Use it to search the law, resolve a citation, get source text for an answer, or read a section as of a past date.
-
-## Supported clients
-
-It works with any MCP client. Tested with:
-
-- Claude Desktop
-- Claude Code
-- Claude.ai web (remote MCP support)
-- Cursor
-- VS Code (GitHub Copilot)
-- Windsurf
-- ChatGPT Desktop
-- Harvey
-- Continue
-- Any HTTP-MCP or stdio-MCP client
-
-## Hosted or self-hosted
-
-The hosted server is at `https://mcp.vaquill.ai/mcp`. It uses OAuth or a Bearer key (`Authorization: Bearer vq_key_...`). Paste the URL into your client and the tools appear.
-To self-host, run `uvx vaquill-mcp`. That gives you control over rate limits, audit logging and network egress.
+To run the server yourself, see [Self-hosting](/integrations/mcp/vaquill#self-hosting).
 
 ## Next steps
 
@@ -86,10 +62,10 @@ To self-host, run `uvx vaquill-mcp`. That gives you control over rate limits, au
   <Card title="Claude connector" href="/integrations/mcp/claude-connector">
     Click Connect and sign in
   </Card>
-  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
-    Key options, every tool and self-hosting
+  <Card title="Vaquill AI MCP" href="/integrations/mcp/vaquill">
+    API key setup and every tool
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
-    The full credit and key model
+    Credits and keys
   </Card>
 </CardGroup>

@@ -1,77 +1,28 @@
 ---
 title: "Java SDK"
-description: "The Vaquill Java client for the US Data API: quickstart, errors, retries, spend guard, pagination and webhooks"
+description: "The Vaquill AI Java client for the US Data API: first call, paging, errors, spend limits and webhooks"
 tag: "Preview"
 ---
 
-import RetryRules from '/snippets/retry-rules.mdx';
-import IdempotencyKeys from '/snippets/idempotency-keys.mdx';
-import ChargedCallRule from '/snippets/charged-call-rule.mdx';
-
 {/* Every sample on this page is copied from java/README.md of vaquill-sdks. */}
 
-This page is for developers who want to call Vaquill from Java. At the end you will have made a first call and know how errors, retries, spend limits and paging work.
+Use Vaquill AI from Java to search statutes, check citations, read [session laws](/api-guide/session-laws) and follow changes.
 
-The Java client covers the statutes, [session law](/api-guide/session-laws), watch, board, credit and pricing operations of the US Data API and behaves like the [Python SDK](/api-guide/sdks/python).
-It needs Java 11 or newer.
-Every call has a blocking form, a `...WithResponse` form (status, headers, request id, credits) and a `...Async` form.
-For shared options and the operations without a method yet, see the [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits).
-
-<Warning>
-  Preview. Not yet published to Maven Central, so build from source until the first release.
-</Warning>
+<Note>
+  Preview: not yet published to Maven Central, so build from source.
+</Note>
 
 ## Install
 
-Check out the [repository](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/java), change into `java/` and run the build and tests.
+You need Java 11 or later.
+Check out [`java/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/java) from the repository and build it.
 
 ```bash
 mvn verify
 ```
 
-<Accordion title="After release: Maven and Gradle coordinates">
-  These are the intended coordinates. They do not resolve today.
-
-  Maven:
-
-  ```xml
-  <dependency>
-    <groupId>ai.vaquill</groupId>
-    <artifactId>vaquill-sdk</artifactId>
-    <version>0.1.0</version>
-  </dependency>
-  ```
-
-  Gradle (Kotlin DSL):
-
-  ```kotlin
-  dependencies {
-      implementation("ai.vaquill:vaquill-sdk:0.1.0")
-  }
-  ```
-
-  Gradle (Groovy):
-
-  ```groovy
-  dependencies {
-      implementation 'ai.vaquill:vaquill-sdk:0.1.0'
-  }
-  ```
-</Accordion>
-
-Source: [`Vaquill-AI/vaquill-sdks`, `java/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/java) on GitHub.
-
-## Authenticate
-
-Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. Keys start with `vq_key_`.
-Set it as an environment variable. The client reads it, and requests go to `https://api.vaquill.ai/api/v1`.
-
-```bash
-export VAQUILL_API_KEY="vq_key_..."
-```
-
-The client also accepts the key as an option in code. See the options below.
-See [Authentication](/api-guide/authentication) for key handling.
+After release, the coordinates will be `ai.vaquill:vaquill-sdk:0.1.0`.
+The client reads your [API key](/api-guide/authentication) from `VAQUILL_API_KEY`, or takes `apiKey(String)` on the builder.
 
 ## First call
 
@@ -85,49 +36,49 @@ try (Vaquill client = Vaquill.builder().build()) {   // reads VAQUILL_API_KEY
 }
 ```
 
-Resources: `client.statutes()`, `client.sessionLaws()`, `client.watches()`, `client.boards()`, `client.credits()`, `client.pricing()`.
-Request bodies are built with `Model.builder()`, and optional query parameters with `...Params.builder()`.
-Responses are plain models. Unknown members are kept in `getAdditionalProperties()`.
+Resources are `statutes()`, `sessionLaws()`, `watches()`, `boards()`, `credits()` and `pricing()`.
+Build request bodies with `Model.builder()` and query options with `...Params.builder()`.
+Every call also has an `...Async` form and a `...WithResponse` form (status, request ID, credits).
 
-### Client options
-
-| Builder method | Meaning |
-| --- | --- |
-| `apiKey(String)` | Defaults to the `VAQUILL_API_KEY` environment variable. Must start with `vq_key_`. |
-| `baseUrl(String)` | Defaults to `VAQUILL_BASE_URL`, then `https://api.vaquill.ai`. |
-| `timeout(Duration)` | Per-request timeout. `Duration.ZERO` disables it. |
-| `maxRetries(int)` | Default 2. |
-| `httpClient(HttpClient)` | Bring your own client (proxy, TLS, executor). |
-| `defaultHeader(name, value)` / `defaultHeaders(Map)` | Merged case-insensitively into every request. |
-| `idempotencyKeys(boolean)` | Auto-generate keys for charged POSTs (default on). |
-| `maxCredits(double)` | Spend guard, see below. |
-| `logger(VaquillLogger)` | `VaquillLogger.system()` logs through `System.Logger`. The API key is redacted. |
-
-Per call, pass `RequestOptions` as the last argument: `timeout`, `maxRetries`, `idempotencyKey` and extra `header`s.
-`client.toBuilder()` derives a client that shares the same spend guard.
-
-### Response metadata
+## Page through results
 
 ```java
-Response<StatuteCountResponse> r = client.statutes().countWithResponse(request);
-r.getData();              // the model
-r.getStatusCode();
-r.getRequestId();
-r.getCreditsConsumed();
-r.isIdempotentReplayed(); // the server replayed a stored answer, nothing was charged
-r.getRateLimit();
+for (StatuteResult hit : client.statutes().iterSearch(request).maxItems(200)) {
+    System.out.println(hit.getActId());
+}
+
+List<StatuteResult> all = client.statutes().iterSearch(request).maxPages(5).toList();
+client.statutes().iterSearch(request).stream().limit(20).forEach(System.out::println);
+client.statutes().iterSearch(request).toListAsync();
 ```
 
-### Async
+<Warning>
+  Charged pages spend [credits](/api-guide/sdks/overview#which-calls-cost-credits).
+  Set `maxPages` or `maxItems`.
+</Warning>
+
+Set limits before you start iterating, and use `isTruncated()` to see whether one stopped the walk.
+A paginator is single use and not thread safe.
+
+## Errors
 
 ```java
-CompletableFuture<StatuteCountResponse> f = client.statutes().countAsync(request);
+try {
+    client.statutes().search(req);
+} catch (InsufficientCreditsException e) {
+    // top up
+} catch (RateLimitException e) {
+    Thread.sleep((long) (e.getRetryAfterSeconds() * 1000));
+} catch (ApiStatusException e) {
+    log.error("failed {} request {}", e.getStatusCode(), e.getRequestId());
+}
 ```
 
-Async calls use the same retries and spend guard as blocking calls.
-
-## Errors and retries
 Every failure is an unchecked `VaquillException`.
+Charged calls get an [idempotency key](/api-guide/sdks/overview#idempotency) automatically, or you can set `idempotencyKey` in `RequestOptions`.
+See [retry rules](/api-guide/sdks/overview#retries-and-timeouts) and [error codes](/errors/codes).
+
+<Accordion title="All exceptions">
 
 ```
 VaquillException
@@ -149,89 +100,54 @@ VaquillException
     InternalServerException (5xx)
 ```
 
-`IdempotencyConflict` is an interface implemented by the three idempotency exceptions.
-The 422 message lists the first rejected fields, for example `body: Field required`.
-A 2xx whose body is not the documented JSON raises `ResponseParseException`.
-
-```java
-try {
-    client.statutes().search(req);
-} catch (InsufficientCreditsException e) {
-    // top up
-} catch (RateLimitException e) {
-    Thread.sleep((long) (e.getRetryAfterSeconds() * 1000));
-} catch (ApiStatusException e) {
-    log.error("failed {} request {}", e.getStatusCode(), e.getRequestId());
-}
-```
-
-### Retries and idempotency
-
-<RetryRules />
-
-Java specifics:
-
-- 501 is not retried.
-- Connect failures are always retried. Any other transport error is retried only for GET and HEAD, or when the request carries an Idempotency-Key.
-- A 5xx on a charged call is not retried without a key.
-
-<ChargedCallRule />
-
-<IdempotencyKeys />
-
-The SDK generates a key for every charged POST unless you pass your own with `RequestOptions.builder().idempotencyKey("...")`.
-A key must be 16 to 255 visible ASCII characters.
-`Response.isIdempotentReplayed()` is true when the server answered from a stored result. A replay is not counted against the spend guard.
-
-## Pagination
-
-Every paginated endpoint has an `iter...` method returning a `Paginator<T>`.
-
-```java
-for (StatuteResult hit : client.statutes().iterSearch(request).maxItems(200)) {
-    System.out.println(hit.getActId());
-}
-
-List<StatuteResult> all = client.statutes().iterSearch(request).maxPages(5).toList();
-client.statutes().iterSearch(request).stream().limit(20).forEach(System.out::println);
-client.statutes().iterSearch(request).toListAsync();
-```
-
-<Warning>
-  Charged pages spend [credits](/api-guide/authentication) and count against the spend guard like any other call. Set `maxPages` or `maxItems`.
-</Warning>
-
-- `maxPages(n)` and `maxItems(n)` must be set before iteration starts. `isTruncated()` is true when a limit stopped the walk.
-- `isStuck()` is true when the server repeated a cursor or offset. Iteration then stops.
-- `pages()` iterates page by page.
-- A paginator is single use and not thread safe.
-
-Available: `statutes().iterSearch / iterDivisions / iterSectionChanges`, `sessionLaws().iterSearch / iterList / iterChanges / iterBody`, `watches().iterList / iterChanges`, `boards().iterList`.
-
-Batch helpers split large inputs, de-duplicate in order and suffix the [idempotency](/errors/codes) key per chunk (`key-1`, `key-2`).
-
-| Helper | Chunk size |
-| --- | --- |
-| `statutes().resolveBatchAll(citations)` | 500 |
-| `statutes().getSectionsAll(actIds)` | 50 |
-| `sessionLaws().getBatchAll(ids)` | 200 |
-
-An empty input sends nothing. Each helper has an `...Async` form.
+</Accordion>
 
 ## Reference
 
-### Spend guard
+<AccordionGroup>
+
+<Accordion title="Client options">
+
+| Builder method | Meaning |
+| --- | --- |
+| `apiKey(String)` | Defaults to `VAQUILL_API_KEY` |
+| `baseUrl(String)` | Defaults to `VAQUILL_BASE_URL`, then `https://api.vaquill.ai` |
+| `timeout(Duration)` | Per request. `Duration.ZERO` disables it |
+| `maxRetries(int)` | Default 2 |
+| `httpClient(HttpClient)` | Your own client (proxy, TLS, executor) |
+| `defaultHeader(name, value)` / `defaultHeaders(Map)` | Added to every request |
+| `idempotencyKeys(boolean)` | Automatic keys for charged POSTs (default on) |
+| `maxCredits(double)` | Spend guard |
+| `logger(VaquillLogger)` | `VaquillLogger.system()` logs through `System.Logger` |
+
+Per call, pass `RequestOptions` as the last argument: `timeout`, `maxRetries`, `idempotencyKey` and extra `header`s.
+
+</Accordion>
+
+<Accordion title="Example: cap your spend">
 
 ```java
 Vaquill client = Vaquill.builder().maxCredits(50).build();
 ```
 
-When the total has reached the cap, the next charged call raises `SpendGuardExceededException` and is never sent.
-`client.getCreditsSpent()` returns the total. Free endpoints are never blocked. See [the spend guard](/api-guide/sdks/overview#spend-guard).
+At the cap, the next charged call raises `SpendGuardExceededException` and is never sent.
+`client.getCreditsSpent()` returns the total.
 
-### Webhooks
+</Accordion>
 
-Deliveries use Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
+<Accordion title="Batch helpers">
+
+Batch helpers split large inputs and remove duplicates.
+
+| Helper | Items per request |
+| --- | --- |
+| `statutes().resolveBatchAll(citations)` | 500 |
+| `statutes().getSectionsAll(actIds)` | 50 |
+| `sessionLaws().getBatchAll(ids)` | 200 |
+
+</Accordion>
+
+<Accordion title="Example: verify a webhook">
 
 ```java
 WebhookEvent event = Webhooks.unwrap(rawBody, headers, System.getenv("VAQUILL_WEBHOOK_SECRET"));
@@ -239,16 +155,14 @@ System.out.println(event.getEvent());
 ```
 
 - Pass the raw request body, not re-serialised JSON.
-- `headers` is any `Map<String, ?>`. Names are matched case-insensitively and values may be a string or a list.
-- The secret is the `whsec_` base64 form or a plain string. An empty secret, or invalid base64 after `whsec_`, throws `IllegalArgumentException`.
-- Tolerance is 300 seconds. Use the longer overloads for another tolerance, several secrets (rotation) or the legacy `X-Vaquill-Signature` scheme (off by default, no replay protection).
-- `WebhookVerificationException` means do not trust the delivery. `WebhookPayloadException` means the signature was valid but the body is not an event.
+- Tolerance is 300 seconds. Longer overloads take another tolerance or several secrets for rotation.
+- The legacy `X-Vaquill-Signature` scheme is off by default, because it has no replay protection.
 
 See [Alerts](/api-guide/alerts) for the payload and delivery behavior.
 
-### Versioning
+</Accordion>
 
-The SDK follows semantic versioning, and the first release is planned as `0.1.0`.
+</AccordionGroup>
 
 ## Next steps
 
@@ -257,10 +171,7 @@ The SDK follows semantic versioning, and the first release is planned as `0.1.0`
     The coroutine client for the same JVM
   </Card>
   <Card title="SDKs overview" icon="book" href="/api-guide/sdks/overview">
-    Options, credit rules and spend guard shared by every client
-  </Card>
-  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
-    The reference client, published on PyPI
+    Credit rules, retries and errors
   </Card>
   <Card title="Alerts" icon="bell" href="/api-guide/alerts">
     Verify webhook deliveries in your handler

@@ -3,30 +3,26 @@ title: "Monitor corpus coverage and changes"
 description: "Poll changedSince for sections that moved since your last sync, and diff coverage snapshots to catch a new corpus in a jurisdiction"
 ---
 
-import FreeRateLimited from '/snippets/free-rate-limited.mdx';
-
 ## What you will build
 
-You will build a job that tells you when the law you rely on changes, and when a state or agency gains coverage. A compliance team gets a short list of what moved since the last run.
+A job that lists which sections changed since your last run, and spots when a state gains a new source of law.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- Python 3 with `requests`, and somewhere to store the date of your last run.
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)) and Python 3 with `requests`.
 
 | Question | Use |
 |---|---|
-| Did any section I care about change since my last run? | `changedSince` on `POST /us/statutes/search` |
-| Did a jurisdiction gain a whole new corpus? | Snapshot and diff `GET /us/statutes/coverage` |
-| Tell me the moment one specific section changes | [Law Change Alerts](/api-guide/alerts), webhook or email, no polling |
+| What changed since my last run? | `changedSince` on `POST /us/statutes/search` |
+| Did a state gain a new source? | Compare `GET /us/statutes/coverage` over time |
+| Tell me when a specific section changes, without code | [Law change alerts](/api-guide/alerts) by email or webhook |
 
 <Steps>
 
-<Step title="Find sections that changed since your last run">
-
-`changedSince` takes a `YYYY-MM-DD` date and limits a search to sections that changed since then.
+<Step title="Find sections that changed">
 
 <CodeGroup>
+
 ```bash cURL
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
@@ -35,11 +31,13 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
 ```
 
 ```python Python
+import os
+
 import requests
 
 BASE_URL = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {
-    "Authorization": "Bearer $VAQUILL_API_KEY",
+    "Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}",
     "Content-Type": "application/json",
 }
 
@@ -52,41 +50,32 @@ def changed_since(query: str, since: str, **scope) -> list[dict]:
             "query": query,
             "changedSince": since,
             "limit": 50,
-            # Ask for only what your sync writes back (see Best practices);
             # actId and citation always come back.
             "fields": ["title", "state", "lastAmendedDate", "actStatus"],
             **scope,
         },
     )
     if resp.status_code == 422:
-        # The window matched too many sections to answer safely. Narrow it.
-        # The error body names the cause; see Errors for the 422 shape.
+        # The window matched too many sections. Narrow it.
         raise RuntimeError(resp.json())
     resp.raise_for_status()
     return resp.json()["results"]
 ```
+
 </CodeGroup>
 
-Read a hit's history with `GET /us/statutes/section/{actId}/changes` to see what moved.
+<Warning>
+  `changedSince` dates show when Vaquill AI saw a change, not when it took effect. An empty result does not prove nothing was amended.
+</Warning>
 
-A `422` means the window is too broad. Use a later date, [`corpusType`](/api-guide/concepts/corpus-types) or `state` (see [Errors](/errors/codes)).
+- A window that is too broad returns `422`. Use a later date, [`corpusType`](/api-guide/concepts/corpus-types) or `state`.
+- Each search is charged, even when it returns nothing.
+- Ranked search stops at 120 results. [Boolean mode](/api-guide/concepts/boolean-search) pages further.
+- To see what moved, call `GET /us/statutes/section/{actId}/changes`.
 
-<Accordion title="How changedSince behaves">
+</Step>
 
-- **Dates are when we saw the change.** They are an upper bound on when it took effect, not an effective date.
-- **An empty result means no captured change in the window.** It does not prove nothing was amended.
-- **A window that is too broad returns `422` instead of partial results.** Narrow it with `corpusType` and `state`.
-- **A search still needs a `query`.** Run one search per topic you track.
-
-In ranked modes `limit` caps at 50 and `offset` at 70, so the deepest result is 120.
-Boolean mode (`matchType: "boolean"`) pages to the end of the matches, with `offset` up to 10,000.
-See [Search](/api-guide/concepts/search).
-
-An empty window is charged like any other search. Read `creditsConsumed`.
-
-</Accordion>
-
-### A nightly job
+<Step title="Run it every night">
 
 ```python Python
 from datetime import date, timedelta
@@ -114,20 +103,18 @@ if __name__ == "__main__":
 
 </Step>
 
-<Step title="Detect a jurisdiction gaining a new corpus">
+<Step title="Detect new coverage">
 
-`changedSince` cannot show that a state you do not yet query has gained regulations.
-To catch that, snapshot `GET /us/statutes/coverage` on a schedule and diff the snapshots.
-<FreeRateLimited /> Daily or weekly is enough.
-
-<Accordion title="Snapshot and diff code">
-
-The response is `{ "data": {...}, "meta": {...} }`.
-Inside `data` are a `corpusTypes` legend and a `jurisdictions` array. Each jurisdiction has a `corpora` object that maps a corpusType token to its section count (the same count [Coverage](/api-guide/coverage) shows).
-
-**1. Fetch and flatten the coverage matrix**
+`changedSince` cannot show that a source you never queried now exists.
+Compare the free coverage matrix daily or weekly.
 
 ```python Python
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+SNAPSHOT_DIR = Path("coverage_snapshots")
+
 def fetch_coverage() -> dict:
     resp = requests.get(
         f"{BASE_URL}/statutes/coverage",
@@ -143,18 +130,6 @@ def to_snapshot(coverage_data: dict) -> dict:
         for j in coverage_data["jurisdictions"]
         if j["hasData"]
     }
-```
-
-**2. Save and diff**
-
-Save each snapshot as JSON. Compare two snapshots for a new jurisdiction, a new corpus, or a corpus whose count grew.
-
-```python Python
-import json
-from datetime import datetime, timezone
-from pathlib import Path
-
-SNAPSHOT_DIR = Path("coverage_snapshots")
 
 def save_snapshot(snapshot: dict) -> Path:
     SNAPSHOT_DIR.mkdir(exist_ok=True)
@@ -183,22 +158,16 @@ def diff_snapshots(old: dict, new: dict) -> list[str]:
                     f"({prev[token]} -> {count})"
                 )
     return changes
+
+previous = load_latest_snapshot()
+current = to_snapshot(fetch_coverage())
+if previous:
+    for change in diff_snapshots(previous, current):
+        print(change)
+save_snapshot(current)
 ```
 
-Example output when a state gained regulations (counts are placeholders):
-
-```text
-2 coverage change(s) detected:
-  - va: new corpus REGULATION (20000 sections)
-  - tx: STATE grew by 2000 (120000 -> 122000)
-```
-
-</Accordion>
-
-<Warning>
-  A growing count shows the corpus got bigger, not which sections moved.
-  Use `changedSince` to find what changed.
-</Warning>
+A growing count does not say which sections changed. Use `changedSince` for that.
 
 </Step>
 
@@ -208,12 +177,12 @@ Example output when a state gained regulations (counts are placeholders):
 
 <CardGroup cols={2}>
   <Card title="Law change alerts" href="/api-guide/alerts">
-    Section-level change notifications by webhook or email, no polling
+    Change notices without polling
   </Card>
-  <Card title="Coverage matrix" href="/api-guide/coverage">
-    The jurisdiction and corpus matrix in plain words
+  <Card title="Coverage" href="/api-guide/coverage">
+    Jurisdictions and sources in plain words
   </Card>
   <Card title="Enrich a citation database" href="/api-guide/recipes/citation-enrichment">
-    Attach canonical citations, excerpts and source links to a batch of rows
+    Attach citations and source links to your rows
   </Card>
 </CardGroup>

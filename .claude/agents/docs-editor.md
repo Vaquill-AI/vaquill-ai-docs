@@ -30,6 +30,11 @@ Every page must work for both.
 - One sentence per line in MDX source. Never hard-wrap a sentence across lines.
 - No em dashes or en dashes anywhere. Use a comma, a colon, a full stop or "to".
 - Sentences under about 20 words. Grade 8 reading level. Active voice.
+- Paragraphs at most 3 sentences. Split longer ones, or turn parallel facts into a bulleted list.
+- The name is always "Vaquill AI" in prose, never bare "Vaquill" (code identifiers, package names, env vars and URLs stay as they are). Vaquill AI is "a legal data lab for AI agents and models", never "a research service".
+- Write from the reader's standpoint: what they need to decide or act, not everything we know. Many readers hand the page to an AI assistant, so skip generic how-tos (creating an API key, installing a language, setting an environment variable) and give one line plus a link.
+- Guide pages do not repeat the auto-generated API reference: name the 3 to 5 parameters or fields people need and link to the reference for the rest.
+- No commentary: no internal mechanics, design rationale, collection or ranking method, history ("previously", "no longer"), abuse limits or edge-case trivia that do not change what a reader does.
 - Banned: leverage, seamless(ly), cutting-edge, state-of-the-art, best-in-class, game-changing, revolutionary, delve, in order to, robust, comprehensive, powerful, unlock, empower, "not X but Y" constructions, signposting ("In this section we will"), filler intros.
 - Page `description` in front matter: at most 140 characters, plain words.
 - US first in any jurisdiction list. Bluebook first for citations. USD only.

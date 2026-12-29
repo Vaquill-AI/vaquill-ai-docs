@@ -18,7 +18,7 @@ A matter is one case, order sheet or ruling as a forum published it.
 - Search by party name, case title or case number.
 - Search inside the text of documents, where we have read them.
 - Browse a forum by bench, year or member.
-- Read a matter and its orders, and download its document where we hold one.
+- Read a matter and its orders, and download documents we hold.
 
 ## Forums and how much we hold
 
@@ -49,18 +49,17 @@ A record is a judgment, an order, an order sheet or a case listing.
 
 {/* END generated:forums */}
 
-Four of the 15 forums are not tribunals: the CCI is a regulator, the IBBI a board, RERA an authority and the GST AAR an advance-ruling body.
+Not all are tribunals: the CCI is a regulator, the IBBI a board, RERA an authority and the GST AAR an advance-ruling body.
 
 ## Not covered yet
 
-- Searchable text for every document. Text search coverage is partial.
-- A document for every matter. NCLT and DRT in particular hold documents for only some matters.
+- Searchable text for every document.
+- A document for every matter. NCLT and DRT hold documents for only some.
 - Order lists for most forums. Only CAT, DRT and NCLT keep one.
 
 ## How fresh is it
 
-The free forum list returns each forum's counts and when they were counted.
-Show users what it returns rather than what this page says.
+The free forum list shows each forum's current counts and their date.
 
 ## Use it without code
 
@@ -68,61 +67,38 @@ Connect it to your AI assistant and ask in plain English: see the [India server]
 
 ## What it costs
 
-Listing the forums and benches is free.
-Browsing and search are each charged per page, whether a search covers metadata or text.
-A matter, a document file or a document's text is charged per call.
-The console shows each endpoint's price, and [Authentication](/api-guide/authentication) explains credits.
+Listing forums and benches is free.
+Browsing and search are charged per page.
+
+A matter, a file or a document's text is charged per call.
+The console shows each price, and [Authentication](/api-guide/authentication) explains credits.
 
 ## For developers
 
-The base URL is `https://api.vaquill.ai/api/v1`.
-Every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and the scope `cases:read`.
-Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
+The base URL is `https://api.vaquill.ai/api/v1`, with `Authorization: Bearer vq_key_...` and the scope `cases:read`.
+The India API reference tab lists every parameter and field ([OpenAPI document](https://api.vaquill.ai/in/openapi.json)).
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /in/tribunals/forums` | The forums, with counts and document availability. Free. |
-| `GET /in/tribunals/forums/{tribunal}/benches` | A forum's bench values, with counts. Free. |
+| `GET /in/tribunals/forums` | The forums, with counts. Free. |
+| `GET /in/tribunals/forums/{tribunal}/benches` | A forum's bench values. Free. |
 | `GET /in/tribunals/matters` | Browse without `q`, search with it. Browse, search and text search are priced separately. |
-| `GET /in/tribunals/matters/{tribunal}/{matterId}` | One matter, with its full order list. |
+| `GET /in/tribunals/matters/{tribunal}/{matterId}` | One matter, with its order list. |
 | `GET /in/tribunals/matters/{tribunal}/{matterId}/file` | The matter's PDF, an order's PDF, or document text. |
 
-A matter is the pair of a forum `code` and a `matterId`.
-Never use `matterId` alone, and never work out the forum from its prefix.
+Identify a matter by forum `code` plus `matterId`, never by `matterId` alone.
 
 ### Browse and search
 
-Both take `tribunal`, `year`, `decidedFrom`, `decidedTo`, `isJudgment`, `bench`, `judge` and `party`.
-Without `q`, results are newest first (`sort=oldest` reverses), and `caseNumber` finds an exact number within one `tribunal`.
-With `q`, `scope` chooses what to search:
+With `q`, `scope` chooses what is searched: `metadata` (default: titles, parties, case number), `text` or `all`.
+A text search reports how much it covered in `textCoverage`.
+Words match whole, in any order, and quotes keep them together.
 
-| `scope` | Searches |
-| --- | --- |
-| `metadata` (default) | Title, petitioner, respondent, case number. |
-| `text` | Document text, with snippets and page numbers. |
-| `all` | Both. |
-
-Words match whole, in any order. Quote words to keep them together.
-Every search reports `searchScope` and `searchedFields`, and a text search reports `textCoverage`.
-Parameters that do not fit the call, such as `scope` without `q`, are refused and not charged.
+- Copy `bench` from the benches list.
+- `caseNumber` is exact and needs `tribunal`. CAT writes `O.A./796/2024`, so `OA/796/2024` matches nothing.
+- `isJudgment: false` means an order sheet in CAT, and a listing with no document in NCLT.
 
 <AccordionGroup>
-<Accordion title="Example: list the forums">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/in/tribunals/forums" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
-<Accordion title="Example: list the NCLT benches">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/in/tribunals/forums/nclt/benches" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
 <Accordion title="Example: browse CAT matters from 2024">
 
 ```bash
@@ -142,24 +118,11 @@ curl -G "https://api.vaquill.ai/api/v1/in/tribunals/matters" \
 ```
 
 </Accordion>
-<Accordion title="Filter and field details">
-
-- `bench` is matched exactly, such as `nclt_ahmedabad`. Copy it from the benches list.
-- `caseNumber` is exact too. CAT writes `O.A./796/2024`, and `OA/796/2024` matches nothing.
-- `isJudgment: false` means an order sheet in CAT, and a case listing with no document in NCLT.
-- `docType` is not a filter.
-- A row's `links` holds `self`, and `file` when a document is held.
-- Text search also takes `kind`, `dateFrom`, `dateTo`, `stemming` and `snippets`.
-- `limit` is 1 to 100. It defaults to 25 when browsing and 10 when searching.
-
-</Accordion>
 </AccordionGroup>
 
 ### Read a matter and its orders
 
-The record comes back under `matter`. It adds `sourceUrl`, `filedOn`, `textDocuments`, `forumAttributes` and the `orders` block.
-It is the authority on `decisionDate`.
-Read `matter.orders.status` before the list:
+Read `matter.orders.status` before the list.
 
 | `status` | Meaning |
 |---|---|
@@ -167,10 +130,8 @@ Read `matter.orders.status` before the list:
 | `not_applicable` | This forum publishes no order list. Do not retry. |
 | `unjoinable` | Whether orders exist is unknown. Never report "no orders". |
 
-Orders are newest first. `truncated` says the list was cut.
-Each order carries an `index` and `hasFile`.
+Orders are newest first, and `truncated` says the list was cut.
 
-<AccordionGroup>
 <Accordion title="Example: read one matter">
 
 ```bash
@@ -179,32 +140,11 @@ curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA79620
 ```
 
 </Accordion>
-<Accordion title="Example: the orders block of a matter">
-
-```json
-{
-  "matter": {
-    "orders": {
-      "status": "listed",
-      "orders": [
-        { "index": 0, "orderDate": "2024-07-18", "dateQuality": "exact", "orderType": "Original Application", "hasFile": true }
-      ],
-      "truncated": false
-    }
-  }
-}
-```
-
-</Accordion>
-</AccordionGroup>
 
 ### Get a document or its text
 
-With no parameters, `/file` returns the matter's PDF.
-Add `order={index}` for one order's PDF.
-Add `format=text` for a document's text as JSON, choosing it with `ref` from `textDocuments` (default `main`).
-The text comes back under `document`.
-Page through text with `pageFrom` and `pageTo`: one call returns at most 50 pages or 200,000 characters.
+`/file` returns the matter's PDF, and `order={index}` returns one order's PDF.
+`format=text` returns text, up to 50 pages per call. Page with `pageFrom` and `pageTo`.
 Check `hasFile` first. A missing document does not mean the matter is missing.
 
 <AccordionGroup>
@@ -214,15 +154,6 @@ Check `hasFile` first. A missing document does not mean the matter is missing.
 curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA7962024_5dd99505/file" \
   -H "Authorization: Bearer vq_key_..." \
   -L -o matter.pdf
-```
-
-</Accordion>
-<Accordion title="Example: download one order's PDF">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA7962024_5dd99505/file?order=0" \
-  -H "Authorization: Bearer vq_key_..." \
-  -L -o order.pdf
 ```
 
 </Accordion>
@@ -238,33 +169,21 @@ curl "https://api.vaquill.ai/api/v1/in/tribunals/matters/cat_cis/CAT_CIS_OA79620
 
 ### Dates
 
-`decisionDate` is withheld rather than guessed. Read `dateQuality` first.
-
-| `dateQuality` | Meaning |
-|---|---|
-| `exact` | A real decision date. |
-| `filing_only` | Only a filing date is held. `filedOn` on the matter carries it. |
-| `implausible` | The stored value cannot be right. |
-| `missing` | The forum records no date. |
-
+Treat `decisionDate` as a decision date only when `dateQuality` is `exact`.
+`filing_only` means only a filing date is held (`filedOn`).
 In NCLT, a list row and the matter record can disagree. Trust the matter record.
-Do not sort on `scrapedAt`: it is when we collected the record.
 
 ### Paging
 
-Matter lists page with a [cursor](/api-guide/pagination).
-Lists return `results` with `limit`, `hasMore` and `nextCursor`.
-Send `nextCursor` back as `cursor`, unchanged, while `hasMore` is `true`.
-A cursor belongs to one query, and matter lists do not count a `total`.
+Send `nextCursor` back as `cursor`, unchanged, while `hasMore` is `true` ([Pagination](/api-guide/pagination)).
+There is no `total`.
 
 ### Errors
 
+Bad parameters, unknown forums and stale cursors are not charged.
+
 | Status | Code | Meaning |
 |---|---|---|
-| 400 | `unknown_tribunal` | Not a `code` from the forum list. Not charged. |
-| 400 | `invalid_query` | Values are malformed or contradict each other. Not charged. |
-| 400 | `invalid_cursor` | The cursor belongs to another query. Not charged. |
-| 422 | `validation_error` | A parameter is unknown or out of bounds. Not charged. |
 | 404 | `matter_not_found` | No such matter in that forum. Refunded. |
 | 404 | `matter_file_unavailable` | The matter exists, but no document is held. Refunded. |
 | 404 | `order_not_found` | No order at that index. Refunded. |
@@ -275,7 +194,6 @@ Every other code is on [Errors and rate limits](/errors/codes).
 
 ### Known limits
 
-- `caseNumber` is `null` on some matters, mostly DRT.
 - On NGT, the archived document can be older than the order `sourceUrl` names.
 - An order's `index` is its position in the list, so a new order shifts it.
 
@@ -289,6 +207,6 @@ Every other code is on [Errors and rate limits](/errors/codes).
     Circulars and orders from regulators.
   </Card>
   <Card title="Legal translation" href="/api-guide/translation">
-    Translate orders into the 22 Eighth Schedule languages.
+    Translate orders into other Indian languages.
   </Card>
 </CardGroup>

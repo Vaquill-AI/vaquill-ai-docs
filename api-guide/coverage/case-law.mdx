@@ -3,8 +3,8 @@ title: "Case law coverage"
 description: "US case law totals, the courts covered with their court codes, the citation formats accepted, and what is not held yet"
 ---
 
-We hold decisions from federal, state, territorial, tribal and military courts, plus agencies, boards and attorneys general.
-You can search them by words, look up a case by its citation, and follow which cases cite which (see the [case law guide](/api-guide/case-law)).
+Vaquill AI holds decisions from federal, state, territorial, tribal and military courts, agencies and attorneys general.
+You can search them, look them up by citation and follow which cases cite which ([case law guide](/api-guide/case-law)).
 
 <Columns cols={4}>
   <Card title="20M+">Cases</Card>
@@ -36,9 +36,10 @@ A court can be listed before it has any decisions, so check a court's coverage b
 
 ## For developers
 
-For live figures by court, call the courts endpoint (`GET /us/courts`). It is free.
+For live figures by court, call `GET /us/courts`. It is free.
 
 <Accordion title="Example: coverage for each court">
+
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/courts?include=coverage&limit=100" \
   -H "Authorization: Bearer vq_key_..."
@@ -51,10 +52,9 @@ Add `include=coverage.years` for a count per year.
 
 Every court has a `courtId`, such as `US_FED_CA9` or `US_CA_SUPREME`.
 
-- Search takes a list in `courtIds`.
-- List endpoints take `courtId`.
+- Search takes a list in `courtIds`. List endpoints take `courtId`.
 - `state` includes federal trial and bankruptcy courts in that state. For state courts only, add `courtSystem` in search or pass `courtId` values to list endpoints.
-- A court code does not include the separate codes of its districts. `US_TX_APPEALS` ends in 2019. For newer Texas appeals decisions, use the district codes from `GET /us/courts?state=TX&system=state&level=appellate`.
+- A court code does not include its district codes. `US_TX_APPEALS` ends in 2019, so use the Texas district codes for newer decisions.
 
 {/* BEGIN court-tables */}
 
@@ -188,8 +188,7 @@ Records cover every state court and body in that jurisdiction.
 
 ## Agencies, boards and other sources
 
-Besides the courts above, the case law API holds decisions of federal and state agencies and boards, attorney general opinions and tribal courts.
-Their records are in the totals and tables above.
+These records are included in the totals above.
 Figures are rounded down.
 
 ### Federal agencies and boards
@@ -221,10 +220,17 @@ Figures are rounded down.
 
 </Accordion>
 
-Also held: the Securities and Exchange Commission, Federal Trade Commission, Occupational Safety and Health Review Commission, Civilian Board of Contract Appeals, Federal Power Commission, Interstate Commerce Commission, Indian Claims Commission, US International Trade Commission, Foreign Claims Settlement Commission, Federal Mine Safety and Health Review Commission, National Transportation Safety Board, Nuclear Regulatory Commission, National Mediation Board, the Department of Energy and HUD hearing offices, the EPA judges and appeals board, the Coast Guard, and the FAA civil penalty decisions.
-List them all with `GET /us/courts?system=federal&level=agency`.
-
 The Board of Veterans' Appeals (`US_FED_BVA`) has 1.6M+ decisions.
+
+Also held:
+
+- Securities and Exchange Commission, Federal Trade Commission, US International Trade Commission and Foreign Claims Settlement Commission.
+- Interstate Commerce Commission, Federal Power Commission, Indian Claims Commission and Civilian Board of Contract Appeals.
+- Occupational Safety and Health Review Commission, Federal Mine Safety and Health Review Commission and National Mediation Board.
+- National Transportation Safety Board, Nuclear Regulatory Commission, Coast Guard and FAA civil penalty decisions.
+- Energy Department and HUD hearing offices, and the EPA judges and appeals board.
+
+For the full list, call `GET /us/courts?system=federal&level=agency`.
 
 ### State agencies and boards
 
@@ -251,15 +257,23 @@ The Board of Veterans' Appeals (`US_FED_BVA`) has 1.6M+ decisions.
 
 </Accordion>
 
-Also held: public utility commissions, workers' compensation boards, tax tribunals, labor relations boards, open records and ethics bodies, and administrative hearing offices across most states.
+Most states also have utility, workers' compensation, tax, labor, open records, ethics or hearing bodies.
 List a state's agencies with `GET /us/courts?state=NY&system=state&level=agency`.
 
-The Texas open records rulings are letter rulings under the Texas Public Information Act, not court decisions.
+The Texas open records rulings are letter rulings, not court decisions.
 Leave them out of a search with the `level` filter.
 
 ### Attorney general opinions
 
-- Texas, 1939 on, 23,000+. The open records letter rulings listed above are a separate series.
+Attorney general opinions are persuasive authority, not binding law.
+
+- US Attorney General opinions, 1792 on, 7,900+ (`US_FED_AG`). Filter with `courtIds`, because `level=attorney_general` does not return them.
+- Massachusetts, Montana, North Carolina, New Jersey and Puerto Rico have a court code but no opinions yet.
+- These counts are separate from the [`STATE_AG_OPINION`](/api-guide/coverage/states#state-attorney-general-opinions) corpus.
+
+<Accordion title="Opinions held by state">
+
+- Texas, 1939 on, 23,000+. Open records letter rulings are separate.
 - South Carolina, 1972 on, 15,000+.
 - Oklahoma, 1922 on, 11,000+.
 - New Mexico, 1909 to 2025, 9,400+.
@@ -270,28 +284,29 @@ Leave them out of a search with the `level` filter.
 - Missouri, 1973 on, 3,500+.
 - New York, 1956 to 2023, 2,700+. Michigan, 1963 to 2022, 2,600+. Nebraska, 1976 on, 2,600+.
 - Virginia, 1996 on, 1,600+. Wisconsin, 1971 to 2009, 1,400+. California, 1986 on, 1,300+. Kansas, 1993 on, 1,200+.
-- Smaller sets for other states and the District of Columbia. Many start in 2020 or later, and some hold only a few opinions. Wyoming has fewer than 20, from 1998 to 2018.
-- Massachusetts, Montana, North Carolina, New Jersey and Puerto Rico have a court code but no opinions here yet.
-- Opinions of the Attorneys General of the United States, 1792 on, 7,900+ (`US_FED_AG`). This court has `level=special`, so `level=attorney_general` does not return it. Filter with `courtIds`.
+- Smaller sets for other states and the District of Columbia. Many start in 2020 or later, and some hold only a few opinions.
 
-Check a court with `include=coverage` before you rely on it. These are case law API figures. [`STATE_AG_OPINION`](/api-guide/coverage/states#state-attorney-general-opinions) is counted separately.
-
-Attorney general opinions are persuasive authority, not binding law.
+</Accordion>
 
 ### Tribal courts
 
-Tribal courts held include the tribal courts of appeals in the Pacific Northwest, the Mississippi Band of Choctaw Indians, Nottawaseppi Huron Band of the Potawatomi, Salt River Pima-Maricopa, Fort Peck, Cherokee Nation, Oneida, Colville, Ho-Chunk, Hopi, Grand Ronde, Navajo Nation and Little Traverse Bay Bands courts.
-Tribal courts have `system=tribal`.
+These have `system=tribal`.
 
-### Reporters and collection notes
+<Accordion title="Tribal courts held">
 
-- Reported decisions from the territorial and tribal reporters cover Puerto Rico, Guam, the Northern Mariana Islands, the Virgin Islands and American Samoa.
-- Connecticut Superior Court memoranda of decision are collected every week, because the court removes them after a few weeks.
+The list includes:
+
+- The tribal courts of appeals in the Pacific Northwest.
+- Cherokee Nation, Colville, Fort Peck, Grand Ronde, Ho-Chunk, Hopi and Navajo Nation.
+- Little Traverse Bay Bands, Mississippi Band of Choctaw Indians and Nottawaseppi Huron Band of the Potawatomi.
+- Oneida and Salt River Pima-Maricopa.
+
+</Accordion>
 
 ## Citation formats
 
 [Citation lookup](/api-guide/case-law-search#look-up-citations) reads `volume reporter page`.
-Spacing and periods in common reporters can vary: `U.S.`, `U. S.` and `US` are the same.
+Spacing and periods can vary: `U.S.`, `U. S.` and `US` are the same.
 
 | Type | Example |
 |---|---|

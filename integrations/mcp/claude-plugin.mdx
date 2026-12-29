@@ -1,71 +1,38 @@
 ---
 title: "Claude Code Plugin"
 sidebarTitle: "Claude Code Plugin"
-description: "The Vaquill plugin for Claude Code: ten research commands, a US statute research skill and the Vaquill MCP server."
+description: "Add US law, case law, ten research commands and a research skill to Claude Code. Sign in, no API key."
 keywords: ["claude code plugin", "vaquill plugin", "primary-law plugin", "claude plugin legal", "us law claude code", "legal slash commands"]
 ---
 
-import ConnectedNotProof from '/snippets/connected-not-proof.mdx';
-import FreeCredits from '/snippets/free-credits.mdx';
+The `primary-law` plugin adds US law and [case law](/api-guide/case-law) to Claude Code, with ten research commands and a research skill.
+You sign in with your Vaquill AI account, and there is no API key to paste.
 
-The `primary-law` plugin adds US law and [case law](/api-guide/case-law) to Claude Code, plus ten research commands and a research skill. It installs from the Vaquill plugin marketplace.
+**Server address (set by the plugin):** `https://mcp.vaquill.ai/mcp`
 
-Source: [github.com/Vaquill-AI/vaquill-plugin](https://github.com/Vaquill-AI/vaquill-plugin).
-
-<Note>
-  The plugin works in Claude Code only. For Cowork, claude.ai and Claude Desktop, use the [Claude Connector](/integrations/mcp/claude-connector).
-</Note>
-
-The plugin covers the US server only. India law and case law, and Indian regulatory publications, are separate servers that the plugin does not add: see [India server](/integrations/mcp/vaquill#india-server) and [Regulatory server](/integrations/mcp/vaquill#regulatory-server). The same API key works on all of them.
+These steps are for Claude Code.
+In claude.ai, Claude Desktop and Cowork, the [Claude connector](/integrations/mcp/claude-connector) is the quickest route.
+The source is on [GitHub](https://github.com/Vaquill-AI/vaquill-plugin).
 
 ## Connect
 
 <Steps>
-  <Step title="Add the marketplace">
-    ```bash
-    /plugin marketplace add Vaquill-AI/vaquill-plugin
-    ```
-  </Step>
   <Step title="Install the plugin">
-    ```bash
-    /plugin install primary-law
-    ```
+    Run `/plugin marketplace add Vaquill-AI/vaquill-plugin`, then `/plugin install primary-law@vaquill`.
   </Step>
-  <Step title="Set your API key where a new shell will see it">
-    The plugin reads `VAQUILL_API_KEY` from the process environment. Create a key at [app.vaquill.ai/settings](https://app.vaquill.ai/settings) under **API Keys**, then:
-
-    ```bash
-    echo 'export VAQUILL_API_KEY="vq_key_..."' >> ~/.zshenv
-    chmod 600 ~/.zshenv
-    ```
-
-    Use `~/.zshenv`, not `~/.zshrc`. Only `~/.zshenv` is read by every zsh invocation. On bash, use `~/.bash_profile` plus `~/.bashrc`.
-
-    Check that a new shell sees it:
-
-    ```bash
-    zsh -c 'echo ${VAQUILL_API_KEY:+PRESENT}'    # must print PRESENT
-    ```
-
-    Use the `:+` form. `${VAR:-...}` prints the key itself.
+  <Step title="Sign in">
+    Run `/mcp`, pick `vaquill-us` and sign in.
   </Step>
-  <Step title="Fully quit and relaunch Claude Code">
-    Claude Code reads the environment once, at process start. `/reload`, reconnecting MCP servers, a new session in the same window and reinstalling the plugin do not pick up a new variable.
-
-    Quit with `/exit` or Ctrl+D, then run `claude` again. `pgrep -f claude` must return a different pid than before.
-  </Step>
-  <Step title="Ask a question">
-    Try a command such as `/research`, then [check it works](#verify-it-works).
+  <Step title="Check it works">
+    Ask: *"Use Vaquill AI to list the law sources it holds for California."*
+    This call is free.
+    A "Connected" status alone does not prove that sign-in worked.
   </Step>
 </Steps>
-
-Never write the key into `.mcp.json`, a committed `.env`, or any file under version control.
 
 ## What to ask
 
 > "/research What is the notice deadline for a data breach in California?"
-
-> "/verify-citations" on a brief you paste or select.
 
 > "/as-of 15 USC 1681c on March 1, 2019"
 
@@ -73,79 +40,46 @@ Never write the key into `.mcp.json`, a committed `.env`, or any file under vers
 
 ## Commands
 
-The plugin adds ten slash commands.
-
 | Command | What it does |
 | --- | --- |
-| `/research` | Find the controlling US law on a question, answering only from the text the tools return |
-| `/verify-citations` | Check every citation in a file, selection or pasted text against the official source text |
-| `/as-of` | Read a section as it stood on a given date |
-| `/changed` | List what changed in a corpus or jurisdiction since a date |
-| `/authority` | Trace the link between a statute and its implementing regulations, in either direction |
+| `/research` | Answer a question from the text of the controlling US law |
+| `/verify-citations` | Check every citation in a file or pasted text against the official text |
+| `/as-of` | Read a section as it stood on a [given date](/api-guide/point-in-time) |
+| `/changed` | List what changed in a jurisdiction since a date |
+| `/authority` | Link a statute and its implementing regulations |
 | `/compare-states` | Compare how states word the same rule |
-| `/coverage` | Show what Vaquill holds for a jurisdiction |
-| `/guidance` | Find federal agency guidance on a topic and how much weight it carries |
-| `/adjudications` | Search federal administrative adjudications |
-| `/rulemaking` | Track a Federal Register rulemaking: proposed, final, and when comments close |
+| `/coverage` | Show what Vaquill AI holds for a jurisdiction |
+| `/guidance` | Find federal agency guidance and how much weight it carries |
+| `/adjudications` | Search federal agency decisions |
+| `/rulemaking` | Track a Federal Register rulemaking and its comment deadline |
 
-## Verify it works
-
-<Note>
-  <ConnectedNotProof />
-
-  This is true even with no `Authorization` header, an unexpanded `${VAQUILL_API_KEY}` template or an invalid key. `claude mcp list` showing `Connected` proves nothing about the key.
-</Note>
-
-Make one live call. The cheapest is free:
-
-> "Use Vaquill to list the law sources it holds for California."
-
-`list_law_sources` is free. A 401 means the key never reached the server. A normal response means setup is done.
-
-## Credits
-
-Calls use your credit balance.
-
-<FreeCredits />
+The plugin also includes a `us-statute-research` skill, which Claude loads when a question calls for primary law.
 
 ## Troubleshooting
 
-| Symptom | Cause |
+| Problem | Fix |
 | --- | --- |
-| 401 on every tool | Key missing, malformed, or the `Bearer ` prefix was dropped |
-| 401 right after revoking a key | Key validation is cached for about 60 seconds |
-| 401 with a healthy `/mcp` | The variable never reached the process. Check that `pgrep -f claude` changed after relaunch |
-| 402 | Out of credits. Top up in the console |
-| 429 | Rate limited. Honor `Retry-After`. `X-RateLimit-Limit` under-reports on Business keys |
-| 503 | Backend unavailable. The call was refunded. Retry later |
-| Tools missing entirely | The server failed to connect. Check `/mcp` before blaming the key |
-| Nothing works in Cowork | Expected. Use the [connector](/integrations/mcp/claude-connector) |
+| 401, or every tool call fails | Run `/mcp` and complete the sign-in |
+| Tools are missing | The server did not connect. Check `/mcp` |
+| 402 on a call | You are out of credits. Top up in the console |
 
-An outage returns 503, so an empty 200 is a real answer, not an auth problem.
+See [Errors](/errors/codes) for other status codes.
 
 ## For developers
 
-<AccordionGroup>
-  <Accordion title="The research skill">
-    The plugin includes a `us-statute-research` skill. Claude loads it when a question calls for primary law. It covers how to scope a search and when to resolve a citation first. It also covers why an empty result is more often a malformed `act_id` than a gap in coverage.
-  </Accordion>
-  <Accordion title="Key rotation">
-    Create the new key, deploy it, then revoke the old one. A key created by the [Claude Connector](/integrations/mcp/claude-connector) does not count against your key limit.
-  </Accordion>
-</AccordionGroup>
+The plugin covers the US server only.
+India and Gulf law are [separate servers](/integrations/mcp/index) that you add yourself.
 
-## Attribution
-
-The Pro plan requires a visible "Legal data by Vaquill AI" credit, linked to the site, wherever the data is shown. Business waives it.
+If you show the data to your own users, check the [attribution rule](/api-guide/rights-and-licensing#attribution).
 
 ## Next steps
 
 <CardGroup cols={2}>
   <Card title="Claude connector" href="/integrations/mcp/claude-connector">
-    The no-key route, and the only one that works in Cowork
+    For claude.ai, Desktop and Cowork
   </Card>
-  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
-    Every tool, plus the India and regulatory servers
+  <Card title="Vaquill AI MCP" href="/integrations/mcp/vaquill">
+    Every tool and every server
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
     Keys, credits and rate limits

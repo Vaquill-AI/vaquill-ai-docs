@@ -1,190 +1,80 @@
 ---
 title: "Changelog"
-description: "New endpoints, corpora, fixes and behavior changes in the Vaquill Developer API"
+description: "New endpoints, corpora, fixes and behavior changes in the Vaquill AI Developer API"
 ---
 
-Dated changes to the Vaquill Developer API: new endpoints, new corpora, fixes and behavior changes.
-Newest first.
-Every entry carries tags (Corpus, Endpoint, Fix, Breaking, SDK, Docs), and each entry is an item in this page's RSS feed.
-Counts in an entry are the counts on its date.
-For current numbers call [`GET /us/statutes/coverage`](/api-guide/concepts/jurisdictions).
-Older entries may name bare routes such as `/statutes/laws` that are deprecated but still live.
-The documented routes are under `/us/statutes/`.
+Dated changes to the Vaquill AI Developer API, newest first.
+Each entry is also an item in this page's RSS feed.
+
+For what is held today, see [data coverage](/api-guide/coverage).
+Older entries may name `/statutes/` routes, which are deprecated but still live.
 
 ## Change policy
 
-| Kind | What it covers | Tag |
-|---|---|---|
-| Additive | A new endpoint, optional parameter or optional response field, and a new `corpusType`, `source` or error `code` value | Corpus, Endpoint |
-| Breaking | A removed or renamed field, endpoint or token, a changed meaning of a value, accepted input that becomes a `422`, or documents that move between tokens | Breaking |
-| Fix | A wrong answer, charge or count corrected without changing the documented shape | Fix |
+| Tag | What it means |
+|---|---|
+| Corpus, Endpoint | Something new: content, an endpoint, an optional field or an allowed value |
+| Breaking | A removed or renamed field, endpoint or value, a changed meaning, a newly rejected input, or documents moved between types |
+| Fix | A wrong answer, charge or count corrected |
+| SDK, Docs | SDK releases and documentation changes |
 
-- Write clients to ignore response fields and enum values they do not know.
-- A key documented as conditional is omitted when it does not apply.
-  See [Treat a missing optional key as not applicable](/api-guide/best-practices#treat-a-missing-optional-key-as-not-applicable).
-- A Breaking entry has a **Changed** heading that says what to do, and an entry that deprecates a route says so.
-- SDK releases are announced here with the **SDK** tag.
-  See [SDKs](/api-guide/sdks/overview).
-- [Law change alerts](/api-guide/alerts) send a webhook or email when a source you follow changes.
+Write clients to ignore response fields and values they do not know, and to [treat a missing optional key as not applicable](/api-guide/best-practices#treat-a-missing-optional-key-as-not-applicable).
 
 <Update label="2026-12-25" description="Future dates, dated versions, court decisions and pending changes" tags={["Endpoint", "Fix"]}>
 
-### New
-
-- **Future dates:** `asOf` on `GET /us/statutes/section/{actId}/body` now accepts a future date. You get the text when the publisher already prints what starts then. Otherwise no text comes back and the call is refunded. Before, every future date was a `422`. See [Future dates](/api-guide/point-in-time#future-dates).
-- **Dated versions:** `GET /us/statutes/section/{actId}` returns `versions`, and the `asOf` block has `versionEffectiveFrom` and `versionEffectiveUntil`.
-- **Court decisions:** federal regulations carry `courtActions`, with new `goodLawBasis` values for vacated and enjoined sections. See [Court decisions](/api-guide/concepts/status-and-currency#court-decisions-on-federal-regulations).
-- **Pending changes:** `adoptedAfterCurrentThrough` and `pendingAdoptions` now reach some regulations in Colorado, New York, Oregon, Texas and Washington, and some statutes in Connecticut and Oregon. For other states they can be empty, which does not mean no change is pending.
-- **Citations:** a Colorado regulation rule held only inside a larger document returns that document with `repair.kind: "inside_document"`.
-
-### Fixed
-
-- A federal regulation on our reviewed court list no longer reads `good_law`. `excludeRepealed` leaves out one vacated as a whole.
-- `actStatus` is read against the dates the publisher prints, so a section that starts later reads `not_yet_effective`.
-- A past `asOf` date no longer returns text whose printed dates do not cover it.
-- Subsections: some U.S. Code pinpoints that stopped at the parent unit now reach the one you named. A long section that could not be looked up in time is ready when you retry.
-- Alerts: Colorado statute boards read `changeSignal: "edition_only"`, because the publisher issues one edition a year.
+- `asOf` now takes [future dates](/api-guide/point-in-time#future-dates) (refunded when that text is not yet printed), and sections list their dated `versions`.
+- Federal regulations show [court decisions](/api-guide/concepts/status-and-currency#court-decisions-on-federal-regulations) from our reviewed list, which is not complete, and vacated or enjoined sections no longer read `good_law`.
+- Some state statutes and regulations now flag [adopted changes not yet in the text](/api-guide/concepts/status-and-currency#adopted-changes-not-yet-in-the-text), but an empty field does not mean nothing is pending.
+- Fixed: sections that start later read `not_yet_effective`, and a past `asOf` date no longer returns text whose printed dates do not cover it.
 
 </Update>
 
 <Update label="2026-12-24" description="GCC: five more countries, hosted files, treaties and newest-first search" tags={["Corpus", "Endpoint", "Fix"]}>
 
-### Countries
-
-Saudi Arabia, Qatar, Oman, Bahrain and Kuwait join the United Arab Emirates.
-
-| Country | What is served |
-|---|---|
-| Saudi Arabia | Laws and regulations from the Bureau of Experts, and tax and zakat legislation and guidance from the Zakat, Tax and Customs Authority |
-| Qatar | Legislation from Al Meezan, and tax legislation and guidance from the General Tax Authority |
-| Oman | Tax legislation from the Ministry of Justice and Legal Affairs and the Tax Authority |
-| Bahrain | Tax and customs legislation from the Legislation and Legal Opinion Commission, and tax legislation and treaties from the National Bureau for Revenue |
-| Kuwait | Tax laws, decisions, circulars and treaties from the Ministry of Finance, and two laws of the Kuwait Direct Investment Promotion Authority |
-
-The corpus now holds 5,431 instruments and 134,765 articles, from 1950 to 2026.
-
-### New fields and filters
-
-- `jurisdiction` on every instrument, with a filter that takes a comma list such as `ae-du,ae-difc`.
-- `taxTopic` and `hasText` filters on `GET /gcc/instruments`.
-- `publisherDocType`, the publisher's own label for the document type.
-- `issuedOnHijri`, the Hijri issue date as printed.
-- `hostedUrl` on files and `hostedTextUrl` on texts, links to copies we host.
-- `official` on each text.
-- `treaty` on treaties, with `partner` and `signedOn`.
-- `basis` on each relation. See [Where relations come from](/api-guide/coverage/gcc#where-relations-come-from).
-
-### Search
-
-- `"sort": "newest"` and `"sort": "oldest"` order hits by the instrument's date.
-- With one country in the filter, its name is dropped from the ranking words, so `Saudi VAT law` with `sa` ranks like `VAT law`.
-
-### Resolve
-
-- A citation that fits several countries comes back `ambiguous`, with each country's match in `candidates`.
-- `Article 2 of the Value Added Tax Law` and other articles cited by a law's title resolve.
-- An executive regulation resolves to the Cabinet decision that issued it.
-- A tax treaty can be cited by its other state, such as `UAE-France tax treaty`.
-- A Saudi law held by both Saudi publishers resolves to the Bureau of Experts copy, with the other in `alsoIn`.
-
-### Fixed
-
-- A citation of a country with nothing loaded is free, and `note` explains why.
-- `GET /gcc/coverage` describes each source in words, such as "article text for 397, the publisher's files only for 4".
-
-See [GCC legislation coverage](/api-guide/coverage/gcc).
+- Added Saudi Arabia, Qatar, Oman, Bahrain and Kuwait, but [coverage differs](/api-guide/coverage/gcc): the last three are mainly tax and customs.
+- Added new filters (`jurisdiction`, `taxTopic`, `hasText`), newest or oldest search order, treaty details and links to hosted files.
+- A citation that fits several countries now comes back `ambiguous`, with each match in `candidates`.
 
 </Update>
 
 <Update label="2026-12-17" description="Lower prices" tags={["Endpoint"]}>
 
-### Changed
-
-- Reading one record without its text now costs 1 credit, down from 2. This covers a statute section, a case, a bill, a session law, a docket, a judge, and a provision or judgment without text.
-- Reading a document's full text now costs 2 credits, down from 6. This covers a section body, an opinion, a bill or session-law page, a local-law section, a legislative-history document, a register item, and a provision or judgment with its text.
-- Resolving a citation now costs 1 credit, down from 2.
-- A search now costs 2 credits, down from 4.
-- Section definitions now cost 2 credits, down from 4. Cross-state now costs 2 credits, down from 6. Cited-by stays at 2.
-- A section dossier now costs about 9 credits, down from 15.
-- On a search, `includeBody` and `includeText` now add 2 credits for each row that returns text, down from 6.
-- `POST /us/registers/search` with `includeBody` now charges 2 credits for each row that returns text, like the other searches. It used to return the text for the search price alone.
-- Batch routes charge 1 credit for each record returned. A record returned with its text costs 2 credits in all, the same as reading it on its own. A batch of 50 sections with `includeBody` costs 100 credits.
-- The GCC routes follow the same prices.
-- The Pro plan now includes 40,000 credits a month, up from 20,000. That is $400 of usage at pay-as-you-go prices. Unused credits expire at the end of each month.
-
-A credit is still $0.01. `GET /api-credits/pricing` returns the live price of every route.
+- Cheaper calls: a record without text is 1 credit, full text 2, a search 2, citation resolving 1, and definitions and cross-state 2.
+- Search rows returned with text now add 2 credits each, down from 6, and register search now charges this too.
+- Batch calls charge 1 credit per record, or 2 with text, and the GCC routes follow the same prices.
+- The Pro plan now includes 40,000 [credits](/api-guide/authentication) a month, up from 20,000, and unused credits expire monthly.
 
 </Update>
 
 <Update label="2026-12-17" description="Rate limits are per account" tags={["Breaking"]}>
 
-### Changed
-
-- Your plan's rate limits now apply to your whole account. Every key on the account spends the same per-minute, per-hour and per-day allowance.
-- If you split traffic across several keys to get more throughput, it now shares one allowance. Email us if your plan's limits are too low for your workload.
-- `X-RateLimit-Scope` has a new value, `account`, which is what API-key requests now return. `key` is returned only when the key's account could not be read.
-
-See [Rate limiting](/errors/codes#rate-limiting).
+- All keys on an account now share one [rate limit](/errors/codes#rate-limiting), so splitting traffic across keys no longer adds throughput.
+- Email us if your plan's limits are too low for your workload.
+- `X-RateLimit-Scope` now returns `account` for API-key requests.
 
 </Update>
 
 <Update label="2026-12-16" description="GCC: sharper search and resolve, cleaner UAE text, neutral document types" tags={["Breaking", "Endpoint", "Fix"]}>
 
-### Changed
-
-- `docType` uses the same names in every GCC country: `law`, `decree_law` and `decree`. Filters and responses use these names. If you stored or filtered on the federal names, switch to them.
-- Instruments carry `hijriYear` next to `year`, for countries that date their laws in the Hijri calendar.
-- `GET /gcc/coverage` says for each country and source whether it is loaded or not started. A country not started returns empty pages.
-
-### Search
-
-- A hit contains every word of the query, and `matched` is `all_words`. When no article contains every word, the search runs again for any word, `matched` is `any_word` and `note` says so.
-- Words in an article heading or the instrument name count toward a hit. Archived or repealed copies, guides and FAQs rank below the law in force.
-- A query that is a citation, such as `Article 55 of Federal Decree-Law No. (8) of 2017`, searches that instrument and returns the named article first, with the resolved citation in `citation`.
-- Each page holds `limit` hits. Copies of an article from other sources are shown once.
-- A search scoped to the instrument its query cites is refunded when it finds nothing, like any filtered search.
-- In `GET /gcc/instruments`, a `q` that is a citation (`Federal Decree-Law No. 8 of 2017`, `8/2017`, `FDL 47/2022`) ranks that instrument first. Relevance is the default order when `q` is sent.
-
-### Resolve
-
-- A law published by several sources resolves to one instrument, chosen in the order UAE Legislation, Federal Tax Authority, Ministry of Finance. The other copies are listed in `alsoIn`.
-- Federal Tax Authority decisions (`FTA Decision No. 7 of 2023`) and public clarifications by code (`VATP045`, `TAXP001`) resolve.
-- `Article -1`, `Article 99999` and a year where the number belongs come back `unparsed`.
-
-### Fixed
-
-- Every Federal Tax Authority and Ministry of Finance id works on every id route, including ids with `_`, `.`, `&`, brackets or Arabic letters. Some answered `422` before.
-- An Arabic id matches however its characters are encoded (NFC or NFD).
-- `expand=history` is refunded when the article has no earlier wordings.
-- An unknown GCC path returns a problem+json `404`, and a wrong method a `405` with `Allow`. An id containing `/` or `%2F` is a `422`.
-- A misspelled parameter name gets a "did you mean" hint.
-- Federal Tax Authority instruments carry the number printed first in their title, and `issuedOn` is the instrument's own date.
-- Arabic-only UAE Legislation records link to the Arabic page. Ministry of Finance treaties carry their Arabic names, and each file's language matches the file.
-- Article text read from PDFs no longer includes page numbers, running headers and footers, letterheads, address footers or footnote markers. The English and Arabic files of one Federal Tax Authority instrument are one record, and no page is served twice.
-
-See [How search matches](/api-guide/coverage/gcc#how-search-matches) and [Citation forms](/api-guide/coverage/gcc#citation-forms).
+- **Action needed:** `docType` now uses the same names in every GCC country (`law`, `decree_law`, `decree`), so update filters or stored values that use the federal names.
+- [Search](/api-guide/coverage/gcc#how-search-matches) now matches every word first, falls back to any word (`matched: "any_word"`), and puts a cited article first.
+- More [citation forms](/api-guide/coverage/gcc#citation-forms) resolve, including Federal Tax Authority decisions and public clarification codes.
+- Fixed: ids with special or Arabic characters work on every route, and article text no longer carries page numbers, headers or footnote markers.
 
 </Update>
 
 <Update label="2026-12-15" description="GCC legislation API and the GCC MCP server" tags={["Corpus", "Endpoint"]}>
 
-Gulf (GCC) legislation is a new corpus with its own API under `/gcc/`, one API for the six Gulf Cooperation Council countries with a `country` filter on every list and search.
-It holds the law of the United Arab Emirates: the Constitution, federal laws, decree-laws, executive regulations, Cabinet and ministerial decisions, Federal Tax Authority decisions, clarifications and guides, and the tax treaties the Ministry of Finance publishes, in Arabic and English.
-You can search article text, read one article, resolve Arabic and English citations, and see the instruments the publisher relates to each other.
-The same API key and credit balance work here.
-See [GCC legislation coverage](/api-guide/coverage/gcc) for the routes, prices and limits, and the GCC API reference tab for every field.
-
-The same corpus is in AI assistants through a new MCP server at `https://gcc-mcp.vaquill.ai/mcp`.
-See [GCC server](/integrations/mcp/vaquill#gcc-server).
+- Gulf legislation has its own [API](/api-guide/coverage/gcc) under `/gcc/`, starting with the United Arab Emirates in Arabic and English, on the same key and credits.
+- AI assistants can use it through the [GCC MCP server](/integrations/mcp/vaquill#gcc-server) at `https://gcc-mcp.vaquill.ai/mcp`.
 
 </Update>
 
 <Update label="2026-12-08" description="India API: fewer routes and one response shape" tags={["Breaking", "Endpoint"]}>
 
-### Changed
-
-India routes that did the same job are now one route.
-Each removed route answers a free `410` ([`route_removed`](/errors/codes#route_removed)) with the new URL. Update your calls.
+- **Action needed:** India routes that did the same job are now one, and each removed route answers a free `410` ([`route_removed`](/errors/codes#route_removed)) with the new URL.
+- **Action needed:** every India response has one shape, with lists in `results`, `limit` and `cursor` paging, and one key per record.
+- Reading a case with its text now costs 4 credits, and `GET /in/reg/changes` returns a short `document` unless you send `include=document`.
 
 <Accordion title="Old and new India routes">
 
@@ -211,20 +101,6 @@ Each removed route answers a free `410` ([`route_removed`](/errors/codes#route_r
 
 </Accordion>
 
-- Reading a case with its text now costs 4 credits: 1 for the record and 3 for the text.
-- `GET /in/reg/changes` returns a short `document` by default. Send `include=document` for the full record.
-- `GET /in/reg/sources` takes `docType`, and leaves run details out unless you send `include=health`.
-- `GET /in/credits/balance` takes `usageDays` (1 to 90) to report recent spend.
-
-### Changed: one response shape
-
-Every India JSON response now has the same shape. Update how you read it.
-
-- Lists return `results`, `count`, `limit`, `hasMore`, `nextCursor` and `total`. `total` is `null` when not counted.
-- A single record sits under one key, such as `act`, `section`, `case`, `matter` or `document`.
-- Every response carries `creditsConsumed`, `processingTimeMs` and `requestId` at the top level.
-- Page with `limit` and `cursor`.
-
 <Accordion title="Removed and renamed fields and parameters">
 
 | Old | New |
@@ -247,1574 +123,555 @@ Every India JSON response now has the same shape. Update how you read it.
 
 <Update label="2026-12-08" description="Docs reorganized for every reader" tags={["Docs"]}>
 
-### Changed: docs layout
-
-- Every page now opens in plain words. Code examples sit in "Example" panels that open on click, except in the Quickstart, SDK pages and Recipes.
-- The two bills pages are now one page, [Legislative bills](/api-guide/bills). The old coverage URL redirects there.
-- A new **Legislation and rulemaking** group lists bills, session laws, legislative history, federal rulemaking, state registers and local law in that order.
-- The [coverage page](/api-guide/coverage) shows live figures as of December 7, 2026, including 1.8M+ state register notices from 55 jurisdictions.
-- [Long-tail sources](/api-guide/coverage/long-tail-sources) is now in the navigation.
-- India coverage pages list every publisher, court, forum and jurisdiction, with links to official sites. See [India regulatory publications](/api-guide/coverage/india-regulatory).
-- The India quickstarts now open with what each one does and costs, with developer steps below.
+- Pages now open in plain words, with code in "Example" panels outside the tutorials.
+- The two bills pages are now one, [Legislative bills](/api-guide/bills).
+- [India coverage pages](/api-guide/coverage/india-regulatory) now list every publisher, court and jurisdiction.
 
 </Update>
 
-{/* DRAFT 2026-12-07. Not live. Publish only when the routes are mounted and the data is loaded; fix the date and replace the rounded figures with measured counts. */}
 <Update label="2026-12-08" description="US legislative history and long-tail sources" tags={["Corpus", "Endpoint"]}>
 
-### New: US legislative history
-
-The Congressional Record (daily from 1994 and the debates from 1789 to 1872), committee reports and prints, Congressional Research Service reports with their earlier versions, and five long-tail sources (governor executive orders, licensing board actions, ethics and discipline decisions, military justice and court forms) are served under `/us/legislative-history/`: one search route (text, or the bills, public laws, U.S. Code sections and CFR parts a document cites), one document route that pages through its text, and a list of sources.
-Hearings, the bound Record from 1873 on, presidential documents, treaty documents and state bill analyses are not served yet.
-Documents link to the bills, public laws, U.S. Code sections and CFR parts they name.
-Search costs 4 credits per page, plus 6 per row when you ask for the full matched passage.
-A document costs 6 credits with text and 2 with `fields=metadata`, a page of passages costs 6, and the source list is free (1 credit = $0.01).
-See [US legislative history](/api-guide/legislative-history).
-
-### New: long-tail sources
-
-Governor executive orders, ethics and discipline decisions, licensing board actions, military justice and court forms are searchable in legislative history.
-Utility commission orders, jury instructions and uniform acts are not served there yet.
-They are also `corpusType` values on the existing statutes routes.
-See [long-tail source coverage](/api-guide/coverage/long-tail-sources).
-
-Scanned documents are read with OCR, and each document says whether its text is born digital or OCR.
-Counts are rounded and several are estimates while the load finishes.
+- The Congressional Record, committee reports and Congressional Research Service reports are now searchable as [US legislative history](/api-guide/legislative-history).
+- [Long-tail sources](/api-guide/coverage/long-tail-sources) are searchable there too: governor executive orders, ethics and licensing decisions, military justice and court forms.
+- Not included at launch: hearings, the bound Record from 1873, presidential and treaty documents, state bill analyses, utility commission orders, jury instructions and uniform acts.
 
 </Update>
 
 <Update label="2026-12-07" description="US legislative bills" tags={["Corpus", "Endpoint"]}>
 
-### New: federal and state bills
-
-Bills from Congress, the 50 states, DC, Puerto Rico, Guam, the US Virgin Islands and the Northern Mariana Islands are served under `/us/bills/`: list, search, one bill, its text, a batch and a change feed.
-Every bill carries `isLaw: false`, because a bill is a proposal, not law.
-See [US legislative bills](/api-guide/bills).
-
-[Legislative bills coverage](/api-guide/bills) lists what is held for each jurisdiction: years, sessions, bills, bills with text and recorded votes.
-On 2026-12-07 that was 4,018,069 bills, 3,302,251 of them with text, and 3,088,810 recorded votes.
-Each jurisdiction goes back as far as its publisher keeps records online, and older sessions are still being added.
+- Bills from Congress, the states, DC and the territories are now served with their text and recorded votes, see [US legislative bills](/api-guide/bills).
+- A bill is a proposal, so every one carries `isLaw: false`.
+- Each jurisdiction goes back only as far as its publisher keeps records online.
 
 </Update>
 
 <Update label="2026-12-06" description="US local law API" tags={["Corpus", "Endpoint"]}>
 
-### New: municipal and county codes
-
-Local law has its own API: municipal and county codes, charters, zoning ordinances, local agency rules and local laws.
-
-- `GET /us/local-law/places` lists places and their codes for free, and one level of a code's outline for 1 credit.
-- `POST /us/local-law/search` runs keyword and Boolean search, citation lookup and a changed-since feed, at 4 credits a page.
-- `GET /us/local-law/sections` returns up to 20 sections with text, history, the state and federal law each one cites (resolved to statutes section ids), the terms it defines and the definitions in scope, at 6 credits each (2 with `fields=metadata`).
-
-On 2026-12-06, `/places` listed 1,164 places.
-Coverage is being loaded now and grows daily.
-See [US local law](/api-guide/local-law).
+- Municipal and county codes, charters, zoning ordinances and local laws now have their own [local law API](/api-guide/local-law).
+- Coverage was partial at launch, so check which places are held with the free `GET /us/local-law/places`.
 
 </Update>
 
 <Update label="2026-12-06" description="State administrative registers API" tags={["Endpoint"]}>
 
-### New: register endpoints
-
-The state administrative registers have their own API, alongside `corpusType=STATE_REGISTER` in statutes search.
-
-- `POST /us/registers/search` (4 credits a page) combines keyword search with filters for agency, rule action, comment deadline, hearing and filing dates, affected rule and register citation.
-- `GET /us/registers/items/{actId}` (2 credits) returns a notice's full text, its related notices and its neighbours in the same issue.
-- `GET /us/registers/coverage`, `GET /us/registers/{state}/agencies` and `GET /us/registers/{state}/issues` are free.
-
-On 2026-12-06, `/coverage` reported 1,617,859 notices from 55 jurisdictions.
-See [State administrative registers](/api-guide/registers).
+- [State registers](/api-guide/registers) have their own routes under `/us/registers/`, with filters for agency, rule action, comment deadline and hearing date.
+- You can read a notice's full text and related notices, and the coverage, agency and issue lists are free.
 
 </Update>
 
 <Update label="2026-12-06" description="Case law: 128 more agencies, boards and courts; removals cover every copy" tags={["Corpus", "Fix"]}>
 
-### New: agency, tribunal, tax and tribal decisions
-
-Since 2026-11-26, 128 courts and bodies were added, with about 225,000 decisions.
-Among them:
-
-- **Utility and energy regulators:** the Virginia State Corporation Commission (25,000+), the Puerto Rico Energy Bureau, the Indiana, Missouri, Arizona, Kansas, North Dakota, Idaho, South Carolina, Michigan and Utah commissions, and the Texas Railroad Commission.
-- **Hearing offices and labor boards:** the New Jersey Office of Administrative Law (29,000+ final decisions), the Arizona, Maryland and DC Offices of Administrative Hearings, NLRB administrative law judges, and public employment relations boards in New York, New Jersey, Pennsylvania, Illinois, Massachusetts, Ohio and Connecticut.
-- **Tax tribunals:** the Minnesota Tax Court, the Arkansas, Oklahoma and Wisconsin tax appeals bodies, the Missouri State Tax Commission, the Louisiana Board of Tax Appeals and New Mexico tax hearings.
-- **Federal bodies:** OCC and CFTC enforcement orders, and USPTO Office of Enrollment and Discipline decisions.
-- **Others:** the Washington Board of Industrial Insurance Appeals, Georgia workers' compensation awards, the California Coastal Commission and State Water Board, the Michigan Court of Claims, Montana attorney general opinions and a tribal court.
-
-Most of these sources are now refreshed on a schedule: daily, weekly or monthly, by how often the body publishes.
-Agencies have `level=agency`.
-See [Agencies, boards and other sources](/api-guide/coverage/case-law#agencies-boards-and-other-sources).
-
-**Fix:** a decision removed for privacy, sealing or a court order now stays removed when the same decision arrives again from another source.
-Every copy that shares its reporter citation in the same court, or its docket and decision date, is removed with it.
+- Added utility regulators, hearing offices, labor boards, tax tribunals and more [agencies, boards and courts](/api-guide/coverage/case-law#agencies-boards-and-other-sources).
+- Fixed: a decision removed for privacy, sealing or a court order now stays removed, even when another source republishes it.
 
 </Update>
 
 <Update label="2026-12-02" description="Subsection coverage by state" tags={["Docs"]}>
 
-### New: which jurisdictions are confirmed for subsections
+- A new [table by state](/api-guide/concepts/pinpoints#coverage-by-state) shows where subsection lookups are confirmed for statutes and regulations.
 
-The two pinpoint pages are now one, [Subsections and pinpoints](/api-guide/concepts/pinpoints), with a [coverage table by state](/api-guide/concepts/pinpoints#coverage-by-state) for statutes and regulations.
 </Update>
 
 <Update label="2026-12-01" description="CBP Customs Rulings are served" tags={["Corpus"]}>
 
-CBP Customs Rulings (`source=cbp_ruling`, `corpusType=AGENCY_GUIDANCE`) are now served: 221,922 New York and Headquarters rulings from CROSS, within 0.3% of the count CBP publishes.
-Each ruling carries its issue date, tariff numbers, and the rulings it revokes or modifies as the ruling itself states them.
-
-Ruling numbers keep CBP's own spelling.
-Most New York rulings from 1996 to 2001 use a lowercase series letter (for example `NY g89171`), and CBP's own lookup treats `g89171` and `G89171` as different numbers.
-
-See [agency guidance sources](/api-guide/coverage/agency-guidance).
+- CBP Customs Rulings are now served (`source=cbp_ruling`), including which rulings each one revokes or modifies, see [agency guidance](/api-guide/coverage/agency-guidance).
+- Ruling numbers keep CBP's spelling, so `g89171` and `G89171` are different rulings.
 
 </Update>
 
 <Update label="2026-11-30" description="Eight more SEC sources; OMB guidance links to whitehouse.gov" tags={["Corpus", "Fix"]}>
 
-New `source` values, additive:
-
-- `corpusType=AGENCY_GUIDANCE`: `sec_14a8_no_action_letter` (Rule 14a-8 shareholder proposal no-action correspondence), `sec_cf_disclosure_topic`, `sec_oca_staff_letter`, `sec_ocr_staff_guidance` and `sec_tm_faq`.
-- `corpusType=AGENCY_ADJUDICATION`: `sec_alj_order`, `sec_stop_order` and `sec_trading_suspension`.
-
-See [agency guidance sources](/api-guide/coverage/agency-guidance) and [federal coverage](/api-guide/coverage/federal).
-
-The curated slice of Federal Register **notices** grew from 20,675 to 52,772 documents.
-
-**Fix:** CBP Customs Rulings (`source=cbp_ruling`), announced on 2026-11-28, are not served yet.
-A search filtered to that source returns no results until they are loaded, and this page will say when they are.
-
-**Fix:** the Biden White House archive no longer serves most OMB memorandum and circular PDFs it lists.
-For those documents `sourceUrl` is now the same file on `www.whitehouse.gov`, so the link opens.
+- Added eight SEC sources, including shareholder proposal no-action letters, ALJ orders and trading suspensions, see [agency guidance](/api-guide/coverage/agency-guidance).
+- Fixed: OMB memorandum and circular links that no longer opened now point to `www.whitehouse.gov`.
 
 </Update>
 
 <Update label="2026-11-29" description="State regulations: tables, status, section boundaries and duplicate rows corrected" tags={["Fix"]}>
 
-Corrections to `corpusType=REGULATION` and `corpusType=STATE_RULES` text and fields.
-No response shape changed.
-
-- **Tables:** about 2,600 Kentucky, Alabama, Indiana, South Dakota and Nevada regulations now carry their tables, one row per line with cells separated by ` | `.
-  Before, the table content was missing from the section text.
-- **Status:** about 9,300 sections that the publisher prints as repealed, renumbered, transferred, recodified or reserved were served with `actStatus: in_force`.
-  Most are Illinois, Virginia and Washington; Idaho, Arkansas, Alabama, Alaska, Georgia and Florida had fewer.
-  They now carry the publisher's status.
-- **Section boundaries:** some Massachusetts sections (211 CMR 27.00 and 65.00 among them) started with the end of the section before.
-  Their text now starts and ends where the publisher's does.
-  The Northern Mariana Islands court rules had the same defect and are fixed too.
-- **Wrong document:** some 830 CMR 62C sections held a fact sheet, a draft or expired emergency text instead of the adopted regulation.
-  They now hold the adopted text.
-- **Chapter fields:** 950 CMR 12.00, 13.00 and 14.00 sections now carry `chapter` as the chapter number (`14.00`), so the chapter listing returns them.
-- **Duplicate rows:** where an older copy sat beside the official current text (Massachusetts, New Jersey, Delaware), the older copy is removed.
-  A section now returns one current text.
-- **Missing sections:** 173 New Jersey sections that the publisher prints were missing and are now held.
-- **South Dakota appendices:** an appendix printed after a rule's `Source:` line is now part of that rule's text.
-  An appendix that names no rule is held as its own section, cited like `ARSD 20:06:13, Appendix A`.
-- **Idaho:** sections inside ranges the publisher marks reserved no longer carry text from a neighbouring section.
-  79 sections whose heading wraps over two lines or prints without a final period were missing and are now held, and 206 more now start and end where the publisher's do.
-  Fee schedules printed after a reserved range (rule 400 in several 24.xx.01 chapters) are back in their section.
-- **Texas court rules:** "Page N" page-footer lines are removed from 247 rules.
-- **Maine:** the agency's basis statement no longer appears as part of the rule text in 56 regulations.
-- **Texas figures:** 30 TAC 309.4 and 10 TAC 10.625 now include the text of the figure the publisher attaches, after a line reading `[Figure text from the publisher's attachment]`.
-- **Resolve:** a Virginia or Washington section that holds both a prior version and its current text resolves to the current text.
-  Before, it could answer `matchLevel: repaired` with `repair.kind: prior_edition`, saying no current text was held.
+- Repealed, renumbered and reserved sections that read `in_force` now carry the publisher's status, mostly in Illinois, Virginia and Washington.
+- Tables missing from Kentucky, Alabama, Indiana, South Dakota and Nevada regulations are now in the section text.
+- Wrong and duplicate text, bad section boundaries and missing sections were fixed in several [states and territories](/api-guide/coverage/states).
 
 </Update>
 
 <Update label="2026-11-28" description="Agency guidance, manuals and adjudication: 70+ new sources" tags={["Corpus"]}>
 
-New `source` values under `corpusType=AGENCY_GUIDANCE` and `corpusType=AGENCY_ADJUDICATION`.
-
-- **Manuals:** SSA POMS and HALLEX, the OSHA Field Operations Manual, the U.S. Trustee Program Policy and Practices Manual, the FSA Handbook, SBA Standard Operating Procedures and HUD Handbooks.
-- **Guidance and rulings:** SEC staff and interpretive material, CBP rulings, CMS coverage determinations and transmittals, FDA guidance and warning letters, FAA advisory circulars, NRC regulatory guides and generic communications, EBSA, PBGC, OSHA, OFAC, TTB, OMB, OPM and OGE guidance, CISA directives and NIST standards.
-- **Adjudication:** SEC ALJ decisions, litigation releases and administrative proceedings, TTAB and PTAB, GAO decisions, the EPA Environmental Appeals Board, DOL review boards, OSHRC, FMSHRC and Commerce AD/CVD memoranda.
-- **Federal Register notices:** exemption orders, delegations of authority, orders of succession, NRC licensing notices, disaster declarations and notice corrections.
-
-See the [source registry](/api-guide/coverage/agency-guidance) and [Federal coverage](/api-guide/coverage/federal).
-Where a publisher revises a document, `supersedes`, `supersededBy` and `actStatus` carry the history.
+- Added more than 70 [agency sources](/api-guide/coverage/agency-guidance): manuals, guidance, rulings, adjudications and Federal Register notices.
+- Where a publisher revises a document, `supersedes`, `supersededBy` and `actStatus` show the history.
 
 </Update>
 
 <Update label="2026-11-26" description="Case law: 20M+ cases, 230+ new courts and agencies" tags={["Corpus"]}>
 
-The case law API now holds 20M+ cases and 20M+ opinions from 2,400+ courts and bodies.
-More than 230 courts, agencies and boards were added since launch, and courts already held gained records.
-
-- **Federal agencies and boards:** FERC orders (286,000+), the USCIS Administrative Appeals Office (163,000+), the Patent Trial and Appeal Board (132,000+), the Army, Navy and Air Force correction and discharge review boards, the NLRB, EEOC federal sector appeals, the Department of Labor judges and boards, the Surface Transportation Board, the SEC, FTC, FEC and more.
-  The Board of Veterans' Appeals grew to 1.6M+ decisions.
-- **State agencies and boards:** the Illinois Property Tax Appeal Board (413,000+), Texas Attorney General open records letter rulings (279,000+), public utility commissions, workers' compensation boards, tax tribunals, labor relations boards and open records bodies across most states.
-- **Attorney general opinions:** South Carolina, New Mexico, Kentucky, Michigan, Virginia and about 20 more states, and the Opinions of the Attorneys General of the United States from 1792.
-- **Tribal courts:** about 35 new tribal courts, most of them tribal courts of appeals in the Pacific Northwest.
-- **Courts already held:** federal district courts grew to 6.2M+ records, bankruptcy courts to 191,000+ and state appeals courts to 4.6M+. Territorial reporters filled gaps for Puerto Rico, Guam, the Northern Mariana Islands, the Virgin Islands and American Samoa.
-
-Agencies have `level=agency`, so you can include or leave them out of a search with the `level` filter.
-See [Agencies, boards and other sources](/api-guide/coverage/case-law#agencies-boards-and-other-sources) for each source's `courtId` and years.
+- Added federal and state [agencies and boards](/api-guide/coverage/case-law#agencies-boards-and-other-sources), attorney general opinions and tribal courts, plus more records for courts already held.
+- Agency decisions carry `level=agency`, so you can include or exclude them with the `level` filter.
 
 </Update>
 
 <Update label="2026-11-24" description="California county court rules" tags={["Corpus"]}>
 
-Local rules of 42 more California county superior courts are served under `corpusType=STATE_RULES` with `state=ca`.
-That is 7,389 rules, taking California to 50 county courts and the trial courts held to 80.
-The county is in the `actId`, for example `SRULES_CA_ALPINE_LR1_1`, so one county's Rule 1.1 is never another's.
-Citations such as `Cal. Super. Ct. Alpine Cnty. Local R. 1.1` and `Contra Costa Super. Ct. Local Rule 3.101` resolve through `/us/statutes/resolve`.
-A citation must name the county and carry `Super. Ct.` or `Superior Court`, so Lake County, California is never confused with Lake County, Illinois.
-Each rule carries the county's own PDF as `sourceUrl`, and `sourceNote` names the edition the Judicial Council index lists.
-
-Eight California counties are not held yet and are being added: Colusa, Lassen, Madera, Mendocino, Merced, Sierra, Sutter and Tehama.
-See [Court rules from county and district trial courts](/api-guide/coverage/states#court-rules-from-county-and-district-trial-courts).
+- Added local rules of 42 more California [county superior courts](/api-guide/coverage/states#court-rules-from-county-and-district-trial-courts).
+- A citation must name the county and say `Super. Ct.` or `Superior Court` to resolve.
+- Not held at launch: Colusa, Lassen, Madera, Mendocino, Merced, Sierra, Sutter and Tehama counties.
 
 </Update>
 
 <Update label="2026-11-24" description="Four new corpus types, being populated" tags={["Corpus"]}>
 
-Four new `corpusType` tokens were added.
-Their data is being populated, so a search on one of them can return no results until it is loaded.
-Each is state-scoped: send `corpusType` plus `state`.
-
-- `JURY_INSTRUCTION`: pattern civil and criminal jury instruction sets.
-- `ETHICS_OPINION`: formal opinions of bar associations and judicial ethics committees. Persuasive, not binding.
-- `STATE_EXECUTIVE_ORDER`: orders issued by a governor. Federal orders stay under `EXECUTIVE_ACTION`.
-- `MUNICIPAL_CODE`: codes of ordinances as codified by a city or county.
-
-More county and local court rules, district and bankruptcy local rules, state session laws, register notices and attorney general opinions are also being added under tokens that already exist.
-See [Corpus types](/api-guide/concepts/corpus-types) and the [roadmap](/api-guide/roadmap).
+- New [corpus types](/api-guide/concepts/corpus-types), each used with a `state`: `JURY_INSTRUCTION`, `ETHICS_OPINION`, `STATE_EXECUTIVE_ORDER` and `MUNICIPAL_CODE`.
+- Their data was still loading at launch, so a search could return nothing.
+- Ethics opinions are persuasive, not binding.
 
 </Update>
 
 <Update label="2026-11-22" description="US case law API" tags={["Endpoint", "Corpus"]}>
 
-A new API serves US court decisions and opinions. See [US case law](/api-guide/case-law) and [coverage](/api-guide/coverage/case-law).
-
-- **Find and read:** search, citation lookup, brief checking and opinion text. See [Search and read cases](/api-guide/case-law-search).
-- **Follow citations:** citing and cited cases, for a case or one opinion, and parentheticals.
-- **Courts and people:** courts, judges and financial disclosure records.
-- **Court records:** dockets and oral argument records. Entries, documents and recordings are not held yet.
-- **Stay current:** a change feed of cases added, changed or removed.
+- New [US case law API](/api-guide/case-law): search decisions, look up citations, check briefs and read opinions.
+- Follow citing and cited cases, browse courts, judges, dockets and oral arguments, and track changes in a feed.
+- Docket entries, documents and recordings were not held at launch.
 
 </Update>
 
 <Update label="2026-11-10" description="Sections added in eight states" tags={["Corpus"]}>
 
-| State | Corpus | Sections added |
-|---|---|---|
-| Oklahoma | Regulations | 7,565 |
-| Wisconsin | Regulations | 2,678 |
-| Alabama | Statutes | 1,305 |
-| New Mexico | Regulations | 5,137 |
-| Arkansas | Regulations | 398 |
-| Delaware | Statutes | 115 |
-| Massachusetts | Regulations | 49 |
-| Mississippi | Regulations | 1 |
+- Added [statutes](/api-guide/coverage/states) for Alabama and Delaware.
+- Added regulations for Oklahoma, Wisconsin, New Mexico, Arkansas, Massachusetts and Mississippi.
 
 </Update>
 
 <Update label="2026-11-07" description="Null policy, error codes, per-key limits, refunds" tags={["Breaking", "Endpoint", "Fix"]}>
 
-### Changed: statute rows omit conditional fields that do not apply
+- **Action needed:** statute results now omit conditional fields that do not apply, so [treat a missing key as "not applicable"](/api-guide/best-practices#treat-a-missing-optional-key-as-not-applicable).
+- **Action needed:** more invalid input now gets a `422`, such as unknown batch fields, an unknown `state` on coverage, or `allowedIps` on API keys.
+- On cited-by, `total` now counts citing sections across all pages, and the new `returned` counts the current page.
+- Several [error codes](/errors/codes) changed, more empty or failed calls are refunded, and rate limits became per key (per account since December 17, 2026).
 
-Statute responses now follow one null policy.
-
-- **Core fields:** always present, and `null` when unknown (for example `citation`, `state`, `effectiveDate`).
-- **Conditional fields:** omitted when they do not apply. Some were sent as `null` before.
-- **What to do:** treat a missing conditional key as "not applicable". A client that reads `row["note"]` without a default now fails on rows where it used to get `null`.
-
-See [Treat a missing optional key as not applicable](/api-guide/best-practices#treat-a-missing-optional-key-as-not-applicable).
-
-<AccordionGroup>
-
-<Accordion title="Changed: cross-state `statesCovered`">
-
-- `statesCovered` on `GET /us/statutes/section/{actId}/cross-state` counts the other states actually examined, whether or not they appear in `neighbors`.
-- A response with `rankingDegraded: true` is refunded (`creditsConsumed` 0).
-
-See [multi-state comparison](/api-guide/recipes/multi-state-comparison).
-
-</Accordion>
-
-<Accordion title="Changed: cited-by `total` and new `returned`">
-
-- On `GET /us/statutes/section/{actId}/cited-by`, `total` is now the count of citing sections across all pages (same as `totalCiters`), not the page size.
-- New `returned` field: the number of rows on this page.
-
-See [section intelligence](/api-guide/concepts/section-intelligence#cited-by-the-reverse-index).
-
-</Accordion>
-
-<Accordion title="Changed: extract-citations spans, ranges and outages">
-
-- **Spans:** each row carries `charStart` and `charEnd`, the span of its first mention, so `text[charStart:charEnd] == raw`. Both are null when the row has no span.
-- **Ranges:** a range such as `18 U.S.C. §§ 2510 through 2523` returns two rows marked `rangeRole` (`start` or `end`), with `rangePartner` naming the other end.
-- **Interior rows:** a range written with a word (`§§ 101 through 105`) returns the sections between its ends as rows. They carry `rangeRole: "interior"` and `skipped: "range_interior"`. `rangePartner` is the range start. A hyphenated range stays two ends.
-- **Limits:** at most 25 interior sections per range and 500 per call. A wider range returns its two ends and a `notes` entry.
-- **Billing:** interior rows are never resolved or billed. Use `GET /us/statutes/resolve` to resolve one.
-- **Counts:** `counts.distinctSections` is the billing unit. `counts.found` still counts rows. `counts.interior` counts interior rows, which are not in `counts.found`.
-- **Outage:** if the corpus is unavailable, or half or more of the citations cannot be read, the call answers `503` and is fully refunded.
-
-See [pinpoints in a document](/api-guide/concepts/pinpoints).
-
-</Accordion>
-
-<Accordion title="Changed: search billing and `excerptChars`">
-
-- **Charged:** a search with `noGoodMatch: true`. An empty page with no filters is also charged.
-- **Refunded:** a filtered search with an empty page (no match, or `offset` past the last result), with a note naming the filters. Also refunded: a page with `rankingDegraded: true` (bodies already delivered by `includeBody` stay charged).
-- **`includeBody`:** adds the body price per row that returns text. Rows without a resolvable body are not charged for it.
-- **Pinpoints:** `includePinpoint` lookups are never charged on their own.
-- **Billing:** read `creditsConsumed` for what was billed.
-- **`excerptChars`:** the range is 100 to 600. Other values are a `422`.
-- **`fields`:** `includeBody: true` always adds `body` to `fields`, and `notes` says so.
-- **`rankingPartial`:** pages served from a partial ranking carry `rankingPartial: true`, including pages 2 and later. Repeating the call may return the full ranking.
-
-See [what a search costs](/api-guide/concepts/search#what-a-search-costs).
-
-</Accordion>
-
-<Accordion title="Changed: validation and routes">
-
-- **API keys:** `POST /api-keys` with `scopes: []` is a `422`. `allowedIps` is removed and is a `422`.
-- **Batch sections:** `POST /us/statutes/sections` rejects unknown request fields with a `422`. Inline bodies are capped at 4,000,000 characters per response. Bodies past the cap come back `null` with `bodyNote: response_size_cap` and are not charged.
-- **Section body:** a future `asOf` is a `422`, and so is `structured` combined with `asOf`.
-- **Session laws list:** `order` accepts `asc` (default) or `desc`. A blank `jurisdiction` is a `422`. A date filter the data cannot satisfy returns an empty page with `coverage.status: filter_unavailable`, names `unavailableFilters`, and is not charged.
-- **Resolve:** a proposed Treasury regulation (`Prop. Treas. Reg.`) answers `missReason: out_of_scope_corpus` with a `missReasonHint`. Proposed rules are Federal Register documents.
-
-</Accordion>
-
-<Accordion title="Changed: resolve rejects malformed input before any charge">
-
-`GET` and `POST /us/statutes/resolve` answer `422` with code `invalid_citation_input` for a `corpusType` or `state` they do not accept. This was a `400` that refunded the charge. Nothing is charged now.
-
-</Accordion>
-
-<Accordion title="Changed: coverage, divisions and count">
-
-- `GET /us/statutes/coverage`: an unknown `state` is a `422`, not an empty `200`.
-- `GET /us/statutes/divisions`: a backend outage answers `503` and is not charged.
-- `POST /us/statutes/count`: a backend outage answers `503` and is refunded. A count of zero is refunded.
-
-</Accordion>
-
-<Accordion title="Changed: error codes and the `402` body">
-
-- **New codes:** `method_not_allowed` (`405`, with an `Allow` header), `payload_too_large` (`413`), `unsupported_media_type` (`415`), `upstream_timeout` (`504`).
-- **Renamed defaults:** a generic `400` has code `bad_request`, a session-law `404` has `section_not_found`, and the watch-cap `429` has `quota_exceeded` with `retryable: false`.
-- **Every `404` and `405`:** the body carries `code` and `requestId`.
-- **Test delivery:** the cooldown `429` sends `Retry-After: 30`.
-- **`402`:** the body adds `creditsRequired`, `creditsAvailable` and `topUpHint` when known.
-
-See [Errors](/errors/codes).
-
-</Accordion>
-
-<Accordion title="Changed: rate limits are per key">
-
-- A valid API key has its own bucket at your plan limit. It no longer shares one with other callers on the same IP.
-- A per-address ceiling of 10 times that limit also applies. Invalid keys fall into the shared per-address bucket.
-- New header `X-RateLimit-Scope` (`key` or `ip`) says which bucket the other `X-RateLimit-*` numbers describe. Sent on API-key requests only.
-
-See [Rate limiting](/errors/codes#rate-limiting).
-
-</Accordion>
-
-<Accordion title="Changed: refunds are tied to the charge">
-
-- A refund reverses one specific charge and never exceeds it.
-- Credits return to the bucket they came from. If that bucket has expired, they return as a new 30-day bucket.
-
-</Accordion>
-
-<Accordion title="Changed: session-law change feed fills `mergedInto`">
-
-On `GET /us/session-laws/changes`, a `merged` change now carries `mergedInto`, the `sessionLawId` of the law it merged into. It was always `null`.
-
-See [session laws](/api-guide/session-laws).
-
-</Accordion>
-
-<Accordion title="Changed: what an `Idempotency-Key` stores">
-
-- Only `2xx`, `400` and `422` responses are stored and replayed for 24 hours.
-- Other `4xx` responses and refunded calls are not stored, so a retry runs again.
-- If you disconnect after being charged, the charge is refunded and the key is released.
-
-See [Idempotency](/api-guide/sdks/overview#idempotency).
-
-</Accordion>
-
-<Accordion title="Changed: watch `corpusType` is an enum">
-
-- `corpusType` on `POST /watches` now publishes the list of watchable boards.
-- Accepted: the board key (`state_regulation`) or the search-style token (`REGULATION`, `USC`). Case does not matter.
-- Anything else is a `422` listing the allowed values.
-- Not watchable: `constitution`, `executive_action`, `agency_action`, `cfr_annual`, `usc_annual`, `federal_rules_annual`, `federal_rules_proposed`, `us_treaty`, `state_session_law`, `state_register` and `federal_bill`.
-
-See [Law Change Alerts](/api-guide/alerts).
-
-</Accordion>
-
-<Accordion title="Changed: empty rulemaking pages are refunded">
-
-- Empty pages of `GET /us/rulemaking/dockets/list`, `GET /us/rulemaking/dockets/{docketId}/documents` (for a docket we hold) and `GET /us/rulemaking/committee-records/list` answer `creditsConsumed: 0` with a `note` naming the filters.
-- A `pageFrom` past the last page of a committee record sets `textNotice`.
-
-See [rulemaking](/api-guide/rulemaking).
-
-</Accordion>
-
-<Accordion title="Changed: session-law search billing and the `session` filter">
-
-- A filtered `POST /us/session-laws/search` with an empty first page is refunded, with a `note` naming the filters. An unfiltered empty search stays charged.
-- The `session` filter now also applies to text, phrase and citation searches.
-
-See [searching the text](/api-guide/session-laws#filters-and-paging).
-
-</Accordion>
-
-<Accordion title="Changed: section lookups, neighbours and Boolean paging">
-
-- `GET /us/statutes/section`: if the Federal Register related-documents scan fails, the call is not charged and the note says to repeat it.
-- `GET /us/statutes/section/{actId}/related` now finds siblings whose records lack a state or title number.
-- Boolean search: a page with selective filters now comes back full. `hasMore` is `false` once every candidate has been judged.
-
-</Accordion>
-
-<Accordion title="Changed: the `StatuteResult` schema and `amendmentsCount`">
-
-- The published `StatuteResult` schema lists its 49 core fields as required, each nullable where the value can be null.
-- With a `fields` projection, only the keys you requested come back.
-- `amendmentsCount` is capped at the length of `amendmentYears`, except for eCFR, state regulations, and state and federal court rules, which count amendment events.
-
-</Accordion>
-
-<Accordion title="Changed: definitions scope and errors">
-
-- `GET /us/statutes/section/{actId}/definitions` refuses a definitions section scoped to a different chapter, subchapter or part. The call is not charged and the `note` names the differing container.
-- If a container is unknown, the terms are kept and the `note` says scope could not be verified.
-- A failed scan answers `500` and is refunded.
-
-See [definitions](/api-guide/concepts/section-intelligence#definitions-the-terms-that-govern-a-section).
-
-</Accordion>
-
-<Accordion title="Fixed: cross-references and citation resolution">
-
-- `crossReferencesUsc` and `crossReferencesCfr` were corrected on US Code and eCFR sections. `GET /us/statutes/section/{actId}/cited-by` reads the corrected lists.
-- `Temp. Treas. Reg.` cited without the `T` suffix resolves to the held `T` section as a `repaired` match. If none is held, the answer stays `not_held`.
-- A chapter cite such as `M.G.L. c. 265` or `Minn. Stat. ch. 609` answers `matchLevel: container` again, not `multiple`.
-- `Ga JQC R 17` and `Ga JQC R 17(a)` resolve to the Judicial Qualifications Commission rule.
-- The `corpusType` description on `POST /us/statutes/search` now names every enum value.
-
-</Accordion>
-</AccordionGroup>
 </Update>
 
 <Update label="2026-11-06" description="Federal Rules past texts, pending amendments, committee notes" tags={["Corpus", "Endpoint", "Fix"]}>
 
-### New: `FEDERAL_RULES_ANNUAL` and `FEDERAL_RULES_PROPOSED`
+- `asOf` on a Federal Rule returns its [past text](/api-guide/point-in-time) back to January 26, 1998, and two opt-in types hold old texts and pending amendments.
+- Rules now carry Committee Notes, and watches fire when a [pending amendment](/api-guide/alerts#pending-federal-rules-amendments) changes stage.
+- New routes serve [Rules Committee records](/api-guide/rulemaking#rules-committee-records).
+- Fixed: corrected text for 114 rules, and dead rules now read `repealed` or `transferred`.
 
-Two opt-in tokens hold the Federal Rules' past texts and pending amendments. Neither is part of an unscoped search, and neither is watchable.
-
-- **`FEDERAL_RULES_ANNUAL`:** 1,125 superseded texts of 510 Federal Rules. The `actId` is the current rule's `actId` plus `_E` and the year, for example `{actId}_E2015`. Use `FEDERAL_RULES` for the rule in force.
-- **`asOf` on a Federal Rule:** `GET /us/statutes/section/{actId}/body?asOf=YYYY-MM-DD` with the current `actId` answers from these texts. The record begins 1998-01-26. A date before that returns `source: "unavailable"` with no text, and the call is not charged.
-- **`FEDERAL_RULES_PROPOSED`:** 49 pending amendment documents on 36 current rules. The `actId` is the current rule's `actId` plus `_P` and the cycle year. `actStatus` is `proposed`.
-- **`pendingAmendments`:** a Federal Rule result lists its pending amendments with `id`, `status`, `cycle`, `effectiveDate`, `commentPeriodEnd`, `sourceUrl`, `textComplete` and `commentDocketIds`. Absent when nothing is pending.
-
-See [Corpus types](/api-guide/concepts/corpus-types), [Point-in-time law](/api-guide/point-in-time) and [Federal coverage](/api-guide/coverage/federal).
-
-<AccordionGroup>
-<Accordion title="New: committeeNotes and committeeNote1937Print on Federal Rules">
-
-`GET /us/statutes/section/{actId}/body` on a Federal Rule now returns its Committee Note one amendment at a time. For the Civil Rules it also returns the original 1937 note.
-
-- **`committeeNotes`:** a list in print order. Each entry has `year`, `kind`, `heading`, `text`, `effectiveDate` and `subdivisionsDiscussed`. `notes` is unchanged.
-- **`committeeNote1937Print`:** the 1937 Advisory Committee note as printed in H.R. Doc. No. 588 (1938), with a `verdict` against the compiled note: `agrees`, `differs`, `print_only` or `none_printed`.
-- **`printTextStatus`:** `verified` only when the print agrees with the compiled note. Otherwise it is `unverified_ocr`.
-- **`format=operative`:** both fields are dropped, like `notes`.
-
-See [Federal coverage](/api-guide/coverage/federal).
-
-</Accordion>
-<Accordion title="New: lifecycle events on Federal Rules watches">
-
-A watch on a Federal Rule now fires when a pending amendment to that rule changes stage.
-
-- **New optional keys:** `lifecycleStage` and `relatedActId` on changes in `GET /watches/{watchId}/changes`, on `changes[]` in a `board.updated` webhook, and on `GET /us/statutes/section/{actId}/changes`. Present only on lifecycle events.
-- **Values:** `changeKind` is `amended`. `lifecycleStage` is one of `published_for_comment`, `approved_by_standing_committee`, `approved_by_judicial_conference`, `transmitted_to_supreme_court`, `adopted_by_supreme_court`, `transmitted_to_congress`, `in_force` or `withdrawn`. `relatedActId` is the `_P` document.
-- **Counts:** lifecycle events are not counted in `sectionsAmended`.
-- **Unchanged:** the `changeKind` enum is still `added`, `amended`, `removed`. Branch on `lifecycleStage` to tell a stage move from a text change.
-
-See [Law change alerts](/api-guide/alerts#pending-federal-rules-amendments).
-
-</Accordion>
-<Accordion title="New: Rules Committee records">
-
-Two metered routes under `/us/rulemaking/committee-records/` serve Judicial Conference Rules Committee records: minutes, agenda books, reports, rules packages, drafts, public comments and rules suggestions.
-
-- **Endpoints:** `GET /us/rulemaking/committee-records/list` (1 credit per page) and `GET /us/rulemaking/committee-records/{recordId}` (2 credits).
-- **Filters:** `committee`, `docType`, `year`, `ruleSet`, `rule` (needs `ruleSet`) and `docketId`.
-- **Links:** each record names its comment dockets and Federal Rules, with the `method` and `confidence` of each link.
-- **Public comments and rules suggestions:** `title`, `filename` and page text are `null` and `textWithheld` is `true`. `sourceUrl` points at the original.
-
-See [US Rulemaking](/api-guide/rulemaking#rules-committee-records).
-
-</Accordion>
-<Accordion title="Fixed: corrected text for 114 Federal Rules">
-
-- The Civil, Criminal, Evidence, Appellate and Bankruptcy Rules and the Supreme Court Rules now serve corrected text for 114 rules.
-- `actStatus` of dead rules: abrogated US Code appendix rules now report `repealed`. Transferred rules (Appellate Rule 35, Criminal Rules 22 and 54) report `transferred`. `excludeRepealed=true` drops both.
-- No change events were emitted.
-
-</Accordion>
-</AccordionGroup>
 </Update>
 
 <Update label="2026-11-06" description="US_TREATY corpus type and treaty citations" tags={["Corpus", "Breaking"]}>
 
-### New: `US_TREATY` corpus type and treaty citations
+- New `US_TREATY` type holds the Senate record of treaties since 1949.
+- **Action needed:** `US_TAX_TREATY` now holds only IRS income tax treaties and Treasury explanations, so send `["US_TAX_TREATY", "US_TREATY"]` to keep the old results.
+- [Treaty citations](/api-guide/concepts/citation-formats#treaty-citations) like `S. Treaty Doc. No. 98-9` resolve, while series such as `U.S.T.` are recognized but return `not_held`.
 
-- **New token `US_TREATY`:** the Senate record for 782 treaties since 1949 (1,492 documents). Sources: `senate_treaty`, `senate_treaty_resolution`, `senate_treaty_document`.
-- **Treaty citations:** `S. Treaty Doc. No. 98-9` resolves to the Senate record. `20 U.S.T. 361`, `T.I.A.S. No. 6638`, `T.S. No. 993`, `E.A.S. No. 12`, `1 Bevans 631` and `658 U.N.T.S. 163` are recognised and return `missReason: "not_held"` with a `missReasonHint`.
-
-### Changed: `US_TAX_TREATY` no longer holds the Senate record
-
-<Warning>
-  `US_TAX_TREATY` now holds only IRS income tax treaties and Treasury technical explanations (173 documents).
-  The Senate record moved to `US_TREATY`. To keep the old result set, send both: `["US_TAX_TREATY", "US_TREATY"]`.
-</Warning>
-
-See [Federal coverage](/api-guide/coverage/federal) and [treaty citations](/api-guide/concepts/citation-formats#treaty-citations).
 </Update>
 
 <Update label="2026-11-03" description="US Rulemaking API" tags={["Endpoint"]}>
 
-### New: US Rulemaking API
+- New [US Rulemaking API](/api-guide/rulemaking): Regulations.gov dockets, Unified Agenda history, OIRA review and Congressional Review Act links, tied by RIN.
+- Each cross-link is marked `verified`, `candidate` or `ambiguous`.
 
-Six `GET` routes under `/us/rulemaking/` serve Regulations.gov dockets and documents, Unified Agenda history, OIRA review and Congressional Review Act links, tied together by the RIN.
-
-- `GET /us/rulemaking/dockets/{docketId}` (2 credits)
-- `GET /us/rulemaking/dockets/list` (1 per page)
-- `GET /us/rulemaking/dockets/{docketId}/documents` (1 per page)
-- `GET /us/rulemaking/rins/{rin}` (3)
-- `GET /us/rulemaking/rins/{rin}/agenda` (1 per page)
-- `GET /us/rulemaking/coverage` (free)
-
-Cross-links to the Federal Register, the CFR, public laws and related RINs carry a `quality` of `verified`, `candidate` or `ambiguous`.
-
-See [US Rulemaking](/api-guide/rulemaking).
 </Update>
 
 <Update label="2026-10-30" description="State regulation browse levels" tags={["Endpoint"]}>
 
-### New: state regulation browse levels
+- You can now [browse some state regulation codes by agency](/api-guide/recipes/browse-hierarchy#state-regulations-umbrella-agency-and-program), with new `umbrella`, `agency` and `program` filters.
 
-`GET /us/statutes/divisions` lists the agency level that some state regulation codes print above their chapters.
-
-- **New filters:** `umbrella`, `agency` and `program`, for state regulations only. Each needs `code`.
-- **New node kinds:** `umbrella`, `agency`, `program` and `subpart`. Pass each back as the filter of the same name.
-- **Maine** uses umbrellas. **Virginia** and **Wyoming** list agencies, and Wyoming adds programs. `subpart` also works for Louisiana and Mississippi.
-- Costs 1 credit per level that returns rows.
-
-See [Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy#state-regulations-umbrella-agency-and-program).
 </Update>
 
 <Update label="2026-10-29" description="Official Python and TypeScript SDKs" tags={["SDK"]}>
 
-### New: official Python and TypeScript SDKs
+- Official [SDKs](/api-guide/sdks/overview) are out: `pip install vaquill` (includes a command line tool) and `npm install @vaquill-ai/sdk`.
 
-- **Python:** `pip install vaquill` (Python 3.11 or later), sync and async clients.
-- **TypeScript:** `npm install @vaquill-ai/sdk` (Node 20 or later).
-- **CLI:** the Python package ships a `vaquill` command.
-- Includes retries, typed errors, pagination iterators, an optional spend guard and webhook signature verification.
-
-See [SDKs](/api-guide/sdks/overview).
 </Update>
 
 <Update label="2026-10-26" description="Fuller section text for Iowa and Wisconsin" tags={["Corpus", "Fix"]}>
 
-### Changed: fuller section text for Iowa and Wisconsin
+- Iowa sections now keep their third-level `(n)` labels, and Wisconsin sections keep tables, forms and effective-date text.
+- Refresh any cached `charStart` and `charEnd` [pinpoint](/api-guide/concepts/pinpoints) offsets for these sections.
 
-- **Iowa:** sections now keep their third-level `(n)` labels.
-- **Wisconsin:** sections now keep their tables, forms and effective-date text.
-- `charStart` and `charEnd` for these sections index into the new text. Refresh cached offsets: `structure.textSha256` changes when the text does.
-
-See [Pinpoints](/api-guide/concepts/pinpoints).
 </Update>
 
 <Update label="2026-10-25" description="Pinpoint lookups" tags={["Endpoint"]}>
 
-### New: pinpoints
+- A citation such as `625 ILCS 5/11-601(c)` now returns [subsection (c) itself](/api-guide/concepts/pinpoints), across resolve, section text, search and citation extraction.
+- A subsection that does not exist returns `matched: false`.
 
-A citation such as `625 ILCS 5/11-601(c)` now returns the text of subsection (c) itself, not only the parent section.
-
-- **`GET` and `POST /us/statutes/resolve`:** a pinpoint adds a `pinpoint` object beside `section`, on each batch item too. It has the unit's `text`, `leadIn`, `children`, `siblings`, character offsets and `structure`.
-- **`GET /us/statutes/section/{actId}/body`:** pass `pinpoint=(c)(1)` to get one unit beside the full body.
-- **`POST /us/statutes/extract-citations`:** a resolved row with a pinpoint gets `pinpointMatch`.
-- **`POST /us/statutes/search`:** set `includePinpoint: true` to get `pinpoints`, keyed by `actId`.
-- Labels with a hyphen or dot are one label: `(d-1)`, `(a-5)`, `(f)(1.5)`.
-- A pinpoint the section does not have returns `matched: false` with `matchLevel`, `unmatched` and `available`. A section with no recoverable outline says `no_structure`.
-
-See [Pinpoints](/api-guide/concepts/pinpoints).
 </Update>
 
 <Update label="2026-10-22" description="Boolean terms-and-connectors search" tags={["Endpoint"]}>
 
-### New: Boolean search (`matchType: "boolean"`)
+- Statute search now takes [terms-and-connectors queries](/api-guide/concepts/boolean-search) with `matchType: "boolean"`.
+- A malformed expression gets a `422` and is not charged.
 
-`POST /us/statutes/search` accepts a terms-and-connectors expression when you send `matchType: "boolean"`.
-
-```json
-{ "query": "\"security deposit\" /s (return OR refund) NOT commercial", "matchType": "boolean", "state": "ca" }
-```
-
-- **Operators:** `AND`, `OR`, `NOT`, `/s`, `/p`, `/N` (1 to 255), `+s`, `+p`, `+N`, `atleastN(term)`, `atmN(term)`, exact phrases, the wildcards `*`, `!` and `?`, and `( )`. Word operators are UPPERCASE.
-- Other services' spellings such as `w/5`, `NEAR/5` and `ADJ` are accepted. See [Also accepted](/api-guide/concepts/boolean-search#also-accepted).
-- **Field restrictions:** `title( )` and `cite( )`.
-- **New response fields** (Boolean mode only): `parsedQuery` shows how the expression was read, and `queryWarnings` lists warnings about ambiguous expressions.
-- In `any` mode, `queryHint` says when a query looks Boolean.
-- A malformed expression is a `422` with the character position, and is not charged.
-- Pricing: 4 credits per call. A `503` is refunded.
 </Update>
 
 <Update label="2026-10-08" description="US Virgin Islands and American Samoa" tags={["Corpus"]}>
 
-### New: the US Virgin Islands and American Samoa
+- `state` now accepts `vi` and `as`, with statutes, regulations and court rules for both [territories](/api-guide/coverage/states).
+- Only American Samoa has a constitution held.
 
-`state` now accepts `vi` and `as`, for 56 jurisdictions. Both are `kind: "territory"` on `GET /us/statutes/coverage`.
-
-| | Statutes | Regulations | Constitution | Court rules |
-|---|---:|---:|---:|---:|
-| American Samoa | 3,576 | 2,490 | 71 | 470 |
-| Virgin Islands | 12,937 | 181 | - | 900 |
-
-Citations that resolve: `Am. Samoa Code Ann. § 46.4810`, `A.S.C.A. § 46.4810`, `Am. Samoa Admin. Code § 4.2126`, `V.I. Code Ann. tit. 14, § 1`, `12 V.I. R. & Regs. § 803-52` and `V.I. R. Civ. P. 6-3`.
 </Update>
 
 <Update label="2026-10-08" description="State register notices" tags={["Corpus"]}>
 
-### New: state register notices
+- Proposed, adopted and emergency rule notices from [state registers](/api-guide/registers) are searchable as `corpusType=STATE_REGISTER`.
+- They read `goodLawStatus: "unknown"`.
 
-`corpusType=STATE_REGISTER` holds proposed, adopted and emergency rule notices from state registers: 144,876 items across 24 jurisdictions.
-
-- Items carry `goodLawStatus: "unknown"`. `year` is the year of the issue.
-- A register page cited by volume and page resolves with `matchLevel: "register_reference"`.
-
-See [State administrative registers](/api-guide/coverage/states#state-administrative-registers).
 </Update>
 
 <Update label="2026-10-08" description="matchLevel flag on resolve answers" tags={["Endpoint"]}>
 
-### New: `matchLevel` on resolve answers
+- Citation answers now carry [`matchLevel`](/api-guide/concepts/citation-formats#when-the-answer-is-not-the-exact-unit-you-cited-matchlevel) when the result is not the exact unit you cited.
 
-`GET` and `POST /us/statutes/resolve` carry an optional `matchLevel` when `section` is not the exact unit you cited. An exact match carries none of these fields.
-
-| `matchLevel` | Meaning | Companion field |
-|---|---|---|
-| `container` | You cited a chapter, series, article, part or amendment. `section` is the first section inside it | `container` |
-| `multiple` | You cited several sections. `section` is the first | `citedSections` |
-| `repaired` | You wrote a recognised miscite of a code name. `section` is the section it names | `repair` |
-| `register_reference` | You cited a state register page. `section` is the register item, or a rule whose history cites it | `registerReference` |
-
-See [matchLevel](/api-guide/concepts/citation-formats#when-the-answer-is-not-the-exact-unit-you-cited-matchlevel).
 </Update>
 
 <Update label="2026-10-08" description="County and district trial-court rules" tags={["Corpus"]}>
 
-### New: county and district trial-court rules
+- Added local rules from [county and district trial courts](/api-guide/coverage/states#court-rules-from-county-and-district-trial-courts) under `corpusType=STATE_RULES`.
 
-5,363 local rules from 38 trial courts, under `corpusType=STATE_RULES` with the county or district in the `actId`. Citations such as `Cook Cnty. Cir. Ct. R. 2.1`, `LRSF 16.15`, `KCLCMR 7` and `Phila. R.J.A. 4008` resolve.
-
-See [Court rules from county and district trial courts](/api-guide/coverage/states#court-rules-from-county-and-district-trial-courts).
 </Update>
 
 <Update label="2026-10-08" description="Additions to existing corpora, corpusType enum" tags={["Corpus"]}>
 
-### Changed: `corpusType` enum
+- Added [state content](/api-guide/coverage/states#per-jurisdiction-matrix), including Maryland regulations, court and bar rules, and missing statute sections in several states.
+- **Action needed:** Nevada arbitration and mediation rules are now cited `Nev. Arb. R. n` and `Nev. Med. R. n`, no longer `Nev. R. ADR n`.
 
-The OpenAPI `corpusType` enum now has 23 tokens: the 22 on [Corpus types](/api-guide/concepts/corpus-types) and `USC_ANNUAL`, which is not searchable. `state` accepts 56 jurisdictions.
-
-### New: additions to existing corpora
-
-Per-jurisdiction counts are in the [coverage matrix](/api-guide/coverage/states#per-jurisdiction-matrix).
-
-- **Maryland regulations:** all 36 COMAR titles, 29,433 sections. Cite `COMAR 36.04.02.02`.
-- **Nebraska statutes:** about 9,400 sections added, including comma-numbered sections and the Uniform Commercial Code.
-- **Rhode Island and Texas statutes:** missing sections added. Texas adds the Revised Civil Statutes (`Tex. Vernon's Civil Statutes § 6243n`) and Code of Criminal Procedure articles (`Tex. Code Crim. Proc. art. 38.22`).
-- **Missouri court rules:** 1,536 sections, cited `Mo. Sup. Ct. R. 55.03`.
-- **Vermont court rules:** 833 rules, cited `Vt. R. Civ. P. 26`. Every jurisdiction now carries court rules.
-- **Federal local court rules:** 6,234 rules from 52 courts.
-- **Bar-published rules:** professional-conduct and bar rules for California, Oregon, Virginia, the District of Columbia, Georgia, Idaho, Florida and Texas. See [Where bar associations supply the text](/api-guide/coverage/states#where-bar-associations-supply-the-text).
-- **Nevada ADR rules:** `Nev. R. ADR n` is now the General Provisions only. Arbitration and mediation are `Nev. Arb. R. n` and `Nev. Med. R. n`.
-- **West Virginia:** `W. Va. R. Law. Disc. P. 6.3` and `W. Va. R. Jud. Disc. P. 7.1`.
-- **Florida:** admissions rules (`Fla. Bar Admis. R. 3-23.3`).
-- **Montana:** `Mont. Code Jud. Conduct R. 2.9` and `Mont. Sent. Rev. Div. R. 4`.
-- **Massachusetts:** juvenile and probate rules under their own families, such as `Mass. Juv. Ct. Care & Prot. Rule 5` and `Mass. Prob. & Fam. Ct. Rule 4-09`.
-- **Hawaii evidence rules:** served rule by rule, as `Haw. R. Evid. 404`.
-- **Pennsylvania:** the Constitution's Schedule is served apart from Article V (`Pa. Const. sched. art. V, § 4`), plus 35 P.S. ch. 780 (`35 P.S. § 780-102`).
-- **Puerto Rico:** Reorganization Plan No. 2-2011 and the 1930 Civil Code, all marked repealed (`Cód. Civ. 1930 P.R. art. 481`).
-- **Maine and New Hampshire:** the MaineCare manual (`10-144 C.M.R. ch. 101, ch. II, § 25`) and Department of Environmental Services rules (`N.H. Admin. Rules, Env-Wq 403.17`).
-
-State session laws are served by their own endpoints. See [State Session Laws](/api-guide/session-laws).
 </Update>
 
 <Update label="2026-10-07" description="Federal local rules, Guam, Northern Mariana Islands" tags={["Corpus"]}>
 
-### New: federal local court rules
+- New `FEDERAL_LOCAL_RULES` type searches [federal courts' local rules](/api-guide/coverage/federal), and a rule number that names no court is refused.
+- `state` now accepts `gu` and `mp`, but some [court-rule sets](/api-guide/coverage/states) are one document, so a rule citation returns the whole set.
+- Fixed: added missing court rules in Maryland, Nevada, Ohio, Mississippi and Montana, and more citation forms now resolve.
 
-`corpusType=FEDERAL_LOCAL_RULES` searches a federal court's own rules, separate from the national Federal Rules of Procedure (`FEDERAL_RULES`). It holds 6,234 rules from 52 courts: the 13 courts of appeals, six national courts and 32 district courts.
-
-- Citations such as `3d Cir. L.A.R. 26.1`, `Fed. Cl. R. 59`, `Mil. R. Evid. 803` and `S.D.N.Y. Local Civ. R. 7.1` resolve through `/us/statutes/resolve`.
-- A bare number that names no court is refused rather than guessed.
-
-See [Federal coverage](/api-guide/coverage/federal).
-
-### New: Guam and the Northern Mariana Islands
-
-`state` now accepts `gu` and `mp`, for 54 jurisdictions. The OpenAPI `corpusType` enum has 22 tokens.
-
-| | Statutes | Regulations | Constitution | Court rules |
-|---|---:|---:|---:|---:|
-| Guam | 17,848 | 5,956 | - | 593 |
-| Northern Mariana Islands | 6,993 | 11,904 | 147 | 514 |
-
-- Citations such as `9 Guam Code Ann. § 16.10`, `2 N. Mar. I. Code § 7222` and `165 N. Mar. I. Admin. Code § 165-30.1-101` resolve.
-- Some court-rule sets are held as one document per set, so a citation to one rule returns the whole set. See [State and territory coverage](/api-guide/coverage/states).
-
-### Fixed
-
-- Maryland court rules (Titles 18 and 19) and Nevada, Ohio, Mississippi and Montana court rules gained missing rules.
-- About 250 more citation forms are read, including publisher abbreviations, parallel citations and state court-rule styles.
 </Update>
 
 <Update label="2026-10-06" description="State session law search, multi-value filters" tags={["Endpoint"]}>
 
-### New: search state session laws
+- You can now [search state session laws](/api-guide/session-laws#searching-the-text) by plain words, citation, code section or bill number, over enacted text only.
+- The `series` and `instrumentType` list filters take several values, and an unlisted value gets a `422`.
 
-`POST /us/session-laws/search` finds state session laws by plain-language question, title words, quoted phrase, citation, code section or bill number. Results are ranked, each with the matching passage and a snippet. Costs 4 credits per page.
-
-- It searches enacted text. Struck language is never searched.
-- Ranking uses keyword relevance only. Each result says how it matched (`matchType`, `matchedBy`). There is no "no good match" flag.
-- Filters: `jurisdiction`, `session`, `series`, `instrumentType`, `approvedFrom`, `approvedTo`. `limit` is 1 to 25, and `offset` plus `limit` reaches at most the 60 best matches.
-- An empty result is charged. A validation failure is a `422` and is not charged.
-
-See [Searching the text](/api-guide/session-laws#searching-the-text).
-
-### Changed
-
-- `series` and `instrumentType` on `GET /us/session-laws/list` take several values (repeat the parameter, combined with OR). A value outside the published list is a `422`, not an empty charged page.
-- The OpenAPI document now publishes allowed values on each value of every enum field (`state`, `corpusType`, `source`, `fields`, `actStatus` and others). `actStatus` is now published on `POST /us/statutes/count` and `GET /us/statutes/divisions`.
 </Update>
 
 <Update label="2026-10-05" description="State session laws" tags={["Corpus", "Endpoint"]}>
 
-### New: state session laws
-
-State session laws as enacted, from the 2025 sessions: 20,604 acts across 50 jurisdictions. See [State Session Laws](/api-guide/session-laws).
-
-| Endpoint | Credits |
-|---|---:|
-| `GET /us/session-laws/list` | 1 per page |
-| `GET /us/session-laws/{sessionLawId}` | 2 |
-| `GET /us/session-laws/{sessionLawId}/body` | 6 per page |
-| `POST /us/session-laws/batch` | 2 per law served |
-| `GET /us/session-laws/changes` | 1 per page |
-| `GET /us/statutes/section/{actId}/enactments` | 1 |
-
-- `GET /us/session-laws/{sessionLawId}` also takes a citation in place of the id, for 2 more credits.
-- `list` requires `jurisdiction` and filters by session, series, instrument type, approval date and effective date.
-- Each law carries its approval date, effective dates, veto outcome, sources and, in 11 jurisdictions, the code sections it changed.
+- [State session laws](/api-guide/session-laws) from the 2025 sessions are served with their text, dates and veto outcome.
+- You can list the acts that changed a code section, in CA, DC, HI, KY, MO, MS, NE, UT and WA.
 - A law with a known text defect returns `textStatus: "withheld"` and the reason.
-- `batch` returns up to 50 laws by id or citation. `includeBody: true` adds each first page of text at 6 credits per page.
-- `changes` is a cursor feed of laws served, corrected, withdrawn or merged.
-- `enactments` lists the session laws printed against a code section, in CA, DC, HI, KY, MO, MS, NE, UT and WA.
-- `POST /us/statutes/resolve` recognises a session law citation that names no code section: `matchedCorpus: "session_law"` plus a `sessionLaw` block (`resolved` stays `false`, `section` stays `null`).
-- `GET /us/statutes/coverage` gains a `sessionLaws` block per jurisdiction.
+
 </Update>
 
 <Update label="2026-09-23" description="Browse and search inside containers" tags={["Endpoint", "Fix"]}>
 
-### New: three more corpora you can browse as a tree
+- You can now [browse](/api-guide/recipes/browse-hierarchy) the US Constitution, state constitutions and Federal Rules as trees.
+- Search and count can be limited to one constitutional article or one Federal Rules set.
+- Filters that do not fit the content type now get a `422` before any charge.
+- Fixed: state `code` filters such as `ca_pen` that returned nothing now match.
 
-`GET /us/statutes/divisions` now browses `CONSTITUTION`, `STATE_CONSTITUTION` and `FEDERAL_RULES`.
-
-- `corpusType=CONSTITUTION` lists the Preamble, the seven articles and the 27 amendments. Pass one back as `article` (`article=Amendment XIV`) for its sections.
-- `corpusType=STATE_CONSTITUTION&state=nm` lists a state constitution's articles the same way.
-- `corpusType=FEDERAL_RULES` lists the rule sets (FRCP, FRE, FRCrP, FRAP, FRBP, Supreme Court Rules and the FRCP supplemental rules). `code=frcp` lists the rules in one.
-- Rule sets from the U.S. Code appendix are listed as their own sets (`uscapp_t28a_fre`).
-
-<AccordionGroup>
-
-<Accordion title="New: New York articles can be entered">
-
-The new `article` parameter opens a New York article: `corpusType=STATE&state=ny&code=ny_jud&article=2`.
-
-</Accordion>
-
-<Accordion title="New: `browsable` on the coverage legend">
-
-Each entry in the `corpusTypes` legend of `GET /us/statutes/coverage` now carries `browsable`, which says whether `/divisions` accepts that corpus.
-
-</Accordion>
-
-<Accordion title="New: search within an article or a rule set">
-
-`POST /us/statutes/search` takes a new `article` filter, and `code` takes a federal rule set. `POST /us/statutes/count` takes the same.
-
-- `{"corpusType": "CONSTITUTION", "article": "Amendment XIV"}`
-- `{"corpusType": "STATE_CONSTITUTION", "state": "nm", "article": "Article IV"}`
-- `{"corpusType": "STATE", "state": "ny", "code": "ny_jud", "article": "2"}`
-- `{"corpusType": "FEDERAL_RULES", "code": "frcp"}`, or `code=uscapp_t28a_fre` for the Federal Rules of Evidence as the U.S. Code appendix prints them.
-
-Results from these corpora carry a `parent` with `article` or the rule-set `code`. A shape that cannot be answered is a `422` and is not charged. Examples: an `article` without a matching `corpusType`, a state constitution without `state`, a New York article without its `code`.
-
-See [Search within a container](/api-guide/recipes/browse-hierarchy#search-within-a-container).
-
-</Accordion>
-
-<Accordion title="Changed: scoping errors are not charged">
-
-- `/divisions` requests whose filters do not fit the corpus (unbrowsable `corpusType`, missing `state`, unused filter) are a `422` before any credit is taken.
-- `POST /us/statutes/search` and `POST /us/statutes/count` refuse `titleNumber` without `corpusType` USC or CFR, and `chapter` or `part` without its container, with a `422`. `count` used to count title 28 of every corpus that numbers its titles.
-- `corpusType=CFR&titleNumber=17&chapter=II&part=240` now works. With a `part`, `chapter` is ignored and `note` says so. Without a `part`, it is a `422`.
-
-</Accordion>
-
-<Accordion title="Fixed: state code searches match codes stored in capitals">
-
-`code` filters such as `code=ny_jud` and `code=ca_pen` returned no results because the publisher stores `JUD` and `PEN`. Codes now match whatever case the publisher uses, on search and on `/count`.
-
-</Accordion>
-
-<Accordion title="Changed: `/coverage` publishes its response schema">
-
-`GET /us/statutes/coverage` now publishes the full shape of `data` and `meta` in the OpenAPI document. The response itself is unchanged. For the age of a source, read `GET /boards`. For what a section is current through, read `currentThrough` on the section.
-
-</Accordion>
-</AccordionGroup>
 </Update>
 
 <Update label="2026-09-14" description="Scope counting, batch full text, truncated listings" tags={["Endpoint"]}>
 
-### New: size a scope before you walk it
+- `POST /us/statutes/count` counts the sections matching your filters, and batch section reads can include full text.
+- When a [listing](/api-guide/recipes/browse-hierarchy) says `truncated: true`, pass `nextCursor` back as `cursor` to get the rest.
+- `renumberedTo` and `transferredTo` are not section ids, so read the new `renumberedToLabel` and `transferredToLabel`.
 
-`POST /us/statutes/count` takes the scoping filters and returns an exact section count. No query, no ranking. Costs 1 credit, and a scope that matches nothing is refunded.
-
-Count a scope, list it with `/divisions`, then rank within it with `/search`.
-
-<AccordionGroup>
-
-<Accordion title="New: full text for many sections in one call">
-
-`POST /us/statutes/sections` now accepts `includeBody`. Each section returns its text on `body`. Billing is the ordinary body rate per row that returns text. Rows whose text cannot be resolved come back `null` and are not charged. Read `creditsConsumed` for the charge.
-
-</Accordion>
-
-<Accordion title="Changed: `changedSince` returns `changedSectionCount`">
-
-A search with `changedSince` returns `changedSectionCount`, the number of sections changed in that window before ranking. `changedSince` filters a ranked search, so you get the most relevant slice of the window. For a complete inventory, use a board watch, which costs no credits.
-
-</Accordion>
-
-<Accordion title="Changed: enumeration reports when it is incomplete">
-
-- `GET /us/statutes/divisions` now returns `truncated` and `nextCursor`. When `truncated` is true, pass `nextCursor` back as `cursor` until it is null.
-- Rows are in statutory order within a response. Pages are walked in storage order, so sort the union yourself.
-- The endpoint also accepts `excludeRepealed` and `actStatus`.
-
-</Accordion>
-
-<Accordion title="Changed: successor pointers are readable">
-
-`renumberedTo` and `transferredTo` are raw publisher pointers (`self:4651`), not an `actId`. Passing one to a section endpoint is a 404. They now come with `renumberedToLabel` and `transferredToLabel` (`section 10105 of Title 34`).
-
-</Accordion>
-</AccordionGroup>
 </Update>
 
 <Update label="2026-09-13" description="Colorado court rules" tags={["Corpus"]}>
 
-### New: Colorado court rules in `STATE_RULES`
+- Added [Colorado court rules](/api-guide/coverage/states), including the Practice Standards under C.R.C.P. 121.
+- Some rules show 2023 text, and their `sourceNote` names the later order that changed them.
 
-1,194 Colorado court rules, Chapters 1 to 38: civil, criminal, appellate, juvenile, probate, evidence, professional conduct and more. The statewide Practice Standards under C.R.C.P. 121 are cited individually, as `C.R.C.P. 121 § 1-15`.
-
-- Some rules serve their 2023 text. Their `sourceNote` names the adopted order that changed them.
-- The Colorado Rules of ICWA Procedure (Chapter 28.3) carry `actStatus=suspended`.
-
-See [state coverage](/api-guide/coverage/states).
 </Update>
 
 <Update label="2026-09-12" description="State Attorney General opinions, September 8 to 12" tags={["Corpus"]}>
 
-### New: `STATE_AG_OPINION`
+- Added formal [state attorney general opinions](/api-guide/coverage/states#state-attorney-general-opinions) (`STATE_AG_OPINION`), which are persuasive, not binding.
+- Montana opinions have no date and Ohio opinions only a year, so `asOf` queries do not cover them.
+- **Action needed:** `CA_AG_OP_` ids are retired, so look up any you stored again by citation.
 
-A new `corpusType` for formal written opinions in which a state's chief legal officer construes that state's statutes, constitution and regulations. The corpus grew from 1 to 36 jurisdictions and 73,514 opinions over September 8 to 12.
-
-<Warning>
-  Opinions are persuasive authority, not binding law. Every section carries `goodLawStatus: "unknown"`.
-  See [Status and currency](/api-guide/concepts/status-and-currency).
-</Warning>
-
-- **Jurisdictions:** 36, including Delaware, Arkansas, Indiana, California, Missouri, Washington, Texas, Ohio and the District of Columbia. Each is a change-alert board.
-- **`series`:** where a jurisdiction runs more than one series, the `series` field carries the publisher's label (Washington `AGO` and `AGLO`, Georgia Official and Unofficial). `series` is also part of the `actId`.
-- **No issue date:** Montana and Ohio opinions carry only a `year` (Ohio) or no date (Montana), so they do not answer an `asOf` query.
-- **Identifiers:** West Virginia, Mississippi and the District of Columbia publish no opinion number. Their identifiers use the issue date and, where needed, the requesting official.
-- **California:** the 23 legacy `CA_AG_OP_*` identifiers are retired. The state is served under `AGOP_CA_*` with series `OP`, `CV`, `CR` and `SO`. If you stored a `CA_AG_OP_` identifier, re-resolve it by citation.
-
-See the per-state table on [state coverage](/api-guide/coverage/states#state-attorney-general-opinions).
 </Update>
 
 <Update label="2026-09-08" description="FTC HSR interpretations and advocacy filings" tags={["Corpus"]}>
 
-### New: FTC HSR interpretations and advocacy filings
+- Added FTC premerger (Hart-Scott-Rodino) interpretations and advocacy filings to [agency guidance](/api-guide/coverage/agency-guidance).
+- Informal interpretations are staff views, and advocacy filings bind nobody.
 
-Two new `source` codes under `corpusType=AGENCY_GUIDANCE`.
-
-- **`ftc_hsr_interpretation`:** 4,589 Hart-Scott-Rodino premerger notification interpretations, 1978-2025. Filter formal (20) from informal (4,569) with `documentSubtype`. `construedRule` carries the rule number. `respondingStaff` names who answered.
-- **`ftc_advocacy_filing`:** 860 comments and letters, 1985-2026, from the Commission and its staff to legislatures, courts and agencies. They have their own `forum` (`ftc_advocacy`).
-
-`goodLawStatus` is `unknown` on both. Informal interpretations are staff views and advocacy filings bind nobody. Each document says so in `coverageNote`. Formal interpretations may carry `supersedes` and `supersededBy`.
 </Update>
 
 <Update label="2026-09-07" description="NLRB Board decisions, full archive" tags={["Corpus"]}>
 
-### Changed: NLRB Board decisions widen to the full archive
+- [NLRB Board decisions](/api-guide/coverage/federal) now go back to 1935, and each reads `goodLawStatus: "unknown"`.
 
-`source=nlrb_board_decision` grows from a 15-year window of 2,762 decisions to 66,597 decisions, 1935-12-30 to date. `corpusType=AGENCY_ADJUDICATION` now serves 100,920 sections across its seven bodies.
-
-- Citation forms are served as the Board prints them: `NNN NLRB No. N` for slip opinions and `NNN NLRB NNNN` for bound volumes.
-- `goodLawStatus` is `unknown` on every decision. Each carries a `coverageNote`.
 </Update>
 
 <Update label="2026-09-07" description="IRS written determinations, not precedent" tags={["Corpus"]}>
 
-### New: IRS written determinations under `AGENCY_GUIDANCE`
+- Added [IRS written determinations](/api-guide/coverage/agency-guidance) from 1999.
+- Each binds one taxpayer and may not be cited as precedent (26 U.S.C. § 6110(k)(3)).
+- Search both `section 501(c)(3)` and `§ 501(c)(3)`, because the text may differ from the printed page.
 
-`source=irs_written_determination`: determinations released under 26 U.S.C. § 6110, 1999-01-08 to 2026-09-04. 35,485 are reachable through the API. See [Agency guidance coverage](/api-guide/coverage/agency-guidance).
-
-<Warning>
-  A written determination binds one taxpayer and may not be cited as precedent (26 U.S.C. § 6110(k)(3)).
-  Each carries `actStatus: "non_precedential"` and a `currencyNote`.
-</Warning>
-
-- `effectiveDate`, `effectiveYear` and the UILC issue codes come from the IRS.
-- `goodLawStatus` is `unknown`.
-- OCR-read documents carry `extractionMethod: "ocr"`, otherwise `"text_layer"`. A passage may read `section 501(c)(3)` where the page prints `§ 501(c)(3)`, so search for either form.
 </Update>
 
 <Update label="2026-09-07" description="Coverage total and filterable corpus types" tags={["Corpus", "Endpoint"]}>
 
-### New: every counted corpus type is filterable
+- Every counted [corpus type](/api-guide/concepts/corpus-types) can now be used as a filter.
+- Statutes at Large is law as enacted and the Internal Revenue Manual is procedure, so use `corpusType=USC` for current law.
 
-The published `corpusType` enum has all 19 tokens, including `CFR_ANNUAL`, `FEDERAL_REGISTER_NOTICE`, `STATUTE_COMPILATION` and `AGENCY_ADJUDICATION`. These `source` values are live: `nlrb_board_decision`, `sec_commission_opinion`, `bia_precedent`, `ag_precedent`, `cfpb_enforcement_action` and `irs_irm`.
-
-### Changed: coverage at 4,983,685 sections
-
-`GET /us/statutes/coverage` reports `sectionCount` across all 52 jurisdictions.
-
-| | Sections |
-|---|---:|
-| **Total** | **4,983,685** |
-| Federal | 1,502,173 |
-| State and territory | 3,481,512 |
-
-The Internal Revenue Manual is agency procedure, not law. Statutes at Large is law as enacted, with `goodLawStatus: "unknown"`. Use `corpusType=USC` for current law.
 </Update>
 
 <Update label="2026-09-06" description="CMS Medicare Internet-Only Manuals" tags={["Corpus"]}>
 
-### New: CMS Medicare Internet-Only Manuals under `AGENCY_GUIDANCE`
+- Added [CMS Medicare manuals](/api-guide/coverage/agency-guidance) (`source=cms_iom`), which are agency procedure, not binding law.
+- `asOf` is not bounded for them, because CMS publishes no superseded editions.
 
-`source=cms_iom`: 11,018 sections across 21 publications, cited `Medicare Claims Processing Manual (Pub. 100-04), Ch. 12 SS 20.1`.
-
-- `amendmentYears`, `lastAmendedYear`, `effectiveDate` and `transmittalNumber` come from the revision stamps CMS prints.
-- `GET /us/statutes/coverage` returns `sourceScopeNotes` on each `corpusTypes` entry, keyed by `source`.
-- `asOf` is not bounded for this corpus. CMS publishes no superseded editions, and each passage states its capture date.
-
-<Warning>
-  These manuals are agency procedure, not law. Courts have held that manual provisions are not binding rules. The binding requirements are in the Social Security Act and 42 C.F.R.
-</Warning>
-
-`goodLawStatus` is `unknown`, and `currencyNote` carries the statement above.
 </Update>
 
 <Update label="2026-09-06" description="FTC Part 3 administrative filings" tags={["Corpus"]}>
 
-### New: FTC Part 3 administrative filings under `AGENCY_ADJUDICATION`
+- Added [FTC administrative litigation filings](/api-guide/coverage/federal) from 1995.
+- Results include motions and exhibits as well as orders, so check what each document is.
 
-`source=ftc_administrative_decision`: 18,023 documents from the FTC Part 3 adjudicative docket, 1995 to date. It includes complaints, initial decisions, Commission opinions, consent agreements and orders. Cite by docket (`FTC Docket 9436`) or by File Number in `caseNumber`.
-
-- The unit is a filing, so results mix operative instruments with motions, notices and exhibits.
-- `goodLawStatus` is `unknown`.
-- FTC rules are under `corpusType=CFR`, and FTC advisory opinions stay under `corpusType=AGENCY_GUIDANCE`.
 </Update>
 
 <Update label="2026-09-06" description="OFAC FAQs and their prior versions" tags={["Corpus"]}>
 
-### New: OFAC Frequently Asked Questions, with revision history
+- Added [OFAC FAQs](/api-guide/coverage/agency-guidance) and their prior versions, with `asOf` history from March 22, 2023.
+- `isBounded: true` means you got the earliest text held, which may not be what applied on your date.
+- Rescinded FAQs are absent, and sanctions lists and General Licenses are not included.
 
-`source=ofac_faq` under `corpusType=AGENCY_GUIDANCE`: 989 current FAQs across all 38 OFAC sanctions programs, cited `OFAC FAQ 401`.
-
-- **Prior versions:** 361 are served as their own documents with `actStatus: "superseded"`. Ask for one by `actId`. A superseded version does not compete with the current answer in search.
-- **`asOf`:** `GET /us/statutes/section/{act_id}/body?asOf=2026-04-01` returns the version published on that date, with `asOf.source` = `stored_edition`.
-
-| Your date | What comes back |
-|---|---|
-| on or after the FAQ's first version | that version's text, `isBounded: false` |
-| after 2023-03-22 but before the FAQ existed | `existed: false`, no text |
-| before 2023-03-22 | the earliest text held, `isBounded: true` |
-
-- Revision history begins 2023-03-22. Earlier version records carry `observedDate` and no `effectiveDate`.
-- `isBounded: true` means the text is the earliest held, not the text in force on your date. `isBounded` means something different for `CFR_ANNUAL`, so check `engine` first.
-- A rescinded FAQ number is absent, not marked withdrawn.
-- Sanctions lists and General Licenses are not included. General License links are cross-references.
 </Update>
 
 <Update label="2026-09-06" description="FinCEN AML Act material" tags={["Corpus"]}>
 
-### New: FinCEN Anti-Money Laundering Act of 2020 material
+- Added FinCEN publications under the [Anti-Money Laundering Act of 2020](/api-guide/coverage/agency-guidance), while its rulemakings stay under `FEDERAL_REGISTER`.
 
-`source=fincen_amla_material`: 13 FinCEN publications, including the AML/CFT National Priorities, interagency statements, threat reports and the Section 6305 report to Congress. Cited as `FinCEN, Statement for Banks (AML Act of 2020 Sec. 6101, June 30, 2021)`.
-
-AML Act rulemakings are Federal Register documents. Search them under `corpusType=FEDERAL_REGISTER`.
 </Update>
 
 <Update label="2026-09-05" description="State financial-institutions bulletins" tags={["Corpus"]}>
 
-### New: state financial-institutions bulletins
+- [State agency guidance](/api-guide/coverage/states#state-agency-guidance) now takes a `source` filter for insurance or financial-institutions bulletins.
+- Financial bulletins cover only Arizona, Oregon, New Jersey and Vermont, and read `goodLawStatus: "unknown"`.
 
-`STATE_AGENCY_GUIDANCE` now takes a `source` filter.
-
-| `source` | Contents | Documents |
-|---|---|---:|
-| `state_insurance_bulletin` | Insurance department bulletins, circular letters and orders, 49 states and territories | 13,182 |
-| `state_financial_bulletin` | Financial-institutions bulletins and policy statements for Arizona, Oregon, New Jersey and Vermont | 155 |
-
-- A search with no `source` filter spans both.
-- `state_financial_bulletin` is served `goodLawStatus: "unknown"`.
-- Other states return nothing for `state_financial_bulletin`.
-- Each document carries an `issuedDate`.
 </Update>
 
 <Update label="2026-09-05" description="FinCEN beneficial-ownership guidance" tags={["Corpus"]}>
 
-### New: FinCEN beneficial-ownership guidance
+- Added FinCEN [beneficial ownership guidance](/api-guide/coverage/agency-guidance): FAQs, rule Q&As and the compliance guide.
+- The FAQs and guide predate the August 11, 2026 rule exempting US-formed entities, so use `source=fincen_boi_rule_qa` for the current position.
 
-Three new `AGENCY_GUIDANCE` sources, 145 documents, which takes the token to 40 named sources.
-
-| `source` | Contents | Documents |
-|---|---|---:|
-| `fincen_boi_faq` | Beneficial Ownership Information FAQs | 122 |
-| `fincen_boi_rule_qa` | BOI rulemaking Q&As (2025 interim rule and 2026 final rule) | 22 |
-| `fincen_boi_compliance_guide` | Small Entity Compliance Guide, v1.4 (March 2025) | 1 |
-
-- The FAQs and the guide predate the final rule of August 11, 2026, which exempts US-formed entities from BOI reporting. Every passage carries FinCEN's notice in `currencyNote` with `currencyYear: 2026`.
-- For the current position, use `source=fincen_boi_rule_qa`. The 10 interim-rule Q&As carry `actStatus: "superseded"`.
-- These sources are not a change-alert board.
 </Update>
 
 <Update label="2026-09-05" description="CFR annual editions" tags={["Corpus"]}>
 
-### New: CFR annual editions, 1996 to 2026
+- Added the annual editions of the Code of Federal Regulations from 1996 (`CFR_ANNUAL`), see [point-in-time law](/api-guide/point-in-time).
 
-`corpusType=CFR_ANNUAL` covers the GPO annual editions of the Code of Federal Regulations: 31 editions across all 49 titles, 312,132 distinct sections.
-
-- A section is stored once per distinct text. `editionsObserved` lists every year it was observed. It is a list, not a range.
-- Citation years are each volume's own revised year.
-- It is not a change-alert board. The `cfr` board carries the daily change signal.
-- `CFR_ANNUAL` serves an edition as published. `asOf=YYYY-MM-DD` on `GET /us/statutes/section/{actId}/body` reconstructs a section from change history against the current CFR.
 </Update>
 
 <Update label="2026-09-04" description="Federal Register notices corpus type" tags={["Corpus"]}>
 
-### New: `FEDERAL_REGISTER_NOTICE`
+- Added Federal Register notices since 1994 that act on a rulemaking, such as withdrawals and comment period extensions ([corpus types](/api-guide/concepts/corpus-types)).
+- Other notices, such as meeting notices and permits, are not held.
 
-Federal Register notices from 1994 to present under `corpusType=FEDERAL_REGISTER_NOTICE`: 17,612 documents.
-
-- **Held:** four classes of notice that act on a rulemaking. They are proposed-rule withdrawals, comment period extensions or reopenings, significant agency guidance and negotiated rulemaking. `frNoticeClass` names the class.
-- **Not held:** other notices, such as information collections, meeting notices and permits.
-- **Separate token:** `FEDERAL_REGISTER` holds rules and proposed rules whole.
-- Notices have no CFR cross-references, so a CFR-citation filter does not reach them. Join on `frDocketIds` instead.
-- `amendmentYears` is empty and `goodLawStatus` is `unknown`.
-- The token takes no `source` filter.
 </Update>
 
 <Update label="2026-09-04" description="NLRB Board decisions, 15-year window" tags={["Corpus"]}>
 
-### New: NLRB Board decisions under `AGENCY_ADJUDICATION`
+- Added published [NLRB Board decisions](/api-guide/coverage/federal) from 2012, with the full archive following on September 7, 2026.
 
-`source=nlrb_board_decision`: 2,762 National Labor Relations Board decisions, 2012 to date. The full archive followed on 2026-09-07.
-
-- Citation forms: `NNN NLRB No. N` for slip opinions and `NNN NLRB NNN` once the bound volume closes. They are different identifiers, not variants.
-- Each decision has `caseName`, `caseNumber` (the Board's docket, for example `28-CA-230115`), `volume` and `issuedDate`.
-- `goodLawStatus` is `unknown`. Unpublished Board decisions are out of scope.
 </Update>
 
 <Update label="2026-09-04" description="SEC Commission opinions" tags={["Corpus"]}>
 
-### New: SEC Commission opinions under `AGENCY_ADJUDICATION`
+- Added [SEC Commission opinions](/api-guide/coverage/federal) from 1996, without ALJ initial decisions or settled orders.
+- `supersedes` links show the order of documents in a proceeding, not that the earlier one is bad law.
 
-`source=sec_commission_opinion`: 5,790 SEC adjudicated rulings, 1996-04-05 to 2026-09-01. They include appeals from administrative law judges and review of self-regulatory organization disciplinary actions. Cited by release number: `Exchange Act Release No. 34-106254`. An action issued under several statutes lists every release number in `citableAs`.
-
-- `fileNumber` carries the Administrative Proceeding File Number. Documents sharing one are linked in date order through `supersedes` and `supersededBy`. The links show sequence, not that an earlier document is no longer good law.
-- `goodLawStatus` is `unknown`.
-- ALJ initial decisions and settled orders are not included. Where an opinion names the initial decision it reviews, `relatedCitations` carries the citation.
 </Update>
 
 <Update label="2026-09-04" description="BIA and Attorney General precedent decisions" tags={["Corpus"]}>
 
-### New: the `I&N Dec.` reporter under `AGENCY_ADJUDICATION`
+- Added [immigration precedent decisions](/api-guide/coverage/federal) (`I&N Dec.`) from the Board of Immigration Appeals and the Attorney General, among others.
+- Volumes 1 to 7 are not published, so they are not held.
+- Most read `goodLawStatus: "unknown"`, so check `supersededBy` for overruling links.
 
-3,292 immigration decisions across volumes 8 to 30, 1958 to 2026. They are Board of Immigration Appeals precedents, Attorney General review decisions and legacy INS and USCIS decisions. Filter with `source`:
-
-| `source` | Decisions | Who decided |
-|---|---:|---|
-| `bia_precedent` | 2,714 | the Board of Immigration Appeals |
-| `ag_precedent` | 94 | the Attorney General, on review of the Board |
-| `immigration_admin_precedent` | 484 | Regional Commissioners, District Directors, the Commissioner and the Administrative Appeals Office |
-
-- `decidedBy` carries the deciding authority as EOIR prints it. A decision reviewed by the Attorney General carries both.
-- Overruling links: `supersedes` and `supersededBy`, with the publisher's verb in `dispositionVerb` and the sentence in `history`. `overruled_in_part` does not carry a dead `actStatus`.
-- The corpus stays `goodLawStatus: "unknown"`, except decisions served dead on the Board's own overruling statements.
-- Volumes 1 to 7 are not published by EOIR.
 </Update>
 
 <Update label="2026-09-04" description="CFPB compliance guidance" tags={["Corpus"]}>
 
-### New: CFPB compliance guidance under `AGENCY_GUIDANCE`
+- Added [CFPB circulars and supervisory guidance](/api-guide/coverage/agency-guidance), which read `goodLawStatus: "unknown"`.
 
-111 documents across two new sources:
-
-- **`cfpb_circular`** (16): Consumer Financial Protection Circulars, cited `Circular 2023-01`.
-- **`cfpb_supervisory_guidance`** (95): bulletins, policy statements, interpretive rules and rescissions.
-
-`goodLawStatus` is `unknown` on both. CFPB enforcement actions are under `corpusType=AGENCY_ADJUDICATION`.
 </Update>
 
 <Update label="2026-09-04" description="CFPB enforcement actions" tags={["Corpus"]}>
 
-### New: CFPB enforcement actions under `AGENCY_ADJUDICATION`
+- Added [CFPB enforcement actions](/api-guide/coverage/federal), one record per action.
+- Expired, terminated or dismissed actions are left out of ordinary search.
 
-386 CFPB enforcement actions, filterable with `source=cfpb_enforcement_action`. New fields: `forum`, `court` and `relatedDocuments`.
-
-- **`forum`:** separates administrative proceedings (File No. such as `2024-CFPB-0002`) from civil actions in federal district court, which carry the court's number in `caseNumber`.
-- **One record per action.** `relatedDocuments` names every filing whose text the record carries.
-- **`actStatus`:** an action the Bureau marks `Expired/Terminated/Dismissed` is served dead and is outside ordinary search results. The Bureau's own status string is in `history`.
-- **`goodLawStatus`:** a real verdict for this source. MSPB and OLC records stay `unknown`.
 </Update>
 
 <Update label="2026-09-03" description="STATUTE_COMPILATION corpus type" tags={["Corpus"]}>
 
-### New: `STATUTE_COMPILATION`
+- New `STATUTE_COMPILATION` type holds public laws as amended, including provisions with no U.S. Code address ([corpus types](/api-guide/concepts/corpus-types)).
+- Find them by search, and check `currentThrough`, because they carry no good-law certification.
 
-A federal corpus token for a public law's own text as amended through a stated later public law (GovInfo compilations): 80,276 sections across 2,680 compilations. It covers provisions with no `USC` address. Find them with search. `/us/statutes/resolve` did not resolve "Section 210 of the Public Utility Regulatory Policies Act", with or without `state=federal`, on 2026-11-29.
-
-```http
-POST /us/statutes/search
-
-{ "query": "relationship to antitrust laws under the Public Utility Regulatory Policies Act",
-  "corpusType": "STATUTE_COMPILATION" }
-```
-
-- Each section carries `currentThrough` (for example `Public Law 117-58`). When a compilation states no currency, `compilationCurrencyState` is `"unstated"` and `currentThrough` is `null`.
-- `STATUTE_COMPILATION` carries no `goodLawStatus` certification.
-- GovInfo cross-references into the Code are served as `crossReferencesUsc`.
-- Full text: `GET /us/statutes/section/{actId}/body`.
-- `SESSION_LAW` holds the same laws as enacted, with `actStatus: "enacted"`.
 </Update>
 
 <Update label="2026-09-03" description="AGENCY_ADJUDICATION corpus type: OLC and MSPB" tags={["Corpus"]}>
 
-### New: `AGENCY_ADJUDICATION`
+- New `AGENCY_ADJUDICATION` type, starting with [Office of Legal Counsel opinions and Merit Systems Protection Board decisions](/api-guide/coverage/federal).
+- Legal Counsel coverage ends at volume 44 (2020), and Board decisions start in November 2018 without Federal Circuit reversals.
 
-A federal corpus token for matters decided by a federal body through a formal process. It is separate from `AGENCY_GUIDANCE`. `goodLawStatus` is `unknown` on both launch bodies.
-
-| Body | `source` | Documents | Citation form |
-|---|---|---:|---|
-| Department of Justice Office of Legal Counsel opinions | `olc_opinion` | 1,371 | `NN Op. O.L.C. NNN` |
-| Merit Systems Protection Board decisions | `mspb_precedential`, `mspb_nonprecedential` | 5,455 (106 precedential, 5,349 nonprecedential) | `YYYY MSPB N` (precedential only) |
-
-```http
-POST /us/statutes/search
-
-{ "query": "presidential authority to decline to execute a statute",
-  "corpusType": "AGENCY_ADJUDICATION" }
-```
-
-- **OLC:** each opinion has its volume, starting page, citation, requester, signing official, date and cited statutes. Coverage ends with volume 44 (2020). Supplemental volume 1 (`NN Op. O.L.C. Supp. NNN`) adds opinions from 1933-1977. A withdrawn or superseded opinion carries `actStatus: "superseded"` and the editor's note in `currencyNote`.
-- **MSPB:** decisions from November 2018. Filter with `source=mspb_precedential` or `source=mspb_nonprecedential`, or on the `precedential` boolean. A nonprecedential order is identified by docket number only. Decisions sharing a docket are linked with `supersedes` and `supersededBy`. Federal Circuit reversals are not reflected.
-
-```http
-POST /us/statutes/search
-
-{ "query": "whistleblower reprisal for a protected disclosure",
-  "corpusType": "AGENCY_ADJUDICATION", "source": "mspb_precedential" }
-```
 </Update>
 
 <Update label="2026-08-27" description="State regulations reach all 52 jurisdictions" tags={["Corpus"]}>
 
-### New: state regulations for every US jurisdiction
+- State regulations now cover all 50 states, DC and [Puerto Rico](/api-guide/coverage/states), whose regulations are in Spanish.
 
-State regulations now cover all 52 jurisdictions (50 states, DC and Puerto Rico), about 1.51M rules. Three are new:
-
-| Jurisdiction | Sections |
-|---|---|
-| Puerto Rico | 124,281 |
-| New Hampshire | 38,491 |
-| District of Columbia | 27,401 |
-
-Puerto Rico's reglamentos are published in Spanish, and `language_code` is set accordingly.
-
-- **Re-sourced:** Mississippi, New Jersey, Oregon, Nevada, Hawaii, Alaska, Arizona, Georgia, Rhode Island and Vermont now come from their own publisher. Every section has amendment history and a resolvable `sourceUrl`.
-- **New Mexico:** all 22 NMAC titles are now served.
-- **Colorado:** all 1,155 CCR rules are now served.
-- **Amendment history:** `lastAmendedYear` and `amendmentYears` are now populated for Idaho, Illinois, Minnesota, Ohio, South Carolina, Virginia, Washington and Wisconsin. Where a publisher records no amendment, the API returns null.
 </Update>
 
 <Update label="2026-08-24" description="Tennessee regulations" tags={["Corpus"]}>
 
-### New: Tennessee regulations
+- Added [Tennessee regulations](/api-guide/coverage/states), which you can watch for changes.
+- Section numbers are zero-padded (`0880-05-.01`), so filter `sectionNumber` in that form.
 
-11,608 Tennessee rules from the Official Compilation Rules and Regulations, which takes state regulations to 49 states.
-
-```
-GET /us/statutes/section/STATE_TN_TCRR_C0880_05_S01   Tenn. Comp. R. & Regs. 0880-05-.01
-```
-
-- Watchable as a law-change board (`corpusType=STATE_REGULATION`, `state=tn`).
-- Section numbers are zero-padded as Tennessee cites them (`0880-05-.01`). Filter `sectionNumber` with the padded form.
 </Update>
 
 <Update label="2026-08-23" description="SESSION_LAW corpus type" tags={["Corpus"]}>
 
-### New: `SESSION_LAW`, the US Statutes at Large
+- New `SESSION_LAW` type holds public and private laws in the US Statutes at Large from 1999 ([corpus types](/api-guide/concepts/corpus-types)).
+- Text is as enacted, so use `corpusType=USC` for current law.
 
-A fifteenth `corpusType`: 5,256 public and private laws, 110,287 sections, 1999 to 2026. Laws are served as enacted, with `actStatus: "enacted"` and `goodLawStatus: "unknown"`. Use `corpusType=USC` for current law.
-
-```json
-{ "query": "paycheck protection program eligibility", "corpusType": "SESSION_LAW" }
-```
-
-A US Code section's `publicLawCites` resolve directly into this corpus.
-
-```
-GET /us/statutes/section/SAL_PL116-136_DVA_TII_S1109   CARES Act section 1109
-```
 </Update>
 
 <Update label="2026-08-23" description="State regulations and court rules expand" tags={["Corpus"]}>
 
-### Changed: regulations and court rules
+- Added Utah and Kansas regulations, and New Mexico, New Jersey and Kentucky [court rules](/api-guide/coverage/states).
 
-- State regulations now cover 48 states, with Utah and Kansas added.
-- State court rules now cover 46 jurisdictions, with New Mexico, New Jersey and Kentucky added. All three are watchable as law-change boards.
 </Update>
 
 <Update label="2026-08-21" description="GET /boards catalogue fix" tags={["Fix"]}>
 
-### Fixed: `/boards` truncated its catalogue
+- Fixed: `GET /boards` was cutting off its list of [watchable sources](/api-guide/alerts), so fetch it again if you built a picker from it.
+- It now returns `total` and pages through the full list.
 
-`GET /boards` defaulted to `limit=200` and returned no `total`, so sources sorting last, including `usc`, were missing. The response now carries `total`, and paging is explicit. If you built a source picker from this endpoint, re-fetch it.
-
-`GET /watches` also gained filters.
 </Update>
 
 <Update label="2026-08-20" description="Five section-level endpoints" tags={["Endpoint"]}>
 
-### New: five section-level endpoints
+- New routes on any section show its changes, neighbors, citing sections, definitions and [counterparts in other states](/api-guide/concepts/section-intelligence).
+- Failed and not-found lookups are free, but an empty result for a real section is charged.
 
-Each takes an `actId`.
-
-| Endpoint | Answers | Credits |
-|---|---|---|
-| `GET /us/statutes/section/{actId}/changes` | Has this section moved since we last reviewed it? | 1 |
-| `GET /us/statutes/section/{actId}/related` | What sits around it in the code? | 2 |
-| `GET /us/statutes/section/{actId}/cited-by` | Which sections cite this one? | 2 |
-| `GET /us/statutes/section/{actId}/definitions` | Which defined terms govern it? | 4 |
-| `GET /us/statutes/section/{actId}/cross-state` | How do other states handle this? | 6 |
-
-- `/changes` reads the captured history: when the section was added, each time its text was replaced, and whether it was removed.
-- Not-found and failed lookups are not charged. An empty result for a section that exists is charged.
 </Update>
 
 <Update label="2026-08-18" description="Retrieval dates in coverage" tags={["Endpoint"]}>
 
-### New: `retrieval` in coverage
+- `GET /us/statutes/coverage` now shows [when each body of law was last checked](/api-guide/concepts/jurisdictions).
+- That is not the date the law changed, so read `currentThrough` on a section for the publisher's own currency.
 
-`GET /us/statutes/coverage` gained a `retrieval` array covering every `(jurisdiction, corpusType)` pair:
-
-- `lastRetrievedAt`: when we last pulled that body of law from its publisher.
-- `cadence`: how often we do.
-- `status`: `current`, `stale`, `failing` or `never_retrieved`.
-
-It records when we last checked, not when the law last changed. Where a publisher states its own currency, it appears on the section as `currentThrough`.
-
-The `freshness` array lists only the pairs that are not being updated, each with a reason.
 </Update>
 
 <Update label="2026-08-12" description="Scoped alerts" tags={["Endpoint"]}>
 
-### New: scoped alerts
+- [Alerts can now follow one title, chapter, part or section](/api-guide/alerts#narrow-a-watch-to-a-citation) with an optional `scope`.
 
-`POST /watches` and `PATCH /watches/{watchId}` accept an optional `scope`, so an alert can follow one title, chapter, part or section.
-
-```json
-{ "corpusType": "cfr", "channel": "webhook",
-  "webhookUrl": "https://example.com/hooks/vaquill",
-  "scope": { "title": "21", "part": "314" } }
-```
-
-- Deliveries carry the `scope`, and `changes` contains only what falls inside it. `GET /watches/{watchId}/changes` applies the same filter.
-- `GET /boards` gained `scopable` and `scopeBrowseCorpus` (the `corpusType` to pass to `GET /us/statutes/divisions`). Sources numbered by item, such as the Federal Register, are not scopable.
-- An omitted `scope` means the whole source. Existing alerts are unchanged.
-
-See [Alerts](/api-guide/alerts#narrow-a-watch-to-a-citation).
 </Update>
 
 <Update label="2026-08-12" description="Nine new response fields" tags={["Endpoint"]}>
 
-### New: provenance fields on sections
+- Sections now show history, effective dates, replacement links and `currentThrough` where the publisher records them ([status and currency](/api-guide/concepts/status-and-currency)).
 
-Sections return nine optional fields. Existing integrations are unaffected. Each is omitted when the publisher records nothing.
-
-| Field | What it carries |
-|---|---|
-| `supersededBy` | `actId` of the section that replaced this one |
-| `supersedes` | `actId` of the earlier version this one replaced |
-| `effectiveDate` | when this version took effect |
-| `priorEffectiveDates` | earlier effective dates on record |
-| `history` | the publisher's own credit line, verbatim |
-| `amendmentHistory` | structured amendment entries, where recorded separately |
-| `sourceNote` | the publisher's source note |
-| `currentThrough` | the date the publisher states the text is current through |
-| `ruleSet` | for court rules, the rule family |
-
-```
-GET /us/statutes/section/SRULES_ND_NDSUPCTADMINR_R46_V20050504_20160801
-  actStatus     "superseded"
-  effectiveDate "5/4/2005"
-  history       "Effective 5/4/2005; Superseded 8/1/2016"
-  supersededBy  "SRULES_ND_NDSUPCTADMINR_R46"
-
-GET /us/statutes/section/SRULES_ND_NDSUPCTADMINR_R46
-  actStatus     "in_force"
-```
-
-`currentThrough` is set on every US Code section. `ruleSet` tells court rule families apart, since rule numbers repeat across families.
 </Update>
 
 <Update label="2026-08-12" description="State court rules expand" tags={["Corpus"]}>
 
-### New: court rules grow from 10 jurisdictions to 43
+- State [court rules](/api-guide/coverage/states) grew from 10 jurisdictions to 43.
+- Some states put rules in their statute books, so those sit under `corpusType=STATE`.
 
-`corpusType=STATE_RULES` now covers 43 jurisdictions and about 43,500 rules. Rules carry `actStatus`, `goodLawStatus`, `amendmentYears`, `amendmentsCount` and `lastAmendedYear` where the publisher prints them.
-
-Some states codify their rules into the statute book, where they are served under `corpusType=STATE` (Nebraska's evidence rules are `Neb. Rev. Stat. 27-401`). Call `GET /us/statutes/coverage` for the live per-jurisdiction picture.
 </Update>
 
 <Update label="2026-08-12" description="State insurance guidance expands" tags={["Corpus"]}>
 
-### New: state agency guidance covers 40 jurisdictions
+- State insurance bulletins and circular letters now cover 40 jurisdictions ([state agency guidance](/api-guide/coverage/states#state-agency-guidance)).
 
-`STATE_AGENCY_GUIDANCE` holds state insurance regulators' bulletins and circular letters. Query it with `corpusType=STATE_AGENCY_GUIDANCE` and a `state`. It now has 8,986 documents across 40 jurisdictions.
-
-See [API Coverage](/api-guide/coverage/states#state-agency-guidance).
 </Update>
 
 <Update label="2026-08-11" description="Search ranks current law first" tags={["Fix"]}>
 
-### Changed: search ranks current law above dead law
+- Search now ranks current text above superseded or rescinded versions, which are still returned.
+- To reach an older version, filter on [`actStatus`](/api-guide/concepts/status-and-currency).
 
-Search now ranks a provision's current text above superseded or rescinded versions of the same provision. Eight `actStatus` values carried no ranking penalty before: `superseded`, `rescinded`, `revoked`, `expired`, `deleted`, `recodified`, `unconstitutional` and `rejected`.
-
-- Dead law is still returned. Every result carries `actStatus` and `goodLawStatus` for filtering.
-- No request or response shape changed. If you relied on the old ordering to reach prior versions, filter on `actStatus` explicitly.
 </Update>
 
 <Update label="2026-08-08" description="NLRB memoranda" tags={["Corpus"]}>
 
-### New: NLRB memoranda under `AGENCY_GUIDANCE`
+- Added [NLRB General Counsel and Advice memoranda](/api-guide/coverage/agency-guidance), with Advice memoranda covering a rolling 10 years.
 
-- **`nlrb_gc_memo`:** 300 General Counsel Memoranda back to 1973, cited `NLRB General Counsel Memorandum GC 22-04`. A rescinded memo carries `actStatus=rescinded` and a `supersededBy` pointer.
-- **`nlrb_advice_memo`:** 339 Division of Advice Memoranda, a rolling 10-year window, cited `NLRB Division of Advice Memorandum, Case No. 13-CA-182757 (Savage Fueling)`.
 </Update>
 
 <Update label="2026-08-07" description="Law change alerts" tags={["Endpoint"]}>
 
-### New: subscribe to a jurisdiction or corpus
+- New and free [law change alerts](/api-guide/alerts) send a webhook or email naming the sections added, amended or removed.
 
-Free. `GET /boards` lists every source you can watch. `POST /watches` subscribes you to one by webhook, email or both. You get a signed webhook (`X-Vaquill-Event: board.updated`, `X-Vaquill-Signature` when a secret is set) and/or an email naming the sections that were added, amended or removed.
-
-- `GET /watches/{watchId}/changes` lists the same detail on demand.
-- `GET /watches/{watchId}/changes/{changeId}/diff` returns the before and after text for an `amended` section where `hasDiff` is `true`.
-- `PATCH /watches/{watchId}` pauses, resumes or rotates a destination.
-- `POST /watches/{watchId}/test` fires a test delivery.
-- `GET /watches/{watchId}/deliveries` is webhook delivery history.
-
-See the [Law Change Alerts guide](/api-guide/alerts).
 </Update>
 
 <Update label="2026-08-06" description="Agency guidance sources added, FAR and DFARS citations" tags={["Corpus"]}>
 
-### New: agency guidance sources under `AGENCY_GUIDANCE`
+- Added [more agency guidance](/api-guide/coverage/federal), including FinCEN, banking regulators, USPTO, DOJ and USCIS material.
+- FAR, DFARS and Supreme Court Rules citations now resolve.
 
-Each is filterable with its own `source` value. For current counts see [Coverage](/api-guide/coverage/federal).
-
-| Source | `source` | Documents | Citation form |
-|---|---|---|---|
-| FCC Declaratory Rulings | `fcc_declaratory_ruling` | 169 | `DA-26-680: {title} (07/07/26)` |
-| FERC Policy Statements | `ferc_policy_statement` | 45 | `___ FERC ¶ _____`, else `Docket No. {docket} ({date}): {title}` |
-| DOE Appliance Standards Guidance and FAQs | `doe_appliance_guidance` | 60 | `DOE Appliance Standards Guidance: {question} ({date})` |
-| BIS Advisory Opinions | `bis_advisory_opinion` | 33 | `BIS Advisory Opinion, 09/25/23: {title}` |
-| DDTC Commodity Jurisdiction Determinations | `ddtc_commodity_jurisdiction` | 5,879 | `DDTC Commodity Jurisdiction Determination: {product} ({manufacturer}), {date}` |
-| DDTC Policy Guidance | `ddtc_guidance` | 7 | by title |
-| CPSC OGC Advisory Opinions | `cpsc_advisory_opinion` | 139 | `CPSC OGC Advisory Opinion No. 82` |
-| CPSC Small Entity Compliance Guides | `cpsc_secg` | 34 | `CPSC Small Entity Compliance Guide: {title} (90 FR 58096)` |
-| FinCEN Administrative Rulings | `fincen_ruling` | 86 | `FinCEN Ruling FIN-2009-R001` |
-| FinCEN Guidance | `fincen_guidance` | 127 | `FinCEN Guidance FIN-2019-G001` |
-| Federal Reserve SR and CA Letters | `frb_sr_letter` | 336 | `SR 21-4 / CA 21-2` |
-| OCC Bulletins | `occ_bulletin` | 606 | - |
-| OCC Interpretive Letters | `occ_interpretive_letter` | 448 | `OCC Interpretive Letter No. 1188` |
-| FDIC Financial Institution Letters | `fdic_fil` | 2,313 | - |
-| CFTC Staff Letters | `cftc_staff_letter` | 942 | `CFTC Letter No. 26-17` |
-| DFARS PGI | `dfars_pgi` | - | `PGI 225.370` |
-| USPTO MPEP | `mpep` | 2,024 | `MPEP § 2106` |
-| USPTO TMEP | `tmep` | 2,109 | `TMEP § 1207.01` |
-| DOJ Justice Manual | `doj_justice_manual` | 1,548 | `Justice Manual § 9-27.420` |
-| USCIS Policy Manual | `uscis_policy_manual` | 456 | `USCIS Policy Manual, Vol. 12, Pt. D, Ch. 3` |
-
-Superseded FDIC letters are held and carry `actStatus: "superseded"`. Also added under the same token: the 2023 DOJ and FTC Merger Guidelines, the DOJ Antitrust Division Leniency Policy and US Copyright Office Circulars.
-
-### New: FAR and DFARS citations, and Supreme Court Rules
-
-- **FAR and DFARS:** `/us/statutes/resolve` and citation-shaped search queries accept `FAR 52.219-14` and `DFARS 252.225-7001` (with or without periods or a pinpoint) and resolve to the CFR record. Filter within `corpusType=CFR` with `source=far` or `source=dfars`.
-- **Supreme Court Rules:** `/us/statutes/resolve` and `corpusType=FEDERAL_RULES` search cover the Rules of the Supreme Court of the United States (`Sup. Ct. R. N`).
-
-See [Corpus types](/api-guide/concepts/corpus-types) for the full `source` list.
 </Update>
 
 <Update label="2026-08-03" description="Catalog of bodies of law" tags={["Endpoint"]}>
 
-### New: `GET /statutes/laws`
+- New free `GET /statutes/laws` lists the bodies of law you can [search](/api-guide/concepts/search), by jurisdiction.
 
-A free catalog of the bodies of law available (an API key, rate-limited, no credits). Each entry has a stable `key`, a `corpusType` (pass it to `/us/statutes/search`), a `lawType`, a `name` and a `sectionCount`.
-
-- `GET /statutes/laws` lists every jurisdiction.
-- `GET /statutes/laws?jurisdiction=ca` (or `federal`) scopes the list.
-- To list a state's individual codes, call `GET /statutes/codes?state=XX`.
 </Update>
 
 <Update label="2026-08-03" description="Citation resolver covers more forms" tags={["Endpoint"]}>
 
-### New: more citation forms
+- [Citations](/api-guide/recipes/citation-lookup) to constitutions, federal court rules and annotated codes now resolve.
 
-`GET /us/statutes/resolve` and citation-as-`query` search now resolve:
-
-- **Constitutions:** `U.S. Const. art. I, § 8`, `U.S. Const. amend. XIV, § 1`, `U.S. Const. pmbl.`, `Cal. Const. art. I, § 7`.
-- **Federal court rules:** `Fed. R. Civ. P. 12`, `Fed. R. Civ. P. 12(b)(6)`, `Fed. R. Crim. P. 11`, `Fed. R. Evid. 702`, `Fed. R. App. P. 4`, `Fed. R. Bankr. P. 9011` and `FRCP 12`.
-- **Annotated statutes:** `42 U.S.C.A. § 1983`, `42 U.S.C.S. § 1983`, `Title 42 U.S.C. § 1983` and a doubled `§§`.
-
-See [Resolve and verify a citation](/api-guide/recipes/citation-lookup).
 </Update>
 
 <Update label="2026-08-03" description="Scope a search to a chapter or part" tags={["Endpoint"]}>
 
-### New: search within a hierarchy subtree
+- [Search](/api-guide/recipes/browse-hierarchy#search-within-a-container) takes `chapter` and `part` filters, which need `titleNumber` or `code`.
 
-`POST /us/statutes/search` gains optional `chapter` (USC and state) and `part` (CFR) filters, each a single value or a list: `titleNumber: 42, chapter: "21"` or `titleNumber: 17, part: "240"`.
-
-Pass a hit's `parent` straight back to search that section's neighbors. `chapter` and `part` must be paired with `titleNumber` or `code`, or the call is a `422`.
-
-See [Search within a container](/api-guide/recipes/browse-hierarchy).
 </Update>
 
 <Update label="2026-08-03" description="Search controls and deeper paging" tags={["Endpoint"]}>
 
-### New: search controls, `parent` and amendment fields
+- [Search](/api-guide/concepts/search) gains `matchType` (`any`, `all`, `phrase`), `excerptChars`, `parent` and amendment fields.
+- You can also [page deeper](/api-guide/pagination) into results.
 
-`POST /us/statutes/search` gains:
-
-- **`matchType`:** `any` (default, intent-ranked hybrid search), `all` (every term must appear) or `phrase` (exact phrase).
-- **`excerptChars`:** how much text each result carries in `excerpt` (default 500, range 100 to 4000).
-- **`parent`:** each result carries the `GET /us/statutes/divisions` query that lists its siblings.
-- **Amendment fields on statute results:** `sourceCredit`, `amendmentYears`, `lastAmendedYear`, `amendmentsCount`, `publicLaws` and `federalRegisterCitations`. All are nullable.
-
-The `offset` cap is raised from 40 to 70. See [Pagination](/api-guide/pagination).
 </Update>
 
 <Update label="2026-08-03" description="Structured body" tags={["Endpoint"]}>
 
-### New: structured subsection tree on `/body`
+- Add `structured=true` to get section text as a [subsection tree and Markdown](/api-guide/concepts/formats) at no extra cost.
 
-`GET /us/statutes/section/{actId}/body?structured=true` adds two fields at no extra cost:
-
-- **`markdown`:** the section as nested Markdown lists.
-- **`subsections`:** a tree by drafting convention (`(a)`, `(1)`, `(A)`, `(i)`). Each node has `label`, `pincite` (`(b)(2)`), `citation` (`42 U.S.C. § 1983(b)(2)`), `text` and `children`.
-
-The default `/body` response is unchanged. See [Response Formats](/api-guide/concepts/formats).
 </Update>
 
 <Update label="2026-08-02" description="Citation resolver and hierarchy browse" tags={["Endpoint"]}>
 
-### New: resolve a citation and browse the hierarchy
+- New `GET /us/statutes/resolve` turns a Bluebook [citation](/api-guide/recipes/citation-lookup) into the exact section with an official source link.
+- New `GET /us/statutes/divisions` [walks a code](/api-guide/recipes/browse-hierarchy) one level at a time.
 
-- **`GET /us/statutes/resolve`** (2 credits): resolves a Bluebook citation (`42 U.S.C. § 1983`, `16 C.F.R. § 444.1`, `Del. Code Ann. tit. 13, § 1301`) to the exact section with an official source link. A pinpoint resolves to the parent section and is echoed in `subsection`. `resolved` says whether the citation is real. See the [citation recipe](/api-guide/recipes/citation-lookup).
-- **`GET /us/statutes/divisions`** (1 credit): walks the hierarchy one level at a time. Pass the deepest level you know (`corpusType`, `titleNumber`, `chapter` or `part`, or a state `code`) to get the children, down to sections with their `actId`. Supports USC, CFR, STATE and REGULATION. See the [browse recipe](/api-guide/recipes/browse-hierarchy).
 </Update>
 
 <Update label="2026-08-02" description="Richer statute results" tags={["Endpoint"]}>
 
-### Changed: statute results carry status, currency and fuller metadata
+- Statute results now carry [status and currency](/api-guide/concepts/status-and-currency), place in the code and source details.
+- `goodLawStatus` is `unknown` where a jurisdiction has no reliable repeal signal.
 
-Statute results from search, `GET /us/statutes/section/{actId}` and `POST /us/statutes/sections` gain additive fields:
-
-- **Status and currency:** `actStatus` (`in_force`, `repealed`, `renumbered`, `transferred`, `omitted`, `reserved`, `vacant`, `unconstitutional`), `goodLawStatus` (`good_law`, `not_good_law`, `not_operative`, `unknown`), `currencyNote`, and `renumberedTo` and `transferredTo`.
-- **Hierarchy:** `subchapter` and `subchapterName`, `part` and `partName`, `subpart` and `subpartName`, and `popularName`.
-- **Provenance:** `issueDate`, `crossReferencesCfr` (for example `['1.6011-4']`), and govinfo `granuleId` and `packageId`.
-
-`goodLawStatus` is `unknown` for jurisdictions without a reliable repeal signal.
 </Update>
 
 <Update label="2026-07-18" description="Regulations, coverage discovery, pagination" tags={["Corpus", "Endpoint", "Docs"]}>
 
-### New: regulations, Federal Register and agency guidance are queryable
+- State regulations, Federal Register rules and agency guidance are now [searchable corpus types](/api-guide/concepts/corpus-types).
+- New `GET /us/statutes/coverage` shows what is held in each [jurisdiction](/api-guide/concepts/jurisdictions).
+- Search gained [paging](/api-guide/pagination), and state court rules now return results.
+- The first developer guide is out, starting with the [Quickstart](/api-guide/quickstart).
 
-Three new `corpusType` tokens:
-
-- `REGULATION`: state administrative regulations (all 52 jurisdictions since 2026-08-27). Pair it with a `state`.
-- `FEDERAL_REGISTER`: Federal Register agency rules, final and proposed.
-- `AGENCY_GUIDANCE`: agency guidance, including SSA rulings and IRS notices, revenue rulings and procedures.
-
-See [Corpus Types](/api-guide/concepts/corpus-types).
-
-<AccordionGroup>
-
-<Accordion title="New: `GET /us/statutes/coverage`">
-
-A coverage matrix: a legend of every `corpusType` token (meaning, federal or state scope) and per-jurisdiction counts. See [Jurisdictions and State Codes](/api-guide/concepts/jurisdictions) and the [coverage monitoring recipe](/api-guide/recipes/coverage-monitoring).
-
-</Accordion>
-
-<Accordion title="Changed: `GET /statutes/states` returns a per-corpusType breakdown">
-
-Each jurisdiction row has a `corpora` object, for example `{"STATE": 176778, "REGULATION": 51142, "STATE_CONSTITUTION": 179}`.
-
-</Accordion>
-
-<Accordion title="New: pagination on `POST /us/statutes/search`">
-
-Search accepts `offset` (0-40) alongside `limit`. The response includes `offset` and `hasMore`. `total` is the count on the current page. See [Pagination](/api-guide/pagination).
-
-</Accordion>
-
-<Accordion title="Fixed: STATE_RULES now returns results">
-
-The `STATE_RULES` (state court rules) corpus is now served.
-
-</Accordion>
-
-<Accordion title="New: documentation">
-
-A developer guide: [Quickstart](/api-guide/quickstart), [Core Concepts](/api-guide/concepts/corpus-types), [Pagination](/api-guide/pagination), [Rate Limits](/errors/codes), [Best Practices](/api-guide/best-practices), [Grounding LLMs](/api-guide/recipes/rag-grounding), [Recipes](/api-guide/recipes/rag-grounding) and [Use Cases](/api-guide/overview).
-
-</Accordion>
-</AccordionGroup>
 </Update>

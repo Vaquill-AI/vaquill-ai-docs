@@ -1,141 +1,90 @@
 ---
 title: "Section intelligence"
-description: "Four routes about a section you already hold: what cites it, what its terms mean, how other states word it, what changed."
+description: "What cites a section, what its terms mean, how other states word it, and whether it changed."
 ---
 
-Once you have found a section, four routes tell you more about it: what cites it, what its defined terms mean, how other states word the same rule, and whether it has changed.
-For example, starting from 42 U.S.C. § 1983, you can list the sections that cite it, or ask whether its text has changed since you last looked (see also [law change alerts](/api-guide/alerts)).
-Each route starts from the section's `actId`, its identifier in the API (see [Section identifiers](/api-guide/concepts/section-ids)).
+Once you have found a section of law, you can ask four more things about it:
+what cites it, what its terms mean, how other states word the same rule, and whether it changed.
 
-| Endpoint | What it does | Scope |
+For example, from 42 U.S.C. § 1983 you can list the sections that cite it.
+
+| Endpoint | What it does | Works on |
 | --- | --- | --- |
-| `GET /us/statutes/section/{actId}/changes` | Shows whether this section has changed | Any section |
-| `GET /us/statutes/section/{actId}/cited-by` | Lists the sections that cite this one | USC and CFR |
+| `GET /us/statutes/section/{actId}/changes` | Shows whether the section changed | Any section |
+| `GET /us/statutes/section/{actId}/cited-by` | Lists the sections that cite it | USC and CFR |
 | `GET /us/statutes/section/{actId}/definitions` | Gives the meaning of its defined terms | Best on USC. CFR and state codes vary |
 | `GET /us/statutes/section/{actId}/cross-state` | Shows how other states word the same rule | State statute sections |
 
-A call that cannot answer is refunded and carries a `note` that says why.
+`actId` is the section's [identifier](/api-guide/concepts/section-ids).
+A call that cannot answer is refunded, and its `note` says why.
+
+<Accordion title="Example: the four calls">
+
+```bash
+API=https://api.vaquill.ai/api/v1/us/statutes/section
+AUTH="Authorization: Bearer vq_key_..."
+
+curl "$API/USC_T42_C21_S1983/changes?limit=10" -H "$AUTH"
+curl "$API/USC_T42_C21_S1983/cited-by?limit=50" -H "$AUTH"
+curl "$API/USC_T15_C1_S1/definitions" -H "$AUTH"
+curl "$API/STATE_TX_Cpr_C93_S93.005/cross-state?limit=10" -H "$AUTH"
+```
+
+</Accordion>
 
 ## Changes: what has moved
 
-`GET /us/statutes/section/{actId}/changes` returns the changes we have observed to one section: when it was added, each time its text was replaced, and whether it was removed.
+This lists when the section was added, each time its text was replaced, and whether it was removed.
 
-| Parameter | Default | Meaning |
-|---|---|---|
-| `limit` | 50 | Max 200 |
-| `order` | `desc` | `desc` is newest first. `asc` replays a section's life forward |
-| `changeKind` | All | `added`, `amended`, `removed`. Repeat the parameter for several |
-| `sinceId` | None | Poll forward: return changes with an `id` above this. Carry `cursor` |
-| `beforeId` | None | Walk back: return changes with an `id` below this |
-
-<Accordion title="Example: the last 10 changes to 42 U.S.C. § 1983">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/changes?limit=10" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
-
-Each event carries `changeKind`, `detectedAt`, `displayCitation`, `hasDiff` and the [`corpusType`](/api-guide/concepts/corpus-types) board it was captured on.
+Filter with `changeKind` (`added`, `amended`, `removed`).
+To poll for new changes, pass the last `cursor` as `sinceId`.
+See [all parameters](/api-reference/us-section-context/get-this-sections-change-history).
 
 <Warning>
-  `detectedAt` is when we saw the difference, not the effective date. For the publisher's dates, read `amendmentHistory` on `GET /us/statutes/section/{actId}`.
-  An empty `changes` list means no change was captured. Check the `coverage` field before treating it as "unchanged".
+  `detectedAt` is the day Vaquill AI saw the difference, not the effective date.
+  For the publisher's dates, read `amendmentHistory` on `GET /us/statutes/section/{actId}`.
+  An empty `changes` list does not prove the section is unchanged. Check the `coverage` field first.
 </Warning>
 
-If the newest change is `removed`, the section is gone from the corpus and `section` is null. This is a charged `200`, not a `404`.
+If the newest change is `removed`, `section` is `null`.
+That answer is a charged `200`, not a `404`.
+
+To be told about changes instead of asking, use [law change alerts](/api-guide/alerts).
 
 ## Cited-by: the reverse index
 
-`GET /us/statutes/section/{actId}/cited-by` returns the sections whose text cross-references the one you asked about.
+This returns the sections whose text refers to yours, in statutory order.
+State codes and Federal Register rules return an empty list and are refunded.
 
-| Parameter | Default | Meaning |
-|---|---|---|
-| `limit` | 25 | Page size. Max 100 |
-| `offset` | 0 | Rows to skip, max 5,000. Pass the previous response's `nextOffset` to read the next page |
-
-<Accordion title="Example: 50 sections that cite 42 U.S.C. § 1983">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/cited-by?limit=50" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
-
-Results are one row per citing section, in statutory order.
-To page, pass `nextOffset` as `offset` until `hasMore` is false. A page past the end is empty and not charged.
-State codes and Federal Register rules return an empty list with a `note`, and are refunded.
-
-<Expandable title="Response fields">
-
-| Field | Meaning |
-|---|---|
-| `total` | Count of distinct citing sections across all pages |
-| `returned` | Rows on this page |
-| `truncated`, `hasMore` | True when another page follows |
-| `nextOffset` | The `offset` for the next page. Null on the last page |
-| `totalCiters` | Distinct citing sections. A lower bound when `totalCitersIsLowerBound` is true |
-| `totalCitersIsLowerBound` | When true, the count stopped at a ceiling and more exist |
-| `verifiedCiters` | How many of the leading rows were confirmed to name this section |
-
-</Expandable>
+- To page, pass `nextOffset` as `offset` until `hasMore` is `false`. See [all parameters](/api-reference/us-section-context/find-the-sections-that-cite-this-one).
+- A page past the end is empty and not charged.
+- When `totalCitersIsLowerBound` is `true`, read `totalCiters` as "at least".
+- `verifiedCiters` counts the leading rows confirmed to name this section.
 
 A missing row does not prove a section is uncited.
 
 ## Definitions: the terms that govern a section
 
-`GET /us/statutes/section/{actId}/definitions` returns the defined terms that apply to a section, parsed from its chapter's definitions section.
-It takes no parameters.
+This returns the defined terms from the chapter's definitions section, word for word.
+`definitionsSection` names where they came from, so you can cite it.
 
-<Accordion title="Example: the defined terms for 15 U.S.C. § 1">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T15_C1_S1/definitions" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
-
-Each entry in `terms` has the `term`, the `definition` verbatim, and the `marker` where the source numbers its definitions.
-`definitionsSection` names where the terms came from, so you can cite it.
-
-Results are most reliable on the U.S. Code. CFR and state codes are best effort.
-If we find a definitions section but cannot parse it, the call returns empty with a `note` and is refunded. `definitionsSection` is still set, so you can read it from `/section/{actId}/body`.
-
-If a definitions section is scoped to a different chapter, subchapter or part ("As used in this subchapter"), the answer is empty, the `note` says so, and the call is not charged.
+- If Vaquill AI cannot split the definitions into terms, the list is empty and the call is refunded. Read them from that section's `/body`.
+- If they apply to another chapter, subchapter or part ("As used in this subchapter"), the answer is empty and not charged.
 
 ## Cross-state: the same rule elsewhere
 
-`GET /us/statutes/section/{actId}/cross-state` returns provisions in other states that address the same subject as a state statute section.
+This returns at most one provision per other state, most similar first.
+`limit` counts states (default 5, up to 25).
+`similarity` runs from 0 to 1. Treat the results as a shortlist, not a legal opinion.
 
-| Parameter | Default | Meaning |
-|---|---|---|
-| `limit` | 5 | Max 25. Counts states, one provision each |
-
-<Accordion title="Example: how other states word a Texas section">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_TX_Cpr_C93_S93.005/cross-state?limit=10" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
-
-The response has at most one provision per state, most similar first.
-USC, CFR, regulations and court rules return empty with a `note` and are refunded.
-When `rankingDegraded` is true, the neighbors are in retrieval order, `note` says so, and the call is refunded.
-
-`statesCovered` is how many other states were examined. `neighbors` can be shorter.
-
-`similarity` is a score from 0 to 1 for how closely two provisions read. It is not a legal opinion. Read the results as a shortlist.
+- USC, CFR, regulations and court rules return an empty list and are refunded.
+- When `rankingDegraded` is `true`, the list is not ordered by similarity and the call is refunded.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
-    How an `actId` is built and where to find one.
+    How to find a section's `actId`.
   </Card>
   <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
     Whether a section is still in force.

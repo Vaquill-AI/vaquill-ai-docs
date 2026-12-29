@@ -1,28 +1,29 @@
 ---
 title: "Gemini Enterprise"
 sidebarTitle: "Gemini Enterprise"
-description: "Steps for a Gemini Enterprise admin to connect Vaquill AI over MCP: US statutes, regulations and case law, with OAuth sign-in, read-only."
+description: "Admin steps to add Vaquill AI to Gemini Enterprise: US statutes, regulations and case law, read-only, with OAuth sign-in."
 keywords: ["gemini enterprise mcp", "gemini enterprise custom mcp server", "gemini enterprise connector legal", "us statutes gemini", "us case law gemini", "vaquill gemini"]
 ---
 
-import FreeCredits from '/snippets/free-credits.mdx';
+Add Vaquill AI to Gemini Enterprise so your team can look up US [statutes and regulations](/api-guide/coverage) and [case law](/api-guide/case-law), with official source links.
+An admin sets it up once, and each person signs in with their own Vaquill AI account.
 
-Vaquill AI is a legal data lab for AI. Its MCP server, Vaquill AI US Law, gives Gemini Enterprise US [statutes and regulations](/api-guide/coverage), each section linked to its official source, and US [case law](/api-guide/case-law). It uses Streamable HTTP and OAuth 2.1, and each user signs in with their own Vaquill AI account.
-
-With it connected, Gemini can find US statutes and regulations, quote the official text, check citations and read case law. An admin sets it up once.
+**Server address:** `https://mcp.vaquill.ai/mcp`
 
 ## Before you start
 
-Google's [custom MCP server setup page](https://docs.cloud.google.com/gemini/enterprise/docs/connectors/custom-mcp-server/set-up-custom-mcp-server) lists the prerequisites:
-
-- Your organization policy must allow creating a custom MCP data store, and must allow the server, authorization and token domains. All three Vaquill URLs share one domain, `mcp.vaquill.ai`. Under project enforcement or VPC Service Controls, also add `custom_mcp` to the allowed data sources.
+- Your organization policy must allow a custom MCP data store and the domain `mcp.vaquill.ai`. Under project enforcement or VPC Service Controls, also allow the `custom_mcp` data source.
 - You need the Discovery Engine Editor role (`roles/discoveryengine.editor`).
+
+Google's [custom MCP server setup page](https://docs.cloud.google.com/gemini/enterprise/docs/connectors/custom-mcp-server/set-up-custom-mcp-server) has the full prerequisites.
 
 ## Connect (admin steps)
 
 <Steps>
   <Step title="Register Gemini Enterprise as a client">
-    Vaquill AI supports dynamic client registration. Run this once and copy `client_id` from the response:
+    Run this once and copy `client_id` from the response.
+
+    <Accordion title="Example: register the client">
 
     ```bash
     curl -X POST https://mcp.vaquill.ai/register \
@@ -35,103 +36,79 @@ Google's [custom MCP server setup page](https://docs.cloud.google.com/gemini/ent
         "token_endpoint_auth_method": "none"
       }'
     ```
+
+    </Accordion>
   </Step>
   <Step title="Add a custom MCP server">
-    In the Google Cloud console, open **Gemini Enterprise** and select your app. Go to **Connected Data Stores**, then **New data store**. Search for **Custom MCP Server** and click **Add MCP server**.
+    In the Google Cloud console, open **Gemini Enterprise** and select your app.
+    Go to **Connected Data Stores > New data store**, search for **Custom MCP Server** and click **Add MCP server**.
   </Step>
   <Step title="Enter the OAuth settings">
-    Under **Authentication settings**, choose **OAuth 2.0** and enter the values under **For developers** below.
+    Under **Authentication settings**, choose **OAuth 2.0**.
 
-    - **Client ID**: the `client_id` from step 1.
-    - **Client Secret**: Google requires a value, and Vaquill AI registers Gemini as a public client, so enter a placeholder such as `none`.
-    - **Authorization URL Parameters**: leave empty.
-    - **Enable PKCE Support**: select it.
-    - **Use HTTP Basic Authentication**: clear it.
-
-    Click **Verify Auth** and sign in with a Vaquill AI account, then **Continue**.
-  </Step>
-  <Step title="Describe and create the data store">
-    A short description helps Gemini decide when to call it, for example "US statutes, regulations and case law with official source links". Choose the multi-region, name the data connector, and click **Create**. Wait for the state to change from Creating to Active.
-  </Step>
-  <Step title="Enable the actions">
-    Open the data store, click **Actions**, then **Reload custom actions**. Select the tools to enable and click **Enable actions**. Google enables none by default and allows up to 100. Vaquill AI US Law exposes 35, and all of them fit under that limit.
-  </Step>
-</Steps>
-
-## What to ask
-
-> "Resolve 42 U.S.C. 1983 and show its text"
-
-> "What is the statute of limitations for breach of a written contract in California, New York and Florida?"
-
-> "Find the Supreme Court decision at 410 U.S. 113 and list the cases that cite it most"
-
-## Verify it works
-
-A successful Verify Auth does not prove the tools run. Ask one of the questions above and check that Gemini calls a Vaquill AI tool.
-
-## What users see
-
-Each user authorizes the connector once with their own Vaquill AI account, using email and password or Google. Usage is metered in credits on that account.
-
-<FreeCredits />
-
-Google's setup page says action calls need user confirmation unless the tool carries a `readOnlyHint` annotation. All 35 Vaquill AI tools carry it. None creates, changes or deletes anything.
-
-## What it covers
-
-| Area | What it holds | Main tools |
-| --- | --- | --- |
-| Statutes and regulations | Federal law, all 50 states, DC and territories: US Code, CFR, Federal Register, state codes, regulations, constitutions, court rules. [Session laws](/api-guide/session-laws), [bills](/api-guide/bills), [rulemaking and state registers](/api-guide/registers), [local law](/api-guide/local-law) and [legislative history](/api-guide/legislative-history) are served too | `search_us_statutes`, `get_us_statute_section_text`, `resolve_citations`, `extract_citations`, `get_section_cross_state` |
-| Case law | Federal, state, territorial, tribal and military courts, with full opinion text, judges and citations. See [case law coverage](/api-guide/coverage/case-law) | `search_us_cases`, `get_us_case`, `get_us_opinion`, `resolve_citations`, `get_case_citations`, `get_case_statutes` |
-| Generic | Research clients that look for a search and fetch pair | `search`, `fetch` |
-
-See [API coverage](/api-guide/coverage) for the full corpus list.
-
-These steps connect the US server only. India law and case law, and Indian regulatory publications, are separate servers with their own URLs, listed under [India server](/integrations/mcp/vaquill#india-server) and [Regulatory server](/integrations/mcp/vaquill#regulatory-server).
-
-## Troubleshooting
-
-| Symptom | Fix |
-| --- | --- |
-| Verify Auth returns `invalid_client` | Use the `client_id` from step 1, select PKCE and clear HTTP Basic Authentication |
-| Redirect URI mismatch | Register again with the Gemini redirect URI exactly as shown above |
-| Data store creation is blocked | Check the organization policy and the allowed domains |
-| No tools appear | Click **Reload custom actions**, then **Enable actions** |
-| 402 on every call | The account is out of credits. Top up in the console |
-| 429 | Rate limited. Honor `Retry-After` |
-
-## For developers
-
-<AccordionGroup>
-  <Accordion title="Connection values">
     | Setting | Value |
     | --- | --- |
     | MCP Server URL | `https://mcp.vaquill.ai/mcp` |
-    | Transport | Streamable HTTP (no SSE) |
     | Authorization URL | `https://mcp.vaquill.ai/authorize` |
     | Token URL | `https://mcp.vaquill.ai/token` |
     | Scopes | `offline_access` |
-    | PKCE | S256, required |
-    | Dynamic client registration | `https://mcp.vaquill.ai/register` |
-    | Redirect URI | `https://vertexaisearch.cloud.google.com/oauth-redirect` |
-  </Accordion>
-</AccordionGroup>
+    | Client ID | The `client_id` from step 1 |
+    | Client Secret | Any placeholder, such as `none` |
+    | Authorization URL Parameters | Leave empty |
+    | Enable PKCE Support | Selected |
+    | Use HTTP Basic Authentication | Cleared |
 
-## When listed in the connector catalog
+    Click **Verify Auth**, sign in with a Vaquill AI account, then click **Continue**.
+  </Step>
+  <Step title="Create the data store">
+    Add a short description, such as "US statutes, regulations and case law with official source links".
+    Choose the multi-region, name the data connector and click **Create**.
+    Wait for the state to change to Active.
+  </Step>
+  <Step title="Enable the actions">
+    Open the data store, click **Actions**, then **Reload custom actions**.
+    Select from the 35 [tools](/integrations/mcp/vaquill#tools) and click **Enable actions**.
+    Google enables none by default.
+  </Step>
+</Steps>
 
-When Vaquill AI is listed as a Gemini Enterprise connector, an admin can add it from the same **Connected Data Stores** flow without entering the values above. It is not listed yet. Use the steps above until it is.
+A successful Verify Auth does not prove the tools run.
+Ask a question below and check that Gemini calls a Vaquill AI tool.
 
-Questions, a broken call or a credit top-up: [vaquill.ai/support](https://www.vaquill.ai/support).
+## What to ask
+
+> "Resolve 42 U.S.C. 1983 and show its text."
+
+> "What is the statute of limitations for breach of a written contract in California, New York and Florida?"
+
+> "Find the Supreme Court decision at 410 U.S. 113 and list the cases that cite it most."
+
+## What users see
+
+Each user authorizes the connector once, with email and password or Google.
+Every tool is read-only and marked as such, so Gemini does not ask users to confirm each call.
+Usage draws [credits](/api-guide/authentication) from the user's account.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Verify Auth returns `invalid_client` | Use the `client_id` from step 1, select PKCE and clear HTTP Basic Authentication |
+| Redirect URI mismatch | Register again with the redirect URI exactly as shown |
+| Data store creation is blocked | Check the organization policy and allowed domains |
+| No tools appear | Click **Reload custom actions**, then **Enable actions** |
+| 402 on a call | The account is out of credits. Top up in the console |
+
+See [Errors](/errors/codes) for other status codes, or contact [support](https://www.vaquill.ai/support).
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
-    Every tool, plus the India and regulatory servers
+  <Card title="Vaquill AI MCP" href="/integrations/mcp/vaquill">
+    Every tool and every server
   </Card>
   <Card title="ChatGPT and Codex" href="/integrations/mcp/chatgpt">
-    The same server for ChatGPT
+    The same data in ChatGPT
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
     Credits, keys and rate limits

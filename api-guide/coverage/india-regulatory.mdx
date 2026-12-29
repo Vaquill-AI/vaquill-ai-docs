@@ -5,18 +5,18 @@ description: "Circulars, notifications and orders from Indian regulators and cou
 ---
 
 Follow what Indian regulators, ministries, courts and Parliament publish, in one place.
-Circulars, notifications, orders and press releases can be searched, read and downloaded as the original file.
+Search circulars, notifications, orders and press releases, and download the original file.
 
 ## What you can do with it
 
 - Find every circular on a topic, such as insider trading, across publishers.
-- Read the text and download the publisher's original file.
+- Read the text and download the publisher's file.
 - Get new publications, usually within a day of posting.
 - See what changed when a regulator edits a document in place.
 
 ## Who we track and how much we hold
 
-Each publisher name links to its official website, so you can check us against the source.
+Each publisher name links to its official website.
 
 {/* BEGIN generated:publishers */}
 
@@ -149,18 +149,16 @@ As of December 15, 2026: **175,000+ documents** from **80 publishers**, across *
 
 {/* END generated:publishers */}
 
-A document is one thing a publisher issued: a circular, a notification, a gazette entry, a cause list, a judgment or a press release.
-A listing is one page of such documents on the publisher's site, such as SEBI's circulars or its settlement orders.
+A document is one item a publisher issued, such as a circular, notice or judgment.
+A listing is one page of such items on a publisher's site.
 
 ## Not covered yet
 
-- A file for every document. Some sources are details only.
-- Text for every document. Some have not been read yet, and some cannot be.
-- Court judgments and tribunal matters beyond what the listed publishers post. Those are in [India case law](/api-guide/coverage/india-case-law) and [India tribunals](/api-guide/coverage/india-tribunals).
+- A file or text for every document. Some have details only.
+- Judgments and tribunal matters beyond what these publishers post. See [India case law](/api-guide/coverage/india-case-law) and [India tribunals](/api-guide/coverage/india-tribunals).
 
 ## How fresh is it
 
-New documents usually appear within a day of posting.
 The free source list shows how far back each source goes and when it was last checked.
 
 ## Use it without code
@@ -170,30 +168,31 @@ Connect it to your AI assistant and ask in plain English: see the [regulatory se
 ## What it costs
 
 Listing the sources is free.
-A search, a document, a file or a page of changes is charged per call.
-The console shows each endpoint's price, and [Authentication](/api-guide/authentication) explains credits.
+Searches, documents, files and the change feed are charged per call.
+The console shows each price, and [Authentication](/api-guide/authentication) explains credits.
 
 ## For developers
 
-The base URL is `https://api.vaquill.ai/api/v1`.
-Every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and the scope `reg:read`.
-Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
-No `actId`, `courtId` or tribunal code applies here.
+The base URL is `https://api.vaquill.ai/api/v1`, with `Authorization: Bearer vq_key_...` and the scope `reg:read`.
+The India API reference tab lists every parameter and field ([OpenAPI document](https://api.vaquill.ai/in/openapi.json)).
 
 | Endpoint | What it does |
 | --- | --- |
 | `GET /in/reg/sources` | What is held and how fresh each source is. Free. |
 | `GET /in/reg/documents` | Search and filter documents. Charged per page. |
-| `GET /in/reg/documents/{id}` | One document, with its text, versions or diff on request. |
-| `GET /in/reg/documents/{id}/file` | The archived file as bytes. |
-| `GET /in/reg/changes` | A resumable feed of what changed. Charged per page. |
+| `GET /in/reg/documents/{id}` | One document, with its text, versions or diff. |
+| `GET /in/reg/documents/{id}/file` | The archived file. |
+| `GET /in/reg/changes` | A feed of what changed. Charged per page. |
 
-### See what is held
+### Search documents
 
-`/sources` returns one row per source in `results`, with the `publisherId`, `sourceId`, `docType` and `lane` values the other routes filter on.
-Those rows give `oldestPublishedDate` and `newestPublishedDate`.
-Store `sourceId` rather than `sourceLabel`, because some labels repeat.
-Filter it with `publisherId` or `docType`. Add `include=health` for each source's last run details.
+Send `q` to search titles and text. Without `q`, documents are listed by date.
+Filter by `publisherId`, `sourceId`, `docType`, `lane` and date.
+
+- `/sources` returns every filter value. Store `sourceId`, because some source labels repeat.
+- `docType` values include `circular`, `notification`, `order`, `judgment`, `press-release` and `gazette-notification`.
+- `lane` is `rulebook`, `announcements`, `enforcement`, `transactions`, `pipeline` or `compliance`.
+- Repeat a key to pass several values (`publisherId=4&publisherId=7`). A comma list is a `422`.
 
 <AccordionGroup>
 <Accordion title="Example: list the sources">
@@ -204,29 +203,7 @@ curl "https://api.vaquill.ai/api/v1/in/reg/sources" \
 ```
 
 </Accordion>
-<Accordion title="Example: circular sources with run details">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/in/reg/sources?docType=circular&include=health" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
-</AccordionGroup>
-
-### Search documents
-
-Send `q` to search titles and text. Without `q`, the same route lists documents by date.
-Filter by `publisherId`, `sourceId`, `docType`, `lane` and date.
-To select several values, repeat the key (`publisherId=4&publisherId=7`). A comma list is a 422.
-To fetch documents you already know, repeat `id`, up to 100.
-
-`lane` groups sources by kind of publication: `rulebook`, `announcements`, `enforcement`, `transactions`, `pipeline` and `compliance`.
-`firstSeenFrom` and `firstSeenTo` bound the day we first saw a document, which every document has.
-Each takes a date (`2026-11-20`) or an ISO instant (`2026-11-20T09:30:00Z`), and both bounds are inclusive.
-
-<AccordionGroup>
-<Accordion title="Example: search SEBI-style circulars on insider trading">
+<Accordion title="Example: search circulars on insider trading">
 
 ```bash
 curl -G "https://api.vaquill.ai/api/v1/in/reg/documents" \
@@ -237,20 +214,16 @@ curl -G "https://api.vaquill.ai/api/v1/in/reg/documents" \
 ```
 
 </Accordion>
-<Accordion title="Document types (docType)">
-
-`act`, `advisory`, `assurance`, `bill`, `bulletin`, `cause-list`, `circular`, `consultation-paper`, `court-order`, `debate`, `direction`, `draft-direction`, `draft-regulation`, `faq`, `gazette-notification`, `general-order`, `guideline`, `informal-guidance`, `instruction`, `judgment`, `master-circular`, `master-direction`, `news`, `notice`, `notification`, `offer-document`, `order`, `practice-direction`, `press-release`, `public-comment`, `public-notice`, `question`, `regulation`, `report`, `rule`, `settlement-order`, `speech`, `tender`.
-
-</Accordion>
 </AccordionGroup>
 
 ### Read a document and get its file
 
-The record comes back under `document`.
-`include` accepts `body` (the text), `versions` (every capture) and `diff` (what changed between the last two).
-Check `fileAvailability` before asking for the file. `available` means we hold a copy.
-To show where a document came from, cite `sourceUrl` and credit `sourceCredit`.
-Do not build a link from `publisherFileUrl`: it is `null` whenever we hold a copy.
+`include` takes `body` (the text), `versions` (every capture) and `diff` (what changed last).
+
+- For long documents, set `bodyMaxChars` and send each `bodyNextOffset` back as `bodyOffset` until it is `null`.
+- When there is no text, `bodyUnavailableReason` says why. Retry later only for `extraction_pending`, `fetch_failed` or `ocr_failed`.
+- Check `fileAvailability` before asking for the file. `available` means we hold a copy.
+- Cite `sourceUrl` and credit `sourceCredit`. Do not link `publisherFileUrl`, which is `null` when we hold a copy.
 
 <AccordionGroup>
 <Accordion title="Example: read one document with its text">
@@ -270,59 +243,19 @@ curl "https://api.vaquill.ai/api/v1/in/reg/documents/48211/file" \
 ```
 
 </Accordion>
-<Accordion title="Reading a long document in slices">
-
-Use `bodyMaxChars` (1 to 1,000,000) and `bodyOffset` (from 0), both in characters and both with `include=body`.
-Leave out `bodyMaxChars` to get the whole text.
-Send each `bodyNextOffset` back as `bodyOffset` until it is `null`, then join the `bodyText` slices in order.
-
-| Field | Meaning |
-|---|---|
-| `bodyLength` | Characters in the whole text. |
-| `bodyOffset` | Where this slice started. |
-| `bodyNextOffset` | Where the next slice starts. `null` at the end. |
-
-</Accordion>
-<Accordion title="Older versions and diffs">
-
-Pass a `versionId` from `include=versions`, with `include=body`, to read an older capture.
-`bodyVersionId` says which version the text came from.
-`include=diff` returns line counts and up to 50 changed lines each way, in `addedSample` and `removedSample`.
-Both are `null` when `bodyComparable` is `false`, meaning a version has no text to compare.
-
-</Accordion>
-<Accordion title="Why a document has no text (bodyUnavailableReason)">
-
-| `bodyUnavailableReason` | Meaning | Retry? |
-|---|---|---|
-| `extraction_pending` | We hold the file and have not read it yet. | Yes, later |
-| `fetch_failed` | We could not fetch the file. | Yes, later |
-| `ocr_failed` | Reading the scanned page failed. | Yes, later |
-| `not_attempted` | No file, and no record that we tried. | No |
-| `scanned` | Image only, with nothing legible. | No |
-| `too_large` | The file is over the size cap. | No |
-| `unreadable_font` | The PDF's fonts do not map to the words. | No |
-| `legacy_font` | An old Indic font that was not recovered. | No |
-| `failed` | Corrupt, encrypted or otherwise unreadable. | No |
-
-Treat an unknown value as "no text, reason not known".
-
-</Accordion>
 </AccordionGroup>
 
 ### Follow what changes
 
-The feed reads newest first by default.
-To stay current, read it forwards: send `since` with `direction=forward` once, then `cursor` with `direction=forward`.
-Store the `cursor` of the last item you handled, not `nextCursor`, which is `null` at the newest change.
+The feed is newest first. To stay current, read it forwards.
+
+1. First call: send `since` with `direction=forward`.
+2. Later calls: send the `cursor` of the last item you handled, with `direction=forward`.
+
+Do not rely on `nextCursor`, which is `null` at the newest change.
 Sending `since` with `cursor` is refused.
+Each item's `changeKind` is `new`, `rechanged` or `retracted`.
 
-Each item carries `changeKind` (`new`, `rechanged` or `retracted`), a top-level `documentId` and a short `document`.
-Add `include=document` for the full document record on each item.
-Narrow the feed with `q`, `lane`, `publisherId`, `sourceId` or `docType`.
-`total` is always `null` here, so read `results` and `hasMore`.
-
-<AccordionGroup>
 <Accordion title="Example: follow the changes feed">
 
 ```bash
@@ -340,13 +273,11 @@ curl -G https://api.vaquill.ai/api/v1/in/reg/changes \
 ```
 
 </Accordion>
-</AccordionGroup>
 
 ### Paging
 
-Lists return `results` with `limit`, `hasMore` and `nextCursor`, and `limit` is up to 100.
-Both feeds page with a [cursor](/api-guide/pagination): send `nextCursor` back while `hasMore` is `true`.
-On `/documents`, `total` can be `null` (not counted), and `totalIsExact: false` means it is a floor.
+Lists return up to 100 rows. Send `nextCursor` back while `hasMore` is `true` ([Pagination](/api-guide/pagination)).
+`total` can be missing, or only a floor when `totalIsExact` is `false`.
 
 ### Errors
 
@@ -356,14 +287,14 @@ On `/documents`, `total` can be `null` (not counted), and `totalIsExact: false` 
 | 403 | `insufficient_scope` | The key lacks `reg:read`. |
 | 404 | `resource_not_found` | No such document or version. Refunded. |
 | 404 | `content_not_archived` | We hold no file for this document. Do not retry. Refunded. |
-| 429 | `rate_limited` | Slow down, as `Retry-After` says. |
+| 429 | `rate_limited` | Wait as `Retry-After` says. |
 | 502 | `archive_unavailable` | We hold the file but cannot read it now. Retry. Refunded. |
 
 Every other code is on [Errors and rate limits](/errors/codes).
 
 ### Known limits
 
-- A date filter excludes documents with no date. Use `firstSeenFrom` and `firstSeenTo` to get everything.
+- A date filter excludes documents with no date. Filter on `firstSeenFrom` and `firstSeenTo` (the day we first saw them) to get everything.
 - A `publishedDate` in the future is normal, as on a cause list for a coming hearing.
 
 ## Related
@@ -372,7 +303,10 @@ Every other code is on [Errors and rate limits](/errors/codes).
   <Card title="India case law" href="/api-guide/coverage/india-case-law">
     Supreme Court and High Court judgments.
   </Card>
+  <Card title="India tribunals" href="/api-guide/coverage/india-tribunals">
+    Matters before NCLT, ITAT and other forums.
+  </Card>
   <Card title="Legal translation" href="/api-guide/translation">
-    Translate circulars and orders into the 22 Eighth Schedule languages.
+    Translate circulars and orders.
   </Card>
 </CardGroup>

@@ -3,110 +3,86 @@ title: "State session laws"
 description: "State session laws as enacted, with dates, veto outcome, sources, text and search"
 ---
 
+import LivePricing from '/snippets/live-pricing.mdx';
+
 Each session, a state legislature passes acts.
 A session law is one of those acts exactly as enacted, before it is sorted into the state code.
-Lawyers use them to see the original wording, the date a law was approved, when it took effect and which code sections it changed.
-
-State session laws cover 50 states, the District of Columbia, Puerto Rico, Guam and the Northern Mariana Islands.
-How far back they go varies by state.
+Use it to check the original wording, the approval and effective dates, and which code sections changed.
 
 <Columns cols={3}>
   <Card title="54" icon="landmark">jurisdictions: 50 states, DC, Puerto Rico, Guam and the Northern Mariana Islands</Card>
-  <Card title="As enacted" icon="scroll">text as the legislature passed it, before it is sorted into the code</Card>
+  <Card title="As enacted" icon="scroll">text as the legislature passed it</Card>
   <Card title="Free coverage check" icon="list-check">sessions and gaps for every state</Card>
 </Columns>
 
 ## What you can do
 
-- Find a law by id, by citation, by state and date, or by what it says.
-- Read the enacted text, with amendment markup kept and a reliability label on each text.
-- See the approval date, effective dates, veto outcome and the code sections an act changed.
-- Keep a copy current from a change feed.
+- Find a law by citation, by state and date, or by what it says.
+- Read the enacted text, with amendment markup and a reliability label.
 - Start from a code section and list the acts that changed it.
-- Trace a [bill](/api-guide/bills) to the act it became, and read [legislative history](/api-guide/legislative-history) for a federal law.
+- Keep a copy current from a change feed.
+- Trace a [bill](/api-guide/bills) to the act it became.
+
+For why a federal law says what it says, see [legislative history](/api-guide/legislative-history).
 
 ## Coverage
 
-Many states have sessions from before 1975.
+How far back sessions go varies by state, and many states reach before 1975.
 Older sessions are often incomplete, so check the text against an official copy before you quote it.
-Coverage by state and session is on the free [coverage check](/api-guide/coverage) (`GET /us/statutes/coverage`).
-Each jurisdiction's `sessionLaws` block lists its sessions with the session `year`, counts and a `status`.
+
+The free [coverage check](/api-guide/coverage) (`GET /us/statutes/coverage`) lists each state's sessions under `sessionLaws`.
 A session with `status: "partial"` is incomplete, so an empty result there does not prove a law does not exist.
 
-Two fields on each session help you read `openGaps`, the number of laws known to be missing from a session.
-
-| Field | Meaning |
-|---|---|
-| `numberingHoles` | Numbers in the session's printed range that carry no law in our registry, which may never have been issued. They are never added to `openGaps`. |
-| `denominatorStale` | `true` when our registry holds more laws than the expected total can account for, so that total counts a narrower unit or is out of date. |
-
-We count `numberingHoles` only when `denominator.kind` is `max_number` and our registry fills at least 95% of the range.
-In all other cases it is `0`, so `0` does not prove that the numbering has no holes.
-If the first and last numbers cannot be read as a range, we use `denominator.value` as the size of the range.
-For `max_number`, `denominatorStale` compares the registry count (`registryCount`) with the size of that range.
-For other kinds, it compares `registryCount` with `denominator.value`.
-`false` is also returned when there is no figure to compare, so it does not prove that the total is current.
-When it is `true`, do not use `denominator.value` to estimate what is missing, even if `openGaps` is `0`.
+`openGaps` counts the laws known to be missing from a session, and `0` does not prove none are missing.
+When `denominatorStale` is `true`, do not use the expected total to estimate what is missing.
 
 ## How fresh it is
 
-Each jurisdiction's `sessionLaws` block on the coverage check shows its sessions and their status.
-The changes feed lists every law that began to be served, was corrected, unserved, withdrawn or merged.
-See [Keeping a copy current](#keeping-a-copy-current).
+The coverage check shows the current sessions and their status.
+The [changes feed](#keeping-a-copy-current) lists laws as they are added, corrected or withdrawn.
 
 ## For developers
 
-Examples use `Authorization: Bearer vq_key_...` against `https://api.vaquill.ai/api/v1`.
-Prices are in [credits](/api-guide/authentication).
+Requests use `Authorization: Bearer vq_key_...` against `https://api.vaquill.ai/api/v1`.
 
 ### Endpoints
 
-Eight endpoints serve session laws.
+| Endpoint | What it does | Credits |
+| --- | --- | --- |
+| [`GET /us/session-laws/list`](/api-reference/us-session-laws/list-a-states-session-laws) | One state's session laws, filtered | Per page |
+| [`POST /us/session-laws/search`](/api-reference/us-session-laws/search-the-text-of-state-session-laws) | [Search the text](#searching-the-text) | Per page |
+| [`GET /us/session-laws/{sessionLawId}`](/api-reference/us-session-laws/get-a-state-session-law-by-id-or-by-citation) | One law: dates, outcome, sources, sections affected | Per law |
+| [`GET /us/session-laws/{sessionLawId}/body`](/api-reference/us-session-laws/get-a-state-session-laws-text-current-or-a-past-version) | The law's text, in pages | Per page |
+| [`POST /us/session-laws/batch`](/api-reference/us-session-laws/get-many-state-session-laws-at-once-by-id-or-citation) | Up to 50 laws by id or citation | Per law, plus text pages |
+| `GET /us/session-laws/{sessionLawId}/versions` | Every [version of the text](#text-reliability-and-older-versions) | Per call |
+| [`GET /us/session-laws/changes`](/api-reference/us-session-laws/feed-of-changes-to-the-session-law-registry) | What changed since your cursor | Per page |
+| [`GET /us/statutes/section/{actId}/enactments`](/api-reference/us-section-context/which-acts-a-state-publisher-lists-against-this-section) | Acts that changed one code section | Per call |
 
-| Endpoint | What it does |
-| --- | --- |
-| [`GET /us/session-laws/list`](/api-reference/us-session-laws/list-a-states-session-laws) | One state's session laws, filtered and paged. Charged per page. |
-| [`POST /us/session-laws/search`](/api-reference/us-session-laws/search-the-text-of-state-session-laws) | Find laws by what they say: a question, a title, a quoted phrase, a citation or a bill number. See [Searching the text](#searching-the-text). Charged per page. |
-| [`GET /us/session-laws/{sessionLawId}`](/api-reference/us-session-laws/get-a-state-session-law-by-id-or-by-citation) | One law: identity, dates, outcome, sources, code sections affected. A lookup by citation adds the citation resolve charge. |
-| [`GET /us/session-laws/{sessionLawId}/body`](/api-reference/us-session-laws/get-a-state-session-laws-text-current-or-a-past-version) | The law's text, paged. Charged per page. |
-| [`POST /us/session-laws/batch`](/api-reference/us-session-laws/get-many-state-session-laws-at-once-by-id-or-citation) | Up to 50 laws by id or citation, optionally with each one's first page of text. Charged per law served, plus per page of text when text is included. |
-| `GET /us/session-laws/{sessionLawId}/versions` | Every version of a law's text, newest first. See [Text reliability](#text-reliability-and-older-versions) |
-| [`GET /us/session-laws/changes`](/api-reference/us-session-laws/feed-of-changes-to-the-session-law-registry) | What changed in the registry since your cursor. Charged per page. |
-| [`GET /us/statutes/section/{actId}/enactments`](/api-reference/us-section-context/which-acts-a-state-publisher-lists-against-this-section) | The session laws a publisher lists against one code section |
+The federal Statutes at Large are in `/us/statutes` under [`corpusType=SESSION_LAW`](/api-guide/concepts/corpus-types).
 
-The federal Statutes at Large are served by `/us/statutes` under [`corpusType=SESSION_LAW`](/api-guide/concepts/corpus-types).
+<LivePricing />
 
 ### Identifiers
 
-Every law has a `sessionLawId`, built from its jurisdiction, session, series and chapter (or bill, where the state numbers no chapters):
+A `sessionLawId` is built from the state, session, series and chapter or bill number.
 
 | `sessionLawId` | Law |
 |---|---|
 | `SSL_MN_2025R_G_Y2025_C1` | Minnesota, 2025 regular session, chapter 1 |
-| `SSL_MN_2025S1_G_Y2025_C1` | Minnesota, 2025 1st special session, chapter 1 |
-| `SSL_CA_2025R_G_Y2026_C1` | California, Statutes of 2026, chapter 1 (the 2025-2026 session) |
 | `SSL_IL_2025R_G_C104-0001` | Illinois, Public Act 104-0001 |
 | `SSL_NE_2025R_G_Y2025_BLB241` | Nebraska, LB 241 |
-| `SSL_MO_2025R_G_Y2025_BHB145-59` | Missouri, House Bill 145 & 59 |
 
-The session code is the year plus a letter: `R` (regular), `S` (special), `X` (extraordinary) or `U` (not stated).
-A session number follows where there is one, as in `2025S1`, `2025X2` or Florida's `2025SC`.
+In the session code, `R` is regular, `S` special, `X` extraordinary and `U` not stated.
+
 An id never changes.
-
-When we find that two records are one act, we merge them and keep one.
-The other id keeps working: `GET /us/session-laws/{sessionLawId}`, `/body`, `/versions` and the batch answer `200` with the surviving law in the same response, with no redirect.
-`sessionLawId` is then the surviving id, and `mergedFrom` is the id you sent.
-The price is that of a normal read of the surviving law, and a batch that names both ids serves and bills the law once.
-Store the new id.
-A `version`, `cursor` or `expectTextSha256` taken from the old record before the merge refers to that record's text, so start the body again without it.
-An unknown id is still a `404` and is not charged.
+If two records turn out to be one act, the old id still works and returns the surviving law.
+The response then has the surviving `sessionLawId` and your id in `mergedFrom`, so store the new one.
 
 ### Finding a law
 
-**By id.** `GET /us/session-laws/SSL_MN_2025R_G_Y2025_C1`.
-
-**By citation.** Put the citation in place of the id, URL-encoded.
-It is matched against the citation the publisher prints and the law's bill number:
+- **By id:** `GET /us/session-laws/SSL_MN_2025R_G_Y2025_C1`.
+- **By citation:** put the URL-encoded citation in place of the id. Add `jurisdiction` when the citation does not name its state.
+- **By state and date:** use the list route below.
 
 <Accordion title="Example: find a law by citation">
 
@@ -117,54 +93,28 @@ curl "https://api.vaquill.ai/api/v1/us/session-laws/Act%202025-127?jurisdiction=
 
 </Accordion>
 
-A citation costs the route's price plus the citation resolve price.
-On a `404` the route's price is always refunded.
-The resolve price is kept on `unresolved_citation` and `needs_jurisdiction`.
-It is refunded on `ambiguous_citation`, on `session_not_fully_collected`, on `citation_missing_year` and on a citation we cannot read.
-A citation that names no year and matches nothing answers `404` with `reason: citation_missing_year`: add the year, for example `Minn. Laws 2025, ch. 1`.
-The response says what matched in `resolvedFrom`.
-Pass `jurisdiction` (a two-letter state code) when the citation does not name its state, as `Act 2025-127` does not.
+A citation also pays the citation resolve price.
+That price is kept when a full citation matches nothing, or needs a `jurisdiction`.
 
-A bare bill number such as `S.F.No. 1552` is reused across sessions, so use the law's id or a citation with its year.
-A citation that names more than one law is a `404` with `reason: ambiguous_citation`, every candidate in `didYouMean` and the usual reading in `defaultSessionLawId`.
+It is refunded when the citation is ambiguous, unreadable, lacks a year or points into a partly collected session.
+A `404` never charges for the law itself.
 
-**By state and date.** `GET /us/session-laws/list` takes a required `jurisdiction` and these filters:
+Bill numbers are reused across sessions, so include the year.
+A citation that names several laws returns `reason: ambiguous_citation`, with the candidates in `didYouMean`.
 
-Open the table for every filter.
-
-<Accordion title="List filters">
+The list route has these main filters.
 
 | Parameter | Meaning |
 |---|---|
-| `jurisdiction` | Required. Two-letter code, case-insensitive. Example: `ca`. |
-| `session` | Session code, exactly as `session.code` reports it. Example: `2025R`. |
-| `series` | One or more numbering series. Repeat the parameter for several (they combine with OR). See the series values below. Any other value is a `422`. Example: `general`. |
-| `instrumentType` | One or more kinds of measure, repeated for several (OR): `act`, `joint_resolution`, `concurrent_resolution`, `resolution`, `resolve`, `memorial`, `other`. Any other value is a `422`. Example: `act`. |
-| `approvedFrom`, `approvedTo` | Approval date range. Example: `2025-01-01`. |
-| `effectiveFrom`, `effectiveTo` | Has an effective date in the range. Example: `2026-01-01`. |
-| `hasText` | Only laws whose text is served. Example: `true`. |
-| `textStatus` | `held`, `withheld`, `not_held`, `pending`. Example: `held`. |
-| `isLaw` | `false` lists numbered measures that are not law (a vetoed bill, a pocket veto). Example: `false`. |
-| `enactmentOutcome` | One or more outcomes, repeated for several (OR). Example: `vetoed`. |
-| `updatedSince` | Only laws whose record changed on or after this date. Example: `2026-10-01`. |
-| `q` | Words in the title or the printed bill number, 3 to 100 characters. A plain substring match, not a search: for that, see [Searching the text](#searching-the-text). Example: `grain buyers`. |
-| `order` | `asc` (default) or `desc`. Example: `desc`. |
-| `limit` | Rows per page, at most 200. Example: `50`. |
-| `cursor` | `nextCursor` from the previous page |
+| `jurisdiction` | Required. Two-letter state or territory code, such as `ca` |
+| `session` | Session code, such as `2025R` |
+| `approvedFrom`, `approvedTo` | Approval date range |
+| `effectiveFrom`, `effectiveTo` | Takes effect in the range |
+| `q` | Words in the title or bill number (a substring match, not a search) |
 
-</Accordion>
+The [API reference](/api-reference/us-session-laws/list-a-states-session-laws) lists every filter.
 
-<Expandable title="series values">
-`general`, `public`, `public_act`, `special_act`, `private_and_special`, `act`, `acts`, `law`, `local`, `municipal`, `appropriation`, `resolve`, `resolves`, `resolution`, `resolution_chapter`, `joint_resolution`, `concurrent_resolution`, `memorial`, `initiated_bill`, `constitutional_amendment`.
-</Expandable>
-
-A malformed value or a missing `jurisdiction` is a `422` and is not charged.
-A well formed value that matches nothing returns an empty page, which is charged.
-`GET /us/statutes/coverage` lists the `series` and `instrumentType` values each state holds.
-
-Everything taking effect in California on January 1, 2026:
-
-<Accordion title="Example: list everything taking effect in California on January 1, 2026">
+<Accordion title="Example: everything taking effect in California on January 1, 2026">
 
 ```bash
 curl "https://api.vaquill.ai/api/v1/us/session-laws/list?jurisdiction=ca&effectiveFrom=2026-01-01&effectiveTo=2026-01-01" \
@@ -173,17 +123,16 @@ curl "https://api.vaquill.ai/api/v1/us/session-laws/list?jurisdiction=ca&effecti
 
 </Accordion>
 
-**By citation, inside a document.** `POST /us/statutes/resolve` (and `GET /us/statutes/resolve`) recognizes a state session law citation when it names no code section.
-The response carries `matchedCorpus: "session_law"` and a `sessionLaw` block. `resolved` stays `false` and `section` stays `null`.
-`sessionLaw.status` is `matched` (one law, with its title, bill number, dates, outcome, source URL and `href`) or `ambiguous` (every candidate listed).
-There is no extra charge beyond the resolve price.
-A `state` scope applies. A `corpusType` scope skips the lookup.
+An empty page is charged when we hold everything you asked about.
+It is free when the session is partial or not held, or a date filter has no data (`coverage.status`).
+If you name only a state, check `coverage.partialSessions` before you treat an empty page as a "no".
+
+To check a citation found in a document, `POST /us/statutes/resolve` also recognizes session laws.
+It answers with `matchedCorpus: "session_law"` and a `sessionLaw` block, while `resolved` stays `false`.
 
 ### Searching the text
 
-`POST /us/session-laws/search` finds laws by what they say.
-Send a question in plain words, words from a title, a quoted phrase, a citation, a code section or a bill number.
-You get the laws, best first, each with the passage of its text that matched and a snippet around your words.
+`POST /us/session-laws/search` finds laws by what they say, best match first.
 
 <Accordion title="Example: ask a question in plain words">
 
@@ -196,165 +145,91 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/session-laws/search" \
 
 ```json
 {
-  "query": "can the sheriff pay with a debit card",
-  "parsed": {
-    "text": "can the sheriff pay with a debit card",
-    "phrases": [],
-    "citationTokens": [],
-    "billNumbers": []
-  },
   "results": [
     {
       "sessionLawId": "SSL_AL_2025R_G_Y2025_C2025-266",
-      "jurisdiction": "al",
-      "session": "2025R",
-      "series": "general",
-      "instrumentType": "act",
       "citation": "ACT NUMBER 2025 - 266",
-      "title": "Relating to Jackson County; to authorize the sheriff to establish procedures for using a credit card or debit card to make purchases pursuant to procedures provided for in this act.",
+      "title": "Relating to Jackson County; to authorize the sheriff to establish procedures for using a credit card or debit card ...",
       "approvedDate": "2025-05-05",
       "enactmentOutcome": "signed",
-      "billNumbers": ["S - 326"],
-      "amendedSections": [],
       "matchType": "text",
-      "matchedBy": ["title", "text"],
       "passage": {
-        "seq": 0,
-        "ownStart": 0,
-        "ownEnd": 3861,
-        "pageStart": null,
-        "heading": null,
-        "snippet": "…The sheriff shall select a credit card or debit card provider or providers taking into consideration each of the following…",
-        "highlights": [[42, 49], [72, 76]],
+        "snippet": "…The sheriff shall select a credit card or debit card provider or providers …",
         "bodyHref": "https://api.vaquill.ai/api/v1/us/session-laws/SSL_AL_2025R_G_Y2025_C2025-266/body?startChar=0"
-      },
-      "href": "https://api.vaquill.ai/api/v1/us/session-laws/SSL_AL_2025R_G_Y2025_C2025-266"
+      }
     }
   ],
   "count": 5,
-  "offset": 0,
-  "limit": 5,
-  "hasMore": true,
-  "creditsConsumed": 2,
-  "processingTimeMs": 1756.6
+  "hasMore": true
 }
 ```
 
 </Accordion>
 
-The example is abridged. `count` is 5, but only the first of five results is shown.
-
-It is charged per page, and each page is a new search.
-An empty result with no filter is charged. An empty first page under a filter is refunded.
-A request that fails validation is a `422` and is not charged.
-
-#### What is searched
-
-The enacted text, as it reads once the act takes effect.
-Struck-out language is not searched and never appears in a snippet.
-Only laws served with text are searched.
-Withheld laws are not returned unless you send `includeUnverified`.
-
-#### What you can ask
-
 | You send | How it is matched |
 |---|---|
-| Plain words | On the words, stemmed (`licensing` finds `licensed`), against the title and the text |
-| `"a quoted phrase"` | Verbatim, in the text |
-| `63-3004` or `53F-2-208` | The citation exactly, wherever the text cites it, and the code sections an act's own table lists |
-| `S.F.No. 1552` or `HB 145` | The act's bill number, exactly |
+| Plain words | Word stems in the title and text (`licensing` finds `licensed`) |
+| `"a quoted phrase"` | Exactly, in the text |
+| `63-3004` or `53F-2-208` | A code citation the act cites or lists |
+| `S.F.No. 1552` or `HB 145` | The bill number |
 
-Parts combine: `hemp "licensed retailer" 63-3004` reads as the words, a phrase and a citation, and `parsed` in the response shows how the query was read.
+Ranking matches keywords, not meaning.
+`teeth cleaning professional` will not find an act that says `dental hygienist`, so use the legislature's words.
+There is no "no good match" flag, so read each snippet.
 
-#### How it ranks
-
-Ranking is keyword relevance, not meaning.
-
-- A question must share words with the act. `teeth cleaning professional` will not find an act that says `dental hygienist`. If nothing matches, try the legislature's words or quote a phrase.
-- A law matched by title and text, or by an exact part of your query, ranks higher. `matchType` is `exact` for a quoted phrase, citation, code section or bill number, otherwise `text`. `matchedBy` lists every way (`title`, `text`, `phrase`, `citation`, `codeSection`, `billNumber`).
-- There is no "no good match" flag. Read the snippet to judge the result.
-
-#### The snippet
-
-`passage.snippet` is about 280 characters of plain enacted text around your words, with `…` where it was cut.
-`passage.highlights` lists `[start, end]` character offsets in the snippet (end exclusive) for each matched word.
-`passage.bodyHref` reads the text from that passage: it is the law's `/body` with `startChar` set to `passage.ownStart`.
+Struck-out language is not searched.
+Withheld laws are searched only with `includeUnverified`.
 
 #### Filters and paging
 
-| Parameter | Meaning |
-|---|---|
-| `query` | Required, 2 to 300 characters |
-| `jurisdiction` | One state or territory code, such as `mn`, `dc`, `pr` or `gu`. Omit to search every jurisdiction we hold. `federal` is a `422` |
-| `session` | One session, by `session.code`. Case-insensitive when `jurisdiction` is given. It applies to every kind of match: text, phrase, citation, title, bill and code section |
-| `includeUnverified` | `true` also searches laws we hold but do not serve. Each such result carries `holdingState`. Default `false` |
-| `series`, `instrumentType` | One or more values each, as on the list endpoint |
-| `approvedFrom`, `approvedTo` | Approval date range, `YYYY-MM-DD` |
-| `limit` | Laws per page, 1 to 25 (default 10) |
-| `offset` | Laws to skip. `offset` plus `limit` reaches at most the 60 best matches |
+`query` is required.
+Narrow it with `jurisdiction`, `session` or an approval date range.
 
-A page past the 60 best matches is a `422`. Narrow the search with a filter instead.
-A filtered search that finds nothing on its first page is refunded, and its `note` names the filters.
-Unknown fields in the body are a `422`.
+`limit` and `offset` reach at most the 60 best matches, and a page past that is a `422`.
+The [API reference](/api-reference/us-session-laws/search-the-text-of-state-session-laws) lists every field.
+
+Each page is charged as a new search.
+An empty first page under a filter is refunded, but an empty result with no filter is charged.
 
 ### What a law carries
 
-<Accordion title="Example: the full record of one law">
+<Accordion title="Example: the record of one law">
 
 ```json GET /us/session-laws/SSL_MN_2025R_G_Y2025_C1
 {
   "sessionLawId": "SSL_MN_2025R_G_Y2025_C1",
-  "jurisdiction": "mn",
   "citation": "CHAPTER 1--S.F.No. 1552",
-  "session": { "code": "2025R", "label": "2025 Regular Session", "type": "regular", "year": 2025 },
-  "series": "general",
-  "instrumentType": "act",
-  "number": "1",
-  "billNumber": "S.F.No. 1552",
   "title": "An act relating to agriculture; modifying financial reporting requirements ...",
   "approvedDate": "2025-03-17",
   "enactmentOutcome": "signed",
   "isLaw": true,
   "textStatus": "held",
-  "vetoStatusAsPrinted": "Signed by the governor March 17, 2025, 10:54 a.m.",
-  "amendatoryMarkup": "preserved",
-  "markupConvention": "publisher_literal",
-  "charCount": 5470,
   "effectiveDates": [],
-  "otherDates": [
-    { "kind": "approved", "date": "2025-03-17", "dateAsPrinted": "March 17, 2025, 10:54 a.m." }
-  ],
   "codeSectionsAffected": [],
   "sources": [
     { "role": "text", "url": "https://www.revisor.mn.gov/laws/2025/0/Session+Law/Chapter/1/", "hostClass": "gov" }
-  ],
-  "creditsConsumed": 1
+  ]
 }
 ```
 
 </Accordion>
 
-- `effectiveDates` is always a list. One act can take effect on several dates.
-- `codeSectionsAffected` lists the code sections the act changed. Eleven jurisdictions publish this: California, Maryland, Utah, the District of Columbia, Washington, Iowa, Kentucky, Nebraska, Missouri, Mississippi and Hawaii.
-- `enactmentOutcome` is `signed`, `became_law_without_signature`, `veto_overridden`, `line_item_veto`, `vetoed`, `pocket_veto`, `not_presented` or `unknown`. `vetoStatusAsPrinted` is the publisher's own words.
-- `sources` names the documents the record came from.
-
-### `textStatus`
-
-| Value | Meaning | `/body` |
-|---|---|---|
-| `held` | Text is served | Text, charged per page |
-| `withheld` | Text is held but not cleared for plain reading. `withheldReason` says why. Metadata is always served | `available: false`, not charged, unless you pass `includeUnverified=true` |
-| `not_held` | The law exists but has no readable text | `available: false`, not charged |
+- `effectiveDates` is a list, because one act can take effect on several dates.
+- `enactmentOutcome` shows a signature, veto, override or enactment without signature. `isLaw: false` marks a measure that is not law.
+- `codeSectionsAffected` is published by California, Maryland, Utah, DC, Washington, Iowa, Kentucky, Nebraska, Missouri, Mississippi and Hawaii.
 
 ### Reading the text
 
-`/body` returns the text as printed, in pages of about 30,000 characters.
-Pass `nextCursor` back as `cursor` for the next page, as in [Pagination](/api-guide/pagination).
-If the text changes, the old cursor is a `409`.
+`/body` returns pages of about 30,000 characters.
+Pass `nextCursor` back as `cursor`, as in [Pagination](/api-guide/pagination).
+
+| `textStatus` | Meaning | `/body` |
+|---|---|---|
+| `held` | Text is served | Charged per page |
+| `withheld` | Held but not cleared (`withheldReason` says why) | Free, no text, unless `includeUnverified=true` |
+| `not_held` | No readable text | Free, no text |
 
 Session laws amend existing law, so their text carries amendment markup.
-`markupConvention` says how it is written:
 
 | `markupConvention` | Deleted text | Inserted text |
 |---|---|---|
@@ -362,57 +237,33 @@ Session laws amend existing law, so their text carries amendment markup.
 | `publisher_literal` | The publisher's own markers, as printed | |
 | `mixed` | Both | |
 
-`amendatoryMarkup: "lost"` means deleted language could not be recovered from the source and may read as law.
+`amendatoryMarkup: "lost"` means deleted language may read as law.
 
 ### Text reliability and older versions
 
 Each served text carries a `textReliability` label.
-An `unverified` or `known_issue` text also carries `reasonCode` and `notice`.
-Pass `includeUnverified=true` to read the text of a withheld law, labeled the same way.
-
-| Field | Meaning |
-|---|---|
-| `textReliability` | `verified`, `unverified` or `known_issue`, defined below |
-| `reasonCode` | A stable token to branch on, listed below |
-| `notice` | One sentence saying what to do about it |
 
 | `textReliability` | Meaning |
 |---|---|
-| `verified` | The check passed, and the markup is consistent with the text |
-| `unverified` | The markup is lost, or no clean check result exists |
+| `verified` | The check passed, and the markup matches the text |
+| `unverified` | The markup is lost, or there is no clean check result |
 | `known_issue` | The markup contradicts the text, or deleted language was found in it |
 
-<Accordion title="reasonCode values">
-Codes on a text that is served with a label:
-
-| `reasonCode` | Label | Meaning |
-|---|---|---|
-| `markup_contradicted` | `known_issue` | The source declares amendatory markup that the text does not carry, so deleted language may read as current law |
-| `struck_text_evidenced` | `known_issue` | The source prints deleted language that the text does not reliably mark |
-| `struck_text_shown_as_current` | `known_issue` | Deleted language is not marked and reads as current law |
-| `struck_text_merged` | `known_issue` | Deleted language is merged into the text as if current |
-| `veto_unchecked` | `known_issue` | Line-item-vetoed items may be present as if enacted and have not been checked |
-| `markup_lost` | `unverified` | Strike-through and underline could not be recovered from the source |
-| `markup_unverified` | `unverified` | The markup could not be verified |
-| `strike_unconfirmed` | `unverified` | An automated check against the printed act did not confirm the text |
-| `strike_unchecked` | `unverified` | Deleted language has not yet been checked against the text |
-| `licence_unconfirmed` | `unverified` | The terms of use of the source are not yet confirmed |
-
-Codes on a text that is not served, even with `includeUnverified=true`: `validation_failed`, `session_unresolved`, `collector_unaudited`, `licence_barred`, `unclassified`.
-Branch on `reasonCode`, not on `notice`, which is for people.
-</Accordion>
-
-Check the printed act before relying on amended language in an `unverified` or `known_issue` text.
+Check the printed act before you rely on amended language in an `unverified` or `known_issue` text.
+`reasonCode` says why and `notice` says what to do.
+Branch on `reasonCode`, listed in the [API reference](/api-reference/us-session-laws/get-a-state-session-laws-text-current-or-a-past-version).
 
 A law's text can be corrected after it is first served.
-`GET /us/session-laws/{sessionLawId}/versions` lists every version, newest first. It is charged per call.
-Each entry has a `textAccess`: `served` (a plain `/body` call reads it), `includeUnverified` (the law is withheld and the text needs that flag) or `none`.
-Read one with `GET /us/session-laws/{sessionLawId}/body?version=N`, at the body price.
-A version number that does not exist answers `404` and is not charged.
+`GET /us/session-laws/{sessionLawId}/versions` lists every version, and `textAccess` says whether you can read it.
+Read one with `/body?version=N`, at the body price.
 
 ### Many laws at once
 
-`POST /us/session-laws/batch` takes up to 50 ids or citations in `ids` and returns each law's record, the same one `GET /us/session-laws/{sessionLawId}` returns, in the order sent.
+`POST /us/session-laws/batch` takes up to 50 ids or citations in `ids`.
+It returns the records in the order sent and charges per law served.
+
+`includeBody: true` adds each law's first page of text, charged per page.
+Each citation also pays the resolve price.
 
 <Accordion title="Example: fetch several laws in one call">
 
@@ -425,28 +276,23 @@ curl -X POST "https://api.vaquill.ai/api/v1/us/session-laws/batch" \
 
 </Accordion>
 
-- Charged per law served. A miss is not charged.
-- A citation in `ids` also pays the resolve charge, as on the single route.
-- `includeBody: true` adds each law's first page of text as `body`, charged per page served.
-- `jurisdiction` scopes how every citation in the batch is read.
-
 ### Keeping a copy current
 
-`GET /us/session-laws/changes` is a feed of every law that began to be served, had its text added, was corrected, unserved, withdrawn or merged, oldest first.
+`GET /us/session-laws/changes` lists new, corrected, withdrawn and merged laws, oldest first.
 
 1. Call it with `sinceId=0`.
-2. While `hasMore` is `true`, call again with `sinceId` set to the `cursor` you were given.
-3. When `hasMore` is `false`, keep the cursor and call again later.
+2. While `hasMore` is `true`, call again with `sinceId` set to the returned `cursor`.
+3. Keep the last `cursor` and call again later.
 
-Each entry has `kind`, `sessionLawId`, `jurisdiction` and `detectedAt`, which is when we recorded the change, not an approval or effective date.
-A `withdrawn` entry means the law no longer answers at its id.
-A `merged` entry carries `mergedInto`, the id to store instead, and the old id keeps answering with that law.
-Charged per page of up to 200 entries. An empty page is charged.
+Each page is charged, including an empty one.
+A `withdrawn` law no longer answers at its id.
+
+A `merged` entry carries `mergedInto`, the id to store instead.
+`detectedAt` is when the change was recorded, not an approval or effective date.
 
 ### From a code section to the acts that changed it
 
-`GET /us/statutes/section/{actId}/enactments` lists the session laws a state publisher's "sections affected" tables show for one code section.
-It says which act added, amended or repealed the section, and when the act took effect.
+`GET /us/statutes/section/{actId}/enactments` shows which acts added, amended or repealed a section, and when.
 
 <Accordion title="Example: list the acts that changed a code section">
 
@@ -457,28 +303,25 @@ curl "https://api.vaquill.ai/api/v1/us/statutes/section/{actId}/enactments" \
 
 </Accordion>
 
-It reads the tables of California, the District of Columbia, Hawaii, Kentucky, Missouri, Mississippi, Nebraska, Utah and Washington.
-A few other states are read from the section's credit line (`basis: credit_line`).
-Any other section answers `supported: false` and is refunded. `coverage.note` on each response says what applies.
+It reads the publisher's tables for California, DC, Hawaii, Kentucky, Missouri, Mississippi, Nebraska, Utah and Washington.
+For Arkansas, Louisiana, Maine, Michigan, Vermont and Wisconsin, it reads the section's credit line (`basis: credit_line`).
+Any other section answers `supported: false` and is free.
 
-It is not a complete amendment history.
-An empty list with `supported: true` means no table we hold lists the section.
-Charged per call. A section that does not exist is not charged.
+This is not a complete amendment history.
+An empty list with `supported: true` means only that no table held lists the section, and it is charged.
 
 ### Charges
 
-Read `creditsConsumed` on each response for what a call cost.
-Prices are in the endpoint table.
-A missing id, a validation error and a text that is not served are not charged.
-An empty page, and a search with no filter and no results, are charged because they are an answer.
+A missing id, a validation error and text that is not served cost nothing.
+`creditsConsumed` on each response shows what you paid.
 
 ### Errors
 
 | Status | Meaning |
 |---|---|
-| 404 | An unknown id, or a citation that matches nothing. `reason` says why (`citation_missing_year`, `ambiguous_citation`). A version number that does not exist is also a 404 |
-| 409 | A `cursor` from before the text changed. Start the body again without it |
-| 422 | A malformed value, a missing `jurisdiction`, a page past the 60 best matches or an unknown field in a search body. Not charged |
+| 404 | Unknown id or version, or a citation that matches nothing. `reason` says why |
+| 409 | The text changed since your `cursor`. Start the body again without it |
+| 422 | A value is invalid or missing, such as `jurisdiction` on the list route. Not charged |
 
 Codes and retry rules are in [Errors](/errors/codes).
 

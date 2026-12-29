@@ -1,90 +1,70 @@
 ---
 title: "Bulk and SQL access"
-description: "Get the US statute corpus as files you own and query yourself: free open snapshots, or paid bulk delivery and a vector index."
+description: "Get the US statute corpus as files you query yourself: free open snapshots, or paid bulk delivery and a vector index."
 ---
 
-Bulk data means you hold a copy of the law in your own systems, instead of asking our service one question at a time.
-This page covers what you get, how updates reach you, what is free, what is paid, and how to ask.
-
-## Bulk data or the API
-
-The API answers one question at a time, such as "find this section" or "search these cases".
-Bulk data is the whole corpus as files that a data team can load into a database.
-
-| | API | Bulk data |
-|---|---|---|
-| Best for | Looking things up inside a product or a research workflow | Running your own analysis, search or models across the whole corpus |
-| What you hold | Responses you choose to cache | A full copy |
-| Who runs it | We do | You do, on your own infrastructure |
-
-Most buyers start with the API.
-Choose bulk when you need every section at once, or need to query the law with SQL.
+Bulk data means you hold a copy of US law on your own systems.
+Use it to study or search the whole collection at once.
+To look things up one at a time, use the API.
 
 ## What you get
 
-- **Bodies of law:** statutes, regulations, constitutions, court rules, attorney general opinions, federal agency guidance and decisions, executive orders, session laws and treaties. Court opinions are not in the open snapshots. See [Coverage](/api-guide/coverage) for what each jurisdiction holds.
-- **Form:** one file per jurisdiction and corpus, in a standard format (Parquet) that databases and analysis tools can read.
+- **Bodies of law:** statutes, regulations, constitutions, court rules, attorney general opinions, federal agency guidance and decisions, executive orders, session laws and treaties.
+- **Not included:** court opinions are not in the open snapshots. See [Coverage](/api-guide/coverage) for what each jurisdiction holds.
+- **Files:** one Parquet file per jurisdiction and body of law, readable by databases and analysis tools.
 - **Size:** 308 files, or one combined download of about 6.9 GB, in snapshot `v2026.09.1`.
-- **Fields:** the section text plus its citation, place in the hierarchy, status (in force, repealed, reserved), and the official page it came from.
+- **Fields:** section text, citation, place in the hierarchy, status (in force, repealed, reserved) and the official source page.
 
-Each snapshot is a fixed, dated version.
-Pin one version and your results stay reproducible.
-
-## How updates reach you
-
-We publish new dated snapshots.
-Earlier versions never change, so an old snapshot stays exactly as it was.
-You choose when to move to a newer one.
-Every file is listed with its checksum, so you can confirm your copy is complete and unaltered.
-
-With a bulk license, new snapshots arrive as often as your contract sets: daily, weekly, every two weeks, monthly or every two months.
+Each snapshot is dated and never changes, so your results stay reproducible.
+Every file is listed with its checksum.
 
 ## Free and paid options
 
-| Option | What it is | Cost |
+| Option | What you get | Cost |
 |---|---|---|
-| Open snapshots | The dated files above, in a public store. Query them in place, load them into your own warehouse, or download all of them. | Free, with the license terms below |
-| Bulk license | The corpus in a private storage bucket (Amazon S3) we set up and maintain for you, under a separate signed agreement. You download from it with signed access. | Paid |
+| Open snapshots | Dated files in a public store. Query them in place or download them. | Free, under the [license terms](#what-you-may-do-with-it) |
+| Bulk license | A private S3 bucket that Vaquill AI creates and maintains for you. You download with signed access. Needs a separate signed agreement. | Paid |
 | Data license | Direct access to our embedded retrieval index, so you do not re-embed the sections yourself. | Paid |
 
-We deliver files, not a hosted database: you load them into your own systems.
-You take a copy and run it on your own infrastructure.
+With a bulk license, your contract sets how often new snapshots arrive: daily, weekly, every two weeks, monthly or every two months.
+You get files, not a hosted database, and run them on your own infrastructure.
 
 ## What you may do with it
 
-Legal text is public domain.
-Our compilation (schema, citations, hierarchy, cross-references) is free for non-commercial use under CC BY-NC 4.0 from snapshot v2026.09.
-Commercial use needs a separate license from us.
-Attribute as "Open US Law by Vaquill AI, CC BY-NC 4.0".
+- Legal text is public domain (*Georgia v. Public.Resource.Org*, 590 U.S. 255 (2020)).
+- Our compilation (schema, citations, hierarchy and cross-references) is CC BY-NC 4.0 from snapshot v2026.09.
+- That is free for research, teaching, legal aid and other non-commercial use.
+- Commercial use of the compilation needs a separate license from us.
+- Attribute it as "Open US Law by Vaquill AI, CC BY-NC 4.0".
+- The ingestion pipelines are Apache-2.0.
 
-Paid bulk deliveries follow their own agreement, including what you delete when it ends.
-The full rules are on [Rights and licensing](/api-guide/rights-and-licensing).
+A paid bulk license follows its own agreement.
+On termination or expiry, you delete stored copies of our compilation within 30 days.
+See [Rights and licensing](/api-guide/rights-and-licensing).
 
 ## How to ask for it
 
-For the open snapshots, there is nothing to ask.
-Open the [browsable index](https://oss-data-us.vaquill.ai/index.html) and download.
-No key, no signup.
+- **Open snapshots:** nothing to ask. Download from the [browsable index](https://oss-data-us.vaquill.ai/index.html), with no key or signup.
+- **Bulk or data license:** email [contact@vaquill.ai](mailto:contact@vaquill.ai) with what you want to build.
 
-For a bulk license or a data license, email [contact@vaquill.ai](mailto:contact@vaquill.ai) with what you want to build.
 We reply to bulk requests within 10 to 12 hours.
-Pricing and update frequency are agreed in that conversation and set in your contract.
+Pricing and update frequency are agreed with you and set in your contract.
 
 ## For developers
 
 ### Where the files live
 
-One Parquet file per jurisdiction and corpus, such as `us_ak_constitutions.parquet` or `us_tx_statutes.parquet`.
-Versions are immutable. Pin `v2026.09.1`.
+Files are named by jurisdiction and body of law, such as `us_tx_statutes.parquet`.
+Versions never change, so pin one, such as `v2026.09.1`.
 
-| Resource | URL | Notes |
-|---|---|---|
-| Manifest | `https://oss-data-us.vaquill.ai/index.json` | Lists every file with its byte size, SHA-256 and URL. |
-| Browsable index | `https://oss-data-us.vaquill.ai/index.html` | |
-| Per-corpus files | `https://oss-data-us.vaquill.ai/v2026.09.1/us_ak_constitutions.parquet` | 308 Parquet files in `v2026.09.1`. |
-| Combined tarball | `https://oss-data-us.vaquill.ai/v2026.09.1/open-us-law-v2026.09.1-parquet.tar` | About 6.9 GB in `v2026.09.1`. |
-| Canonical mirror | [Hugging Face](https://huggingface.co/datasets/vaquill/open-us-law) | |
-| Source code | [GitHub](https://github.com/Vaquill-AI/open-us-law) | |
+| Resource | URL |
+|---|---|
+| Manifest (every file with byte size, SHA-256 and URL) | `https://oss-data-us.vaquill.ai/index.json` |
+| Browsable index | `https://oss-data-us.vaquill.ai/index.html` |
+| One file | `https://oss-data-us.vaquill.ai/v2026.09.1/us_ak_constitutions.parquet` |
+| Combined tarball | `https://oss-data-us.vaquill.ai/v2026.09.1/open-us-law-v2026.09.1-parquet.tar` |
+| Canonical mirror | [Hugging Face](https://huggingface.co/datasets/vaquill/open-us-law) |
+| Source code | [GitHub](https://github.com/Vaquill-AI/open-us-law) |
 
 <Accordion title="Example: search a state constitution with SQL">
 
@@ -101,47 +81,36 @@ WHERE text ILIKE '%unreasonable searches%';
 
 ### Schema
 
-Every Parquet file carries the same 27 columns.
+Every file has the same 27 columns.
 `official_status`, `currency_note` and `adopting_citations` are null for most rows.
-The REST API returns a richer object. See [Response fields](/api-guide/concepts/response-fields).
+The REST API returns a richer object, described in [Response fields](/api-guide/concepts/response-fields).
 
 <Accordion title="All 27 columns">
 
-| Column | Type | What it holds |
-|---|---|---|
-| `act_id` | VARCHAR | Stable identifier for the provision. See [Section IDs](/api-guide/concepts/section-ids). |
-| `citation` | VARCHAR | Full form |
-| `citation_short` | VARCHAR | Abbreviated form |
-| `state` | VARCHAR | Two-letter code, null for federal |
-| `jurisdiction` | VARCHAR | Name |
-| `document_type` | VARCHAR | Corpus type. See [Corpus types](/api-guide/concepts/corpus-types). |
-| `title_number` | VARCHAR | Title or code number |
-| `title_name` | VARCHAR | Title or code name |
-| `chapter` | VARCHAR | Number |
-| `chapter_name` | VARCHAR | Name |
-| `section_number` | VARCHAR | Number |
-| `section_title` | VARCHAR | Heading |
-| `breadcrumb` | VARCHAR | Full hierarchy path |
-| `display_path` | VARCHAR | Human-readable path |
-| `act_status` | VARCHAR | `in_force`, `repealed`, `reserved`, and related states |
-| `text` | VARCHAR | The provision text |
-| `word_count` | BIGINT | Words in `text` |
-| `source_url` | VARCHAR | The official publisher page this came from |
-| `last_amended_year` | BIGINT | Most recent amendment year |
-| `subsection_count` | BIGINT | Subsections parsed |
-| `cross_references_usc` | VARCHAR | US Code sections this provision cites |
-| `cross_references_cfr` | VARCHAR | CFR sections this provision cites |
-| `public_laws_referenced` | VARCHAR | Public laws this provision cites |
-| `year` | BIGINT | Snapshot year |
-| `official_status` | VARCHAR | The publisher's own label for the copy. Null means unlabelled. |
-| `currency_note` | VARCHAR | The publisher's own "current through" line |
-| `adopting_citations` | VARCHAR[] | Instruments that adopted or amended the rule (register citations, adopting orders, session laws) |
+| Columns | What they hold |
+|---|---|
+| `act_id` | Stable identifier for the provision. See [Section IDs](/api-guide/concepts/section-ids). |
+| `citation`, `citation_short` | Full and abbreviated citation |
+| `state`, `jurisdiction` | Two-letter code (null for federal) and name |
+| `document_type` | Corpus type. See [Corpus types](/api-guide/concepts/corpus-types). |
+| `title_number`, `title_name`, `chapter`, `chapter_name`, `section_number`, `section_title` | Title or code, chapter and section |
+| `breadcrumb`, `display_path` | Full hierarchy path and readable path |
+| `act_status` | `in_force`, `repealed`, `reserved` and related states |
+| `text`, `word_count` | The provision text and its word count |
+| `source_url` | The official publisher page it came from |
+| `last_amended_year`, `subsection_count`, `year` | Latest amendment year, subsections parsed and snapshot year |
+| `cross_references_usc`, `cross_references_cfr`, `public_laws_referenced` | US Code sections, CFR sections and public laws the provision cites |
+| `official_status`, `currency_note` | The publisher's own label (null means unlabelled) and "current through" line |
+| `adopting_citations` | Instruments that adopted or amended the rule: register citations, adopting orders, session laws |
+
+`word_count`, `last_amended_year`, `subsection_count` and `year` are integers.
+`adopting_citations` is a list, and the rest are text.
 
 </Accordion>
 
-### Load it into your own database
+### Load and check your copy
 
-<Accordion title="Examples: load into DuckDB or Postgres, and verify checksums">
+<Accordion title="Examples: load every file into DuckDB, and verify checksums">
 
 <CodeGroup>
 
@@ -159,22 +128,6 @@ SELECT * FROM read_parquet(
 );
 ```
 
-```sql Postgres
--- After downloading the tarball and unpacking
-CREATE TABLE law (
-  act_id text PRIMARY KEY, citation text, citation_short text,
-  state text, jurisdiction text, document_type text,
-  title_number text, title_name text, chapter text, chapter_name text,
-  section_number text, section_title text, breadcrumb text, display_path text,
-  act_status text, text text, word_count bigint, source_url text,
-  last_amended_year bigint, subsection_count bigint,
-  cross_references_usc text, cross_references_cfr text,
-  public_laws_referenced text, year bigint,
-  official_status text, currency_note text, adopting_citations text[]
-);
--- then COPY from a Parquet-aware loader, or convert with DuckDB first
-```
-
 ```bash Verify a sync
 curl -s https://oss-data-us.vaquill.ai/index.json \
   | jq -r '.files[] | select(.file|endswith(".parquet")) | "\(.sha256)  \(.file)"' \
@@ -186,19 +139,6 @@ shasum -a 256 -c SHA256SUMS
 
 </Accordion>
 
-### License detail
-
-- **Legal text:** public domain under the government edicts doctrine (*Georgia v. Public.Resource.Org*, 590 U.S. 255 (2020)).
-- **Our compilation** (schema, citations, hierarchy and cross-references): CC BY-NC 4.0. Commercial use needs a separate license from us.
-- **Ingestion pipelines:** Apache-2.0.
-
-<Accordion title="Paid bulk deliveries">
-  The open compilation is CC BY-NC 4.0: free for research, teaching, legal aid and other non-commercial use.
-
-  A paid bulk license works differently: on termination or expiry you delete stored copies of our compilation within 30 days.
-  See [Rights and licensing](/api-guide/rights-and-licensing).
-</Accordion>
-
 ## Related
 
 <CardGroup cols={2}>
@@ -208,10 +148,7 @@ shasum -a 256 -c SHA256SUMS
   <Card title="Coverage" href="/api-guide/coverage">
     What the corpus holds, jurisdiction by jurisdiction.
   </Card>
-  <Card title="Quickstart" href="/api-guide/quickstart">
-    Make your first API call.
-  </Card>
   <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
-    The corpus names used in the file names and schema.
+    The corpus names used in file names and the schema.
   </Card>
 </CardGroup>

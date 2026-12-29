@@ -1,216 +1,77 @@
 ---
 title: "Jurisdictions and state codes"
-description: "The jurisdictions the API accepts, how state codes work, and how to see what each one holds."
+description: "The jurisdictions you can search, their two-letter codes, and how to check what each one holds."
 ---
 
-The API covers federal law plus 56 states and territories: all 50 states, the District of Columbia, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
-Federal law is its own jurisdiction, separate from the states.
+Vaquill AI covers federal law plus 56 states and territories.
+That is all 50 states, the District of Columbia, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
 
-For example, Texas is `tx`, and a search scoped to `tx` looks only at Texas law.
-
-The rules in short:
-
-- Use the two-letter code, in any case.
-- You can pass several codes at once.
-- A federal search needs no state.
-- Not every jurisdiction holds every body of law, so check coverage before you scope a search.
+Not every jurisdiction holds every body of law.
+Check [coverage](/api-guide/coverage) before you narrow a search.
 
 ## For developers
 
-`state` takes the codes below.
-Federal law lives under its own `federal` jurisdiction.
-Read `GET /us/statutes/coverage` before you scope a search.
+- `state` takes the standard two-letter postal code (`tx`, `ca`, `dc`, `pr`), in any case.
+- Pass several as a list: `"state": ["ca", "ny", "tx"]`.
+- An unknown code returns `422`.
+- A federal search needs only a [`corpusType`](/api-guide/concepts/corpus-types), no `state`.
+- DC and the five territories have `kind: "territory"`.
 
-### How jurisdictions are keyed
+### What each jurisdiction holds
 
-- **Codes:** 2-letter strings (`ca`, `tx`, `ny`), case-insensitive. An unrecognized value returns `422`.
-- **Lists:** pass several at once, such as `"state": ["ca", "ny", "tx"]`.
-- **Federal:** a federal search needs only a `corpusType`, no `state`.
-- **Kind:** each jurisdiction row from `/us/statutes/coverage` has a `kind` of `federal`, `state` or `territory`. DC and the five territories are `territory`.
+`GET /us/statutes/coverage` is free.
+Each jurisdiction's `corpora` object lists the `corpusType` values it has, with a document count.
 
-<Accordion title="All 56 state codes">
-
-| Code | Name | Kind |
-|---|---|---|
-| `al` | Alabama | state |
-| `ak` | Alaska | state |
-| `as` | American Samoa | territory |
-| `az` | Arizona | state |
-| `ar` | Arkansas | state |
-| `ca` | California | state |
-| `co` | Colorado | state |
-| `ct` | Connecticut | state |
-| `de` | Delaware | state |
-| `dc` | District of Columbia | territory |
-| `fl` | Florida | state |
-| `ga` | Georgia | state |
-| `gu` | Guam | territory |
-| `hi` | Hawaii | state |
-| `id` | Idaho | state |
-| `il` | Illinois | state |
-| `in` | Indiana | state |
-| `ia` | Iowa | state |
-| `ks` | Kansas | state |
-| `ky` | Kentucky | state |
-| `la` | Louisiana | state |
-| `me` | Maine | state |
-| `md` | Maryland | state |
-| `ma` | Massachusetts | state |
-| `mi` | Michigan | state |
-| `mn` | Minnesota | state |
-| `ms` | Mississippi | state |
-| `mo` | Missouri | state |
-| `mt` | Montana | state |
-| `ne` | Nebraska | state |
-| `nv` | Nevada | state |
-| `nh` | New Hampshire | state |
-| `nj` | New Jersey | state |
-| `nm` | New Mexico | state |
-| `ny` | New York | state |
-| `nc` | North Carolina | state |
-| `nd` | North Dakota | state |
-| `mp` | Northern Mariana Islands | territory |
-| `oh` | Ohio | state |
-| `ok` | Oklahoma | state |
-| `or` | Oregon | state |
-| `pa` | Pennsylvania | state |
-| `pr` | Puerto Rico | territory |
-| `ri` | Rhode Island | state |
-| `sc` | South Carolina | state |
-| `sd` | South Dakota | state |
-| `tn` | Tennessee | state |
-| `tx` | Texas | state |
-| `ut` | Utah | state |
-| `vt` | Vermont | state |
-| `vi` | Virgin Islands | territory |
-| `va` | Virginia | state |
-| `wa` | Washington | state |
-| `wv` | West Virginia | state |
-| `wi` | Wisconsin | state |
-| `wy` | Wyoming | state |
-
-</Accordion>
-
-### The two discovery endpoints
-
-<CardGroup cols={2}>
-  <Card title="GET /us/statutes/coverage">
-    Which corpora exist in which jurisdiction. Free, no credits.
-  </Card>
-  <Card title="GET /us/statutes/divisions">
-    Walk the hierarchy one level at a time: a state's codes, then its chapters, then its sections.
-    Refunded on an empty level.
-  </Card>
-</CardGroup>
-
-Coverage grows over time, so read it at request time.
-
-### Reading a jurisdiction's corpora
-
-`GET /us/statutes/coverage` returns a `{ "data": ..., "meta": ... }` response.
-Each jurisdiction in `data.jurisdictions` has a `corpora` object.
-Its keys are the `corpusType` tokens that have data, mapped to a document count.
-`data.corpusTypes` is a legend naming every token and whether it is federal or state-scoped.
-
-A jurisdiction that holds [state session laws](/api-guide/session-laws) also has a `sessionLaws` block with its sessions, `series`, `instrumentTypes` and approval-date span.
 Session laws are not a `corpusType`.
+A jurisdiction with [state session laws](/api-guide/session-laws) has a separate `sessionLaws` block.
 
-<Accordion title="Example: which corpora does California hold">
+For how recently each body of law was refreshed, read the free `GET /boards` (see [law change alerts](/api-guide/alerts)).
 
-<CodeGroup>
+### Narrow to one code
 
-```bash cURL
+`state=tx` searches every Texas code.
+To search one code, list the codes with `GET /us/statutes/divisions`.
+Then pass an `identifier` from that list as `code` on [search](/api-guide/concepts/search).
+
+To drill down, pass the `identifier` back to the same route until `isLeaf` is `true`.
+Those rows carry an `actId`.
+
+Browsing works for corpus types marked `browsable: true` (see [the list](/api-guide/concepts/corpus-types#the-tokens)).
+An empty level is refunded.
+
+<AccordionGroup>
+
+<Accordion title="Example: see what each jurisdiction holds">
+
+```bash
 curl https://api.vaquill.ai/api/v1/us/statutes/coverage \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-```python Python
-import requests
-
-resp = requests.get(
-    "https://api.vaquill.ai/api/v1/us/statutes/coverage",
-    headers={"Authorization": "Bearer vq_key_..."},
-)
-data = resp.json()["data"]
-
-# Which corpus types does California have?
-ca = next(j for j in data["jurisdictions"] if j["code"] == "ca")
-print(ca["name"], ca["kind"], ca["sectionCount"])
-print("available corpora:", list(ca["corpora"].keys()))
-# e.g. ['STATE', 'REGULATION', 'STATE_CONSTITUTION', 'STATE_RULES']
-```
-
-```javascript JavaScript
-const resp = await fetch("https://api.vaquill.ai/api/v1/us/statutes/coverage", {
-  headers: { Authorization: "Bearer vq_key_..." },
-});
-const { data } = await resp.json();
-
-// Which corpus types does California have?
-const ca = data.jurisdictions.find((j) => j.code === "ca");
-console.log(ca.name, ca.kind, ca.sectionCount);
-console.log("available corpora:", Object.keys(ca.corpora));
-// e.g. ['STATE', 'REGULATION', 'STATE_CONSTITUTION', 'STATE_RULES']
-```
-
-</CodeGroup>
-
 </Accordion>
-
-For how recently a corpus was refreshed, read the free `GET /boards` (see [Law change alerts](/api-guide/alerts)).
-It carries `lastRetrievedAt` and `cadence` per `(jurisdiction, corpusType)` pair.
-
-### Listing a state's codes
-
-`state=tx` alone searches every Texas code.
-To scope below a jurisdiction, browse its codes with `/us/statutes/divisions` and pass one back as the `code` filter on search.
 
 <Accordion title="Example: list Texas codes">
 
-<CodeGroup>
-
-```bash cURL
+```bash
 curl -G "https://api.vaquill.ai/api/v1/us/statutes/divisions" \
   -H "Authorization: Bearer vq_key_..." \
   -d "corpusType=STATE" -d "state=tx"
 ```
 
-```python Python
-import requests
-
-resp = requests.get(
-    "https://api.vaquill.ai/api/v1/us/statutes/divisions",
-    headers={"Authorization": "Bearer vq_key_..."},
-    params={"corpusType": "STATE", "state": "tx"},
-)
-for node in resp.json()["divisions"]:
-    print(node["identifier"], node["name"], node["sectionCount"])
-# tx_pe  Tex. Penal Code  ...
-```
-
-</CodeGroup>
-
 </Accordion>
 
-Each node's `identifier` is what `code` on `POST /us/statutes/search` takes.
-To drill further, pass it back to `/us/statutes/divisions` (`corpusType=STATE&state=tx&code=tx_pe` returns that code's chapters) until `isLeaf` is true, where each node carries an `actId`.
-
-Browse supports the tokens with `browsable: true` in the coverage legend (listed on [Corpus types](/api-guide/concepts/corpus-types#the-tokens)).
-Reach the rest with `/us/statutes/search`.
+</AccordionGroup>
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
-    The corpusType tokens and how to pair them with a state.
+    The bodies of law and how to pair them with a state.
   </Card>
   <Card title="API Coverage" href="/api-guide/coverage">
     The jurisdiction matrix and headline figures.
   </Card>
   <Card title="How search works" href="/api-guide/concepts/search">
-    Scope a search with state and corpusType.
-  </Card>
-  <Card title="Law change alerts" href="/api-guide/alerts">
-    Watch a jurisdiction for changes.
+    Scope a search by state and body of law.
   </Card>
 </CardGroup>

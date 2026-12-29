@@ -6,43 +6,24 @@ description: "Search with AND, OR, NOT, proximity and wildcards using matchType 
 import PriceTable from '/snippets/price-table.mdx';
 
 Boolean search lets you say exactly which sections qualify.
-You combine words with connectors such as AND, OR and NOT, and you can require words to sit in the same sentence or within a set distance of each other.
-Every result must satisfy the expression, which makes it the right mode for a precise legal research query.
-See [Corpus types](/api-guide/concepts/corpus-types) and [Jurisdictions](/api-guide/concepts/jurisdictions) for the filters it works with.
+You join words with connectors such as AND, OR and NOT, or require them to sit close together.
+Every result satisfies your expression.
 
-For example, `"trust fund" AND penalty NOT 6672` finds sections with the phrase "trust fund" and the word "penalty", and drops any that mention 6672.
-In developer terms, send `matchType: "boolean"` to `POST /us/statutes/search`.
-It supports `AND`, `OR`, `NOT`, same-sentence and same-paragraph connectors, numeric proximity, wildcards, exact phrases and grouping.
+For example, `"trust fund" AND penalty NOT 6672` finds sections with the phrase "trust fund" and the word "penalty".
+It drops any section that mentions 6672.
 
-<Accordion title="Example: trust fund penalty sections, excluding section 6672">
-
-```json
-{ "query": "\"trust fund\" AND penalty NOT 6672", "corpusType": "USC", "matchType": "boolean" }
-```
-
-</Accordion>
-
-Three guarantees hold for every Boolean search:
-
-1. Every result satisfies the expression, judged over the section's full text.
-2. Results are ranked by relevance among the matches.
-3. A malformed expression, an unsupported operator or an out-of-range value is a `422` that names the problem and its character position.
+Developers send `matchType: "boolean"` to `POST /us/statutes/search`.
+Filters such as [`corpusType`](/api-guide/concepts/corpus-types) and [`state`](/api-guide/concepts/jurisdictions) work as usual, and the expression is judged inside them.
 
 ## When to use Boolean
 
-Use `boolean` when you need to say exactly which sections qualify.
-Stay on `any` if you want the API to infer intent from a question.
-[How search works](/api-guide/concepts/search#matchtype) compares every `matchType`.
-
-For a citation such as `42 U.S.C. § 1983`, use `any` or `GET /us/statutes/resolve`.
-Boolean mode never pins a cited section.
-
-## Quick start
+Use it for a precise research query.
+For a plain question, stay on `any` (compare [every matchType](/api-guide/concepts/search#matchtype)).
+For a citation, use `any` or `GET /us/statutes/resolve`, because Boolean mode never pins a cited section.
 
 <Accordion title="Example: California security deposit sections that mention return or refund">
 
-<CodeGroup>
-```bash cURL
+```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -H "Authorization: Bearer vq_key_..." \
   -H "Content-Type: application/json" \
@@ -55,66 +36,7 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   }'
 ```
 
-```python Python
-import requests
-
-resp = requests.post(
-    "https://api.vaquill.ai/api/v1/us/statutes/search",
-    headers={"Authorization": "Bearer vq_key_..."},
-    json={
-        "query": '"security deposit" /s (return OR refund) NOT commercial',
-        "matchType": "boolean",
-        "corpusType": "STATE",
-        "state": "ca",
-        "limit": 5,
-    },
-)
-
-if resp.status_code == 422:
-    # Not charged. Change the expression (see Errors below).
-    raise ValueError(resp.json()["detail"])
-if resp.status_code == 503:
-    # Not charged. Retry with backoff.
-    raise RuntimeError(resp.json()["detail"])
-resp.raise_for_status()
-
-data = resp.json()
-print(data["parsedQuery"])  # how the expression was read
-for hit in data["results"]:
-    print(hit["citation"], hit["actId"])
-```
-
-```javascript JavaScript
-const resp = await fetch("https://api.vaquill.ai/api/v1/us/statutes/search", {
-  method: "POST",
-  headers: {
-    "Authorization": "Bearer vq_key_...",
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    query: '"security deposit" /s (return OR refund) NOT commercial',
-    matchType: "boolean",
-    corpusType: "STATE",
-    state: "ca",
-    limit: 5,
-  }),
-});
-
-const data = await resp.json();
-if (resp.status === 422 || resp.status === 503) {
-  // Not charged. 422: change the expression. 503: retry with backoff.
-  throw new Error(data.detail);
-}
-console.log(data.parsedQuery);
-for (const hit of data.results) console.log(hit.citation, hit.actId);
-```
-</CodeGroup>
-
-</Accordion>
-
-The response has the same shape as any search, plus `parsedQuery`, the paging fields and each result's `matchContexts`.
-
-<Accordion title="Example: the response">
+Part of the response:
 
 ```json
 {
@@ -122,8 +44,6 @@ The response has the same shape as any search, plus `parsedQuery`, the paging fi
     {
       "citation": "...",
       "actId": "...",
-      "relevanceScore": 0.87,
-      "excerpt": "...",
       "matchContexts": [
         {
           "text": "the landlord shall return the security deposit within 21 days after the tenant vacates",
@@ -132,25 +52,15 @@ The response has the same shape as any search, plus `parsedQuery`, the paging fi
       ]
     }
   ],
-  "count": 5,
-  "offset": 0,
-  "hasMore": true,
-  "query": "\"security deposit\" /s (return OR refund) NOT commercial",
   "parsedQuery": "(\"security deposit\" /s (return OR refund)) NOT commercial",
   "totalMatches": 214,
   "totalMatchesExact": false,
-  "relevanceRankedCount": 120,
-  "nextOffset": 5,
-  "noGoodMatch": false,
-  "matchQuality": null,
-  "creditsConsumed": 2
+  "hasMore": true,
+  "nextOffset": 5
 }
 ```
 
 </Accordion>
-
-Paging, filters (`state`, `corpusType`, `code`, `titleNumber`, `chapter`, `part`, `yearFrom`, `yearTo`, `excludeRepealed` and the rest) and `includeBody` work as they do for any search.
-The filters narrow the corpus first, and the expression is judged inside that scope.
 
 ## Examples
 
@@ -168,38 +78,35 @@ The filters narrow the corpus first, and the expression is judged inside that sc
 Word operators are UPPERCASE.
 Lowercase `and`, `or` and `not` are ordinary words.
 
-The operators cover AND, OR, NOT, distance, counts, phrases, wildcards, grouping and capitalization.
-
 <Accordion title="All operators">
 
 | Operator | Matches a section where | Example |
 |---|---|---|
-| `AND` | both sides appear, anywhere in the section | `contract AND breach` |
+| `AND` | both sides appear anywhere | `contract AND breach` |
 | `OR` | either side appears | `work OR employment` |
 | `NOT` | the left side matches and the right side appears nowhere | `negligence NOT criminal` |
-| `/p` | both sides appear in the same paragraph | `contract /p unconscionable` |
-| `/s` | both sides appear in the same sentence | `covenant /s compete` |
-| `/N` | both sides appear within N words, in either order (N from 1 to 255) | `arbitration /5 award` |
-| `+p`, `+s`, `+N` | the same as `/p`, `/s` and `/N`, with the left side first | `notice +5 termination` |
-| `atleastN(term)` | the term occurs at least N times (N from 1 to 100) | `atleast5(negligence)` |
-| `atmN(term)` | the term occurs at least once and at most N times (N from 1 to 99) | `atm2(negligence)` |
-| `"exact phrase"` | these words, adjacent and in this order | `"summary judgment"` |
-| `term1 term2` | bare words side by side are an exact phrase too | `summary judgment` |
+| `/p` | both sides are in the same paragraph | `contract /p unconscionable` |
+| `/s` | both sides are in the same sentence | `covenant /s compete` |
+| `/N` | both sides are within N words, in either order (1 to 255) | `arbitration /5 award` |
+| `+p`, `+s`, `+N` | as above, with the left side first | `notice +5 termination` |
+| `atleastN(term)` | the term occurs at least N times (1 to 100) | `atleast5(negligence)` |
+| `atmN(term)` | the term occurs, at most N times (1 to 99) | `atm2(negligence)` |
+| `"exact phrase"` | these words are adjacent and in order | `"summary judgment"` |
 | `*` or `!` at the end of a word | zero or more letters or digits | `retaliat*` |
 | `?` inside a word | exactly one letter or digit | `wom?n` |
 | `( )` | grouping | `(work OR employment) AND retaliation` |
-| `caps(word)`, `allcaps(word)`, `nocaps(word)` | the word printed with a capital, all capitals, or no capitals | `allcaps(fdic)` |
-| `plural(word)`, `singular(word)` | the regular plural, or exactly the word as written | `plural(deposit)` |
+| `caps(word)`, `allcaps(word)`, `nocaps(word)` | the word is capitalized, all capitals or lowercase | `allcaps(fdic)` |
+| `plural(word)`, `singular(word)` | the regular plural, or the word as written | `plural(deposit)` |
 
 </Accordion>
 
-Details:
+Habits from other tools that change your results:
 
-- Distance counts word positions. `/1` means adjacent.
-- Matching is on whole words, case-insensitively, with no stemming and no synonyms. `deposit` does not match `deposits`.
-- Punctuation inside a word splits it. `§ 1983` is the phrase `section 1983`.
-- A hyphenated word also matches its joined form. `non-compete` is read as `"non compete" OR noncompete`.
-- `and/or` is the phrase `and or`.
+- A space joins words into an exact phrase. Write `landlord OR tenant` or `landlord AND tenant`.
+- There is no stemming and there are no synonyms. `deposit` does not match `deposits`, so write `deposit*`.
+- An uppercase operator word is always an operator. Quote it or write it in lowercase to search for it.
+- `§ 1983` is read as the phrase `section 1983`.
+- `non-compete` also matches `noncompete`.
 
 ## Precedence
 
@@ -212,25 +119,22 @@ Without parentheses, operators bind in this order, tightest first:
 5. `AND`
 6. `NOT`
 
-Within one proximity level, the smaller distance binds first.
-Otherwise operators group left to right.
-This is the order legal research services use, and it differs from textbook Boolean.
+This differs from textbook Boolean.
+`parsedQuery` shows how your expression was grouped, so add parentheses when in doubt.
 
-`parsedQuery` shows how your expression was grouped. When in doubt, add parentheses.
+| You send | `parsedQuery` |
+|---|---|
+| `work OR employment AND retaliation` | `(work OR employment) AND retaliation` |
+| `landlord /s tenant AND deposit` | `(landlord /s tenant) AND deposit` |
+| `landlord NOT commercial OR industrial` | `landlord NOT (commercial OR industrial)` |
 
-| You send | `parsedQuery` | Read it as |
-|---|---|---|
-| `work OR employment AND retaliation` | `(work OR employment) AND retaliation` | either word, and "retaliation" anywhere |
-| `landlord /s tenant AND deposit` | `(landlord /s tenant) AND deposit` | the sentence pair, and "deposit" anywhere |
-| `landlord NOT commercial OR industrial` | `landlord NOT (commercial OR industrial)` | "landlord", and neither excluded word anywhere |
-
-Each side of a proximity connector must be a term, phrase, wildcard, an `OR` group of those, or another proximity expression.
-`AND`, `NOT` and the counting functions cannot sit inside one: `(a AND b) /5 c` is a `422`.
+`AND`, `NOT` and counting functions cannot sit inside a proximity connector.
+For example, `(a AND b) /5 c` is a `422`.
 
 ## Also accepted
 
 You can paste a search written in another service's syntax.
-`parsedQuery` echoes the canonical form.
+`parsedQuery` echoes it in the standard form.
 
 | Reads as | Spellings accepted |
 |---|---|
@@ -245,168 +149,77 @@ You can paste a search written in another service's syntax.
 | `*` | `!` or `$` at the end of a word |
 | `atleastN( )` | `atlN( )` |
 
-A `-` before a word is `NOT`, so `penalty -6672` excludes 6672.
+- `NOT /N`, `NOT /s` and `NOT /p` match where the left side occurs at least once outside that range of the right side.
+- A token that looks like an operator is understood or refused with a `422`. It is never searched as ordinary words.
+- Regular expressions, number or date ranges, case-sensitive phrases, a leading `!` and unknown connectors are refused.
 
-### Negative proximity
+## Headings, paragraphs and wildcards
 
-`NOT /N`, `NOT /s` and `NOT /p` match a section where the left side occurs at least once outside that range of the right side.
-`landlord NOT /s tenant` matches "The landlord sues. The tenant pays." and does not match "The landlord sues the tenant."
-
-### Refused expressions
-
-A token that looks like an operator is either understood or refused with a `422`.
-It is never searched as ordinary words.
-Refused forms include:
-
-- a leading `!`, a doubled prefix (`--x`) and a double negation (`NOT -x`)
-- an unknown connector (`s/5`), or a distance in sentences or paragraphs (`WITH2`, `SAME3`)
-- regular expressions, number ranges (`1..5`) and bracket ranges (`[2000 TO 2010]`)
-- a case-sensitive phrase (`^"Internal Revenue"`). Use the case functions in [Operators](#operators).
-- `title:26`. Use the `titleNumber` or `code` filters, or `cite( )`.
-- any field a statute section does not have
-
-## Field restrictions
-
-A term normally searches the section's body text.
-Wrap it in a field function to search somewhere else.
+A term searches the section's body text unless you wrap it in a field function.
 
 | You send | Searches |
 |---|---|
-| `title(security deposit)` | the section heading. `heading( )`, `caption( )` and `title:` are the same field |
-| `cite(1950.5) AND landlord` | the citation. `section( )` and `cite:` are the same field |
-| `text(landlord)` | the body, which is what an unrestricted term searches |
+| `title(security deposit)` | the section heading (`heading( )` and `caption( )` also work) |
+| `cite(1950.5) AND landlord` | the citation (`section( )` also works) |
+| `text(landlord)` | the body |
 
-Write the function name directly before the parenthesis: `title (x)` is a `422`.
-Other fields, such as dates, judges, courts and parties, are refused.
-Filter by year with `yearFrom` and `yearTo`, by jurisdiction with `state`, and by code with `code` or `titleNumber`.
+Other fields, such as dates, courts and parties, are refused.
+Use the `yearFrom`, `yearTo`, `state`, `code` and `titleNumber` filters instead.
 
-## Sentences and paragraphs
+`/s` and `/p` use real sentence and paragraph boundaries, not word windows.
+A paragraph starts at a blank line, a marker such as `(a)` or `(1)`, or a section heading.
+So `landlord /p tenant` does not match "(a) The landlord may recover. (b) The tenant shall pay."
 
-`/s` and `/p` use real sentence and paragraph boundaries, not fixed word windows.
-Abbreviations such as "Sec." and "U.S.C." do not end a sentence.
-A paragraph starts at a blank line, at a subsection marker such as `(a)` or `(1)`, or at a heading line starting `Sec.`, `Section`, `§`, `Rule` or `Article`.
-A single line break is not a paragraph boundary.
-
-So in "(a) The landlord may recover. (b) The tenant shall pay.", `landlord /p tenant` does not match.
-
-## Wildcards and fuzzy terms
-
-| You send | Matches |
+| Wildcard | Matches |
 |---|---|
-| `retaliat*` | retaliate, retaliation, retaliatory, and "retaliat" itself |
+| `retaliat*` | retaliate, retaliation, retaliatory |
 | `wom?n` | woman, women |
-| `object$3` | "object" plus at most 3 more letters or digits. `object***` means the same |
-| `retaliat* claim` | a wildcard can sit inside a phrase |
+| `object$3` | "object" plus at most 3 more characters |
 | `"landlord * deposit"` | `*` alone inside quotes is exactly one word |
-| `negligence~1` | any word within 1 edit |
-| `negligence~` | any word within 2 edits |
+| `negligence~1` | any word within 1 edit (`~` alone allows 2) |
 
-- A wildcard needs at least 3 letters or digits before the first wildcard character. There are no leading wildcards.
-- A fuzzy term needs at least 3 letters.
-- A wildcard matches letters and digits only. It never crosses a space or punctuation.
-- The count and size limits are in [Limits](#limits).
+A wildcard needs at least 3 letters or digits before it, and a fuzzy term at least 3 letters.
+Leading wildcards are not supported.
 
-Text pasted from Word, PDFs or the web is normalized first. Curly quotes, typographic dashes and non-breaking hyphens read as their plain forms.
+## Reading the response
 
-## Response fields
+- `parsedQuery`: your expression as it was read.
+- `queryWarnings`: the expression is valid but may not mean what you intended.
+- `queryHint`: an `any` search looked like Boolean. Retry with `matchType: "boolean"`.
+- `matchContexts`: up to three passages that satisfy the expression. Quote these, not `excerpt`, to show why a section matched.
+- `totalMatches`: how many sections match. It is an upper bound when `totalMatchesExact` is `false`.
 
-| Field | Present when | Meaning |
-|---|---|---|
-| `parsedQuery` | `matchType` is `boolean` | Your expression in canonical form. Sending it back as the query runs the same search |
-| `queryWarnings` | The expression is valid but may not mean what you intended | A list of plain-English strings. It never changes the search |
-| `queryHint` | `matchType` is `any` and the query looks like a Boolean expression | The search ran as natural language. Retry with `matchType: "boolean"` if you meant the operators |
-| `totalMatches` | Boolean search | How many sections satisfy the expression within your filters, across all pages |
-| `totalMatchesExact` | Boolean search | `true`: `totalMatches` is exact. `false`: it is an upper bound |
-| `relevanceRankedCount` | Boolean search | How many leading results are ordered by relevance, at most 120. Later results follow in keyword order |
-| `nextOffset` | While `hasMore` is `true` | The `offset` to send for the next page |
-| `matchContexts` | On each result, Boolean mode only | Up to three short passages showing where that section satisfied the expression |
-| `noGoodMatch` | Every search | `true` only when no section matched |
-| `matchQuality` | Every search | `null` in Boolean mode |
-| `rankingDegraded` | Only when `true` | The order fell back to a simpler score. Every result still satisfies the expression |
+`matchContexts` is empty when the match is only in the heading or citation.
 
-`totalMatchesExact` is `false` when the expression uses phrases, proximity, `atleastN` or wildcards inside proximity, or when you set a filter other than `corpusType`, `state`, `actStatus` or `excludeRepealed`.
+## Get every match
 
-Page with `nextOffset` rather than computing the offset yourself. A page can hold fewer rows than `limit`.
+- Send `nextOffset` as the next `offset` until `hasMore` is `false`. A page can hold fewer rows than `limit`.
+- The first 120 results are ordered by relevance. The rest follow in keyword order.
+- To get only the total, send the expression to `POST /us/statutes/count`. It returns `isExact` instead of `totalMatchesExact`.
+- Wildcards can miss a rare form, so write it out: `retaliat* OR retaliatory`.
 
-<Accordion title="Example: page through every match">
-
-```python
-offset, matches = 0, []
-while offset is not None:
-    page = requests.post(url, headers=h, json={**body, "limit": 50, "offset": offset}).json()
-    matches += page["results"]
-    offset = page.get("nextOffset") if page["hasMore"] else None
-```
-
-</Accordion>
-
-To get the total without the results, send the same expression to `POST /us/statutes/count` with `matchType: "boolean"`.
-It returns `isExact` in place of `totalMatchesExact`.
-
-`matchContexts` passages are about 240 characters.
-`highlights` lists `[start, end]` character offsets into the passage `text` (end exclusive).
-Unlike `excerpt`, a context always contains your terms.
-`matchContexts` is `[]` when the expression matched only in the heading or citation.
-Leave it out of `fields` to skip the work.
-
-## Recall
-
-Read `totalMatches`, then page until `hasMore` is `false`.
-
-- When `totalMatches` is larger than you can page to, narrow with `state`, `corpusType`, `code` or `titleNumber`, or split the expression.
-- Wildcard and fuzzy terms can miss a rare word form. Write it out: `retaliat* OR retaliatory`.
-- A very complex expression can run out of verification time. Narrow it with `state` or `corpusType`, or use fewer `/s` and `/p` connectors.
-
-An empty result means no section in your scope satisfies the expression.
-Loosen it (`/s` to `/p`, `/p` to `AND`) or widen the scope.
-To count or list every section in a body of law regardless of wording, use `POST /us/statutes/count` without a query and `GET /us/statutes/divisions`.
-See [How search works](/api-guide/concepts/search#when-search-is-the-wrong-tool).
+To list a whole body of law regardless of wording, see [when search is the wrong tool](/api-guide/concepts/search#when-search-is-the-wrong-tool).
 
 ## Pricing
 
 A Boolean search is priced like any search, and every page is its own call.
+A count is charged per call, and a count of zero is refunded.
 
 <PriceTable />
 
-A Boolean count on `POST /us/statutes/count` is charged per call, and a count of zero is refunded.
-
 ## Limits
 
-| Limit | Value |
-|---|---|
-| Query length | 500 characters |
-| Terms, phrases and wildcards | 32 |
-| Parenthesis nesting | 8 levels |
-| Wildcard and fuzzy terms | 20 |
-| Characters before a wildcard | at least 3 |
-| Extra characters in `$N` or `***` | 1 to 5 |
-| N in `/N` and `+N` | 1 to 255 |
-| N in `atleastN( )` | 1 to 100 |
-| N in `atmN( )` | 1 to 99 |
-| Fuzzy edits | at most 2 |
-| `offset` | 10,000 (70 in other modes) |
-| Relevance-ranked results | 120 |
+- Query length: 500 characters.
+- Up to 32 terms, phrases and wildcards, of which 20 can be wildcard or fuzzy.
+- Up to 8 levels of parentheses.
+- `offset` up to 10,000.
 
-Exceeding any of the first eleven limits returns `422`.
-Results past the relevance-ranked 120 are not refused. They follow in keyword order.
-
-## Coming from another service
-
-| Habit | Here | Write instead |
-|---|---|---|
-| A space means `OR` (or `AND`) | A space joins words into an exact phrase | `landlord OR tenant`, or `landlord AND tenant` |
-| `*` is one character | `*` is any number of letters or digits, `?` is exactly one | `wom?n` for one character |
-| Lowercase connectors work | Word operators are UPPERCASE only | `landlord OR tenant` |
-| Plurals and word forms are added for you | No stemming: `damage` does not match `damages` | `damage*`, or `damage OR damages` |
-| `AND` binds tighter than `OR` | `OR` binds tightest | parentheses: `(a AND b) OR c` |
-| `/s` and `/p` are word windows | They are real sentence and paragraph boundaries | `/N` for a word distance |
-| `!word` excludes, or is a wildcard | A leading `!` is refused as ambiguous | `NOT word`, or `word!` |
-| A word that looks like an operator is searched | An uppercase operator word is an operator | Quote it, or write it in lowercase |
+Going over a limit returns `422`.
 
 ## Errors
 
-An expression we cannot read returns `422` with a `detail` string.
-It names the problem and, where there is one, the 0-based character position in your query.
+An expression we cannot read returns `422`.
+The `detail` string names the problem and, where possible, its character position.
 
 <Accordion title="Example: an error response">
 
@@ -416,48 +229,26 @@ It names the problem and, where there is one, the 0-based character position in 
 
 </Accordion>
 
-### Failure and charging
-
-| Outcome | Cause | Charged | What to do |
-|---|---|---|---|
-| `422` | The expression could not be read | No | Change the expression |
-| `422` | The expression is too heavy to verify in time | No | Narrow it with `state` or `corpusType`, or use fewer `/s` and `/p` connectors |
-| `503` | The search backend is temporarily unavailable | No | Retry with backoff. Do not change the expression |
-| `200` with no results | A valid expression that matches nothing | Yes | Loosen the expression or widen the scope |
-
-### Common mistakes
-
-| Mistake | Example | Fix |
+| Outcome | Charged | What to do |
 |---|---|---|
-| Unclosed quote or parenthesis | `"trust fund`, `(a OR b` | Close it |
-| Missing operator before a parenthesis | `landlord tenant (deposit)` | Write `AND`, `OR`, `NOT`, `/s`, `/p` or `/N` between the operands |
-| Only a negation | `NOT foo` | Add a term to search for |
-| Wildcard too short | `ab* x` | Put at least 3 letters or digits before the first wildcard character |
-| Expression ends early | `a AND` | End with a term |
-| Leading `!` | `employer AND !criminal` | Write `NOT criminal` to exclude, or `criminal!` as a wildcard |
-
-A query over 500 characters fails schema validation instead, with the `errors` array described in [Errors](/errors/codes).
-
-## For AI agents
-
-1. Send `matchType: "boolean"`. Without it the operators are searched as words.
-2. Parenthesize every `OR` group and any mix of operators ([Precedence](#precedence)).
-3. Read `parsedQuery` to confirm the grouping, and fix anything a `queryWarnings` entry names.
-4. Quote `matchContexts`, not `excerpt`, to show why a section matched.
+| `422`, the expression cannot be read | No | Change the expression |
+| `422`, it is too heavy to verify in time | No | Narrow by `state` or `corpusType`, or use fewer `/s` and `/p` |
+| `503`, search is temporarily unavailable | No | Retry with backoff |
+| `200` with no results | Yes | Loosen the expression or widen the scope |
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="How search works" href="/api-guide/concepts/search">
-    The hybrid ranking model and every matchType.
+    Every matchType, compared.
   </Card>
   <Card title="Search API reference" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
-    Every request and response field of POST /us/statutes/search.
+    Every request and response field.
   </Card>
   <Card title="Best practices" href="/api-guide/best-practices">
-    Scoping, choosing a matchType, and reading the response.
+    Scoping and reading the response.
   </Card>
   <Card title="Errors" href="/errors/codes">
-    Status codes and the errors array.
+    Status codes and what to do.
   </Card>
 </CardGroup>

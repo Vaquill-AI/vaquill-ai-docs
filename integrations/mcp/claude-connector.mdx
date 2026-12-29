@@ -1,136 +1,84 @@
 ---
 title: "Claude Connector"
 sidebarTitle: "Claude Connector"
-description: "Connect US legal data to Claude with a Connect button. OAuth sign-in, no API key, and the only path that works in Cowork."
+description: "Add US law and case law to Claude with a Connect button. Sign in with your Vaquill AI account, no API key."
 keywords: ["claude connector", "claude custom connector", "vaquill oauth", "claude cowork mcp", "remote mcp oauth", "claude desktop connector"]
 ---
 
-import ConnectedNotProof from '/snippets/connected-not-proof.mdx';
 import FreeCredits from '/snippets/free-credits.mdx';
 
-The Vaquill connector adds US law, including case law, to Claude with a **Connect** button. You sign in with your Vaquill account. There is no API key to create or paste.
+The Vaquill AI connector lets Claude look up US law and [case law](/api-guide/case-law), quote the official text and check citations, with source links.
+You sign in with your Vaquill AI account, and there is no API key to paste.
 
-With it connected, Claude can find a statute or regulation, quote its official text, check a citation, and read [case law](/api-guide/case-law), each answer linked to its source.
-The connector is listed in the [Claude Connectors Directory](https://claude.ai/directory/vaquill-ai-primary-law) as Vaquill AI US Law (previously listed as Vaquill AI Primary Law).
+It works in claude.ai, Claude Desktop, Claude Code and Cowork.
+It is listed in the [Claude Connectors Directory](https://claude.ai/directory/vaquill-ai-primary-law) as **Vaquill AI US Law**.
 
-<Note>
-  This is the only path that works in Cowork. A Cowork session runs in an Anthropic cloud container that cannot see your machine's environment, so a key in `~/.zshenv` cannot reach it. See the [comparison below](#which-one-should-i-use).
-</Note>
+**Server address:** `https://mcp.vaquill.ai/mcp`
 
 ## Connect
 
 <Steps>
-  <Step title="Open Claude's connector settings">
-    On claude.ai: **Settings > Connectors > Add custom connector**.
-    On Claude Desktop: the same **Connectors** panel.
-    In Claude Code: run `claude mcp add --transport http --scope user vaquill https://mcp.vaquill.ai/mcp`, then `/mcp` to sign in.
-  </Step>
-  <Step title="Paste the URL">
-    ```
-    https://mcp.vaquill.ai/mcp
-    ```
+  <Step title="Add the connector">
+    Open the directory link above, or go to **Settings > Connectors > Add custom connector** and paste the server address.
+    Leave the key and header fields empty.
 
-    Leave the API key and header fields empty. This URL uses OAuth, and a key pasted here is ignored.
+    In Claude Code, run `claude mcp add --transport http --scope user vaquill https://mcp.vaquill.ai/mcp`, then `/mcp`.
   </Step>
-  <Step title="Click Connect and approve">
-    Claude sends you to Vaquill to sign in, then shows a consent screen. Approve it once. Reconnecting later does not ask again.
+  <Step title="Sign in">
+    Click **Connect**, sign in to Vaquill AI and approve access.
   </Step>
-  <Step title="Ask a question">
-    Try one of the prompts below, then [check it works](#verify-it-works).
+  <Step title="Check it works">
+    Ask: *"Use Vaquill AI to list the law sources it holds for California."*
+    This call is free.
+    A "Connected" status alone does not prove that sign-in worked.
   </Step>
 </Steps>
+
+<FreeCredits />
 
 ## What to ask
 
 > "What does 42 U.S.C. 1983 say? Quote the text."
 
-> "What is the statute of limitations for breach of a written contract in California, New York and Florida?"
-
 > "Check every citation in this brief against the official text."
 
 > "Find the Supreme Court decision at 410 U.S. 113 and list the cases that cite it most."
 
-## Verify it works
-
-<Note>
-  <ConnectedNotProof />
-</Note>
-
-Make one live call. The cheapest is free:
-
-> "Use Vaquill to list the law sources it holds for California."
-
-`list_law_sources` is free. A normal response means you are done. An error means the connection has no identity. Reconnect and finish the consent screen.
-
-Test each surface separately. Claude Code, claude.ai, Claude Desktop and Cowork use different code paths. Cowork loads its tools at session start, so start a new Cowork session instead of reloading.
-
-## Credits
-
-The connector uses the same credit balance as any API key.
-
-<FreeCredits />
-
 ## Troubleshooting
 
-| Symptom | Cause |
+| Problem | Fix |
 | --- | --- |
-| Connected, but every tool call fails | The connection has no identity. Reconnect and finish the consent screen |
-| Asked to approve twice | Approve the second one. It is remembered from then on |
-| 402 on every call | Out of credits. Top up in the console |
-| 429 | Rate limited. Honor `Retry-After` |
-| 503 | Backend unavailable. The call was refunded. Retry later |
-| Tools missing in Cowork | Start a new session |
-| An empty result | An outage returns 503, so an empty 200 is a real answer. Check [coverage](/api-guide/coverage) before assuming no law exists |
+| Connected, but every tool call fails | Reconnect and finish the sign-in and consent screen |
+| 402 on a call | You are out of credits. Top up in the console |
+| Tools missing in Cowork | Start a new Cowork session |
+| An empty result | This does not prove no law exists. Check [coverage](/api-guide/coverage) |
+
+See [Errors](/errors/codes) for other status codes, or contact [support](https://www.vaquill.ai/support).
 
 ## Which one should I use
 
-| | Connector | [Plugin](/integrations/mcp/claude-plugin) | [API key](/integrations/mcp/vaquill) |
-| --- | --- | --- | --- |
-| Setup | Click Connect | Install from marketplace, set an env var | Paste a key or header |
-| Works in Cowork | Yes | No | No |
-| Works in claude.ai / Desktop | Yes | n/a | Yes |
-| Works in Claude Code | Yes | Yes | Yes |
-| Works in Cursor, VS Code, Windsurf | No | No | Yes |
-| Adds slash commands and a research skill | No | Yes | No |
-| Key to manage | None | Yours | Yours |
-
-Use the connector for Claude with no setup, and in Cowork. Use the plugin in Claude Code for the ten slash commands and the research skill. Use an API key for any client that is not Claude.
-Running the connector and the plugin together adds nothing. Both expose the same tools.
+- **Connector:** for Claude, with nothing to install.
+- **[Claude Code plugin](/integrations/mcp/claude-plugin):** the same tools plus research commands and a skill. You do not need both.
+- **[API key](/integrations/mcp/vaquill):** for editors such as Cursor, VS Code and Windsurf.
 
 ## For developers
 
-<AccordionGroup>
-  <Accordion title="What happens to my API key">
-    On your first connect, Vaquill creates a key for the connector and holds it server-side. Claude never sees it.
+The connector serves US law only.
+India and Gulf law are [separate servers](/integrations/mcp/index), each added by its own address.
 
-    - It does not count against your key limit.
-    - It does not appear in your dashboard key list, so you cannot revoke it there. Disconnecting in Claude stops Claude using it. Contact support to revoke it outright.
-  </Accordion>
-  <Accordion title="India, regulatory and GCC servers">
-    The connector serves the US corpus. See [API coverage](/api-guide/coverage) for what it holds.
+To revoke the connector's access fully, contact [support](https://www.vaquill.ai/support).
+Disconnecting in Claude only stops Claude from using it.
 
-    The India corpus is at `https://in-mcp.vaquill.ai/mcp`, Indian regulatory publications are at `https://reg-mcp.vaquill.ai/mcp`, and Gulf (GCC) legislation, starting with UAE federal law, is at `https://gcc-mcp.vaquill.ai/mcp`.
-    All three support the same account sign-in and also accept an API key as a bearer token.
-    Each host is its own connector, and you sign in once per host.
-    None of them is in the Claude Connectors Directory, so add each with **Add custom connector** and its URL.
-
-    The old address `https://mcp.vaquill.ai/in/mcp` stopped working on November 26, 2026. Remove a connector saved with it and add `https://in-mcp.vaquill.ai/mcp`.
-    See [Vaquill MCP](/integrations/mcp/vaquill#india-server) for setup and [MCP servers](/integrations/mcp/index) for every host.
-  </Accordion>
-</AccordionGroup>
-
-## Attribution
-
-The Pro plan requires a visible "Legal data by Vaquill AI" credit, linked to the site, wherever the data is shown. Business waives it. This license term applies to the connector as it does to a key.
+If you show the data to your own users, check the [attribution rule](/api-guide/rights-and-licensing#attribution).
 
 ## Next steps
 
 <CardGroup cols={2}>
   <Card title="Claude Code plugin" href="/integrations/mcp/claude-plugin">
-    Ten research commands and a statute research skill
+    Research commands and a statute skill
   </Card>
-  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
-    Every tool, plus the India and regulatory servers
+  <Card title="Vaquill AI MCP" href="/integrations/mcp/vaquill">
+    Every tool and every server
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
     Credits, keys and rate limits

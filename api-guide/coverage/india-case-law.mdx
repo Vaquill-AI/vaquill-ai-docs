@@ -9,10 +9,10 @@ Each judgment is returned once, even where it is stored in more than one place.
 
 ## What you can do with it
 
-- Describe a legal point in plain words and find judgments that deal with it.
+- Describe a legal point in plain words and find judgments on it.
 - Read the full judgment and download its file.
 - Turn a citation or case number into the judgment it names.
-- Find judgments similar to one you already have.
+- Find judgments similar to one you have.
 
 ## Courts and how much we hold
 
@@ -56,12 +56,12 @@ Each court name links to its official website.
 ## Not covered yet
 
 - Tribunal matters. They are in [India tribunals](/api-guide/coverage/india-tribunals).
-- Reporter citations other than the Supreme Court Reports. SCC, AIR and SCC OnLine are not resolved.
+- Citations from commercial reporters. Only Supreme Court Reports citations resolve.
 - Reporter citations for High Court judgments.
 
 ## How fresh is it
 
-The free court list reports each court's latest decision, and it is authoritative over this page.
+The free court list shows each court's latest decision, and it overrides this page.
 
 ## Use it without code
 
@@ -70,44 +70,33 @@ Connect it to your AI assistant and ask in plain English: see the [India server]
 ## What it costs
 
 Listing the courts is free.
-Browsing and search are each charged per page.
-Reading a judgment's details is charged per call, and reading it with its full text is priced separately.
-The console shows each endpoint's price, and [Authentication](/api-guide/authentication) explains credits.
+Browsing and search are charged per page.
+
+Reading a judgment is charged per call, and its full text is priced separately.
+The console shows each price, and [Authentication](/api-guide/authentication) explains credits.
 
 ## For developers
 
-The base URL is `https://api.vaquill.ai/api/v1`.
-Every route uses `Authorization: Bearer vq_key_...` ([Authentication](/api-guide/authentication)) and the scope `cases:read`.
-Full request and response shapes are in the India API reference tab, generated from the [India OpenAPI document](https://api.vaquill.ai/in/openapi.json).
+The base URL is `https://api.vaquill.ai/api/v1`, with `Authorization: Bearer vq_key_...` and the scope `cases:read`.
+The India API reference tab lists every parameter and field ([OpenAPI document](https://api.vaquill.ai/in/openapi.json)).
 
 | Endpoint | What it does |
 | --- | --- |
 | `GET /in/courts` | Courts held, with counts and date range. Free. |
-| `GET /in/cases/search` | Search with `q`, or browse without it. A search with `q` and a browse without it are priced separately. |
-| `GET /in/cases/{caseId}` | One judgment. `include=body` adds the text. Reading it with text is priced separately. |
-| `GET /in/cases/{caseId}/file` | The archived file as bytes. |
+| `GET /in/cases/search` | Search with `q`, or browse without it. The two are priced separately. |
+| `GET /in/cases/{caseId}` | One judgment. `include=body` adds the text and is priced separately. |
+| `GET /in/cases/{caseId}/file` | The archived file. |
 | `GET /in/cases/{caseId}/similar` | Judgments closest in meaning. |
 | `GET /in/cases/resolve` | One citation or case number to a judgment. |
-| `POST /in/cases/resolve` | Up to 100 inputs at once. Charged per distinct input. |
-
-A `caseId` is stable. Supreme Court ids look like `2020_INSC_548`, and High Court ids like `MPHC020138372016`.
+| `POST /in/cases/resolve` | Up to 100 at once. Charged per distinct input. |
 
 ### Search or browse
 
-With `q`, search matches meaning and words and returns one result per judgment, with its best passage as `snippet`.
-Without `q`, the same route lists judgments by court and date, newest first. Add `order=decided_asc` to reverse it.
-Filters are `court` (a `courtId`, repeatable up to 10), `courtType`, `decidedFrom` and `decidedTo`.
-`limit` is up to 50 with `q` and 100 without. An unknown parameter is a 422 and is not charged.
+With `q`, search matches meaning and words, and returns one result per judgment with its best passage.
+Without `q`, you get judgments by court and date, newest first.
+Filter with `court` (a `courtId`, up to 10), `courtType`, `decidedFrom` and `decidedTo`.
 
 <AccordionGroup>
-<Accordion title="Example: list the courts">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/in/courts" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
 <Accordion title="Example: search Supreme Court judgments">
 
 ```bash
@@ -131,11 +120,9 @@ curl "https://api.vaquill.ai/api/v1/in/cases/search?court=bombay-hc&limit=25" \
 
 ### Read a judgment
 
-The record comes back under `case`. It holds the title, court, date, case number, citations, bench, disposition and parties.
 Check `hasText` and `hasFile` before asking for either.
-`include=body` puts the full text in `case.body`. `include=body,segments` adds the position of each passage.
 Read `case.body.complete` before relying on the text.
-When it is `false`, `missingChunkIndexes` names the gaps, and the charge for the text is refunded.
+When it is `false`, `missingChunkIndexes` names the gaps, and the text charge is refunded.
 
 <AccordionGroup>
 <Accordion title="Example: read a judgment with its full text">
@@ -155,29 +142,18 @@ curl "https://api.vaquill.ai/api/v1/in/cases/2020_INSC_548/file" \
 ```
 
 </Accordion>
-<Accordion title="Example: find similar judgments">
-
-```bash
-curl "https://api.vaquill.ai/api/v1/in/cases/2020_INSC_548/similar?limit=5" \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-</Accordion>
 </AccordionGroup>
 
 ### Resolve a citation
 
-Send exactly one of `citation` or `caseNumber`. `caseNumber` also needs `court`.
-Matching is exact. Citations can be a case id or a Supreme Court Reports form such as `[2020] 12 S.C.R. 1`.
-Other reporters are refused with `unsupported_citation_form` and not charged.
-
-One input returns its answer under `result`. A batch returns one per input in `results`.
+Send one of `citation` or `caseNumber`. `caseNumber` also needs `court`.
+Matching is exact: use a case id or a form such as `[2020] 12 S.C.R. 1`.
 
 | `status` | Meaning |
 |---|---|
-| `found` | One judgment matched. It is in the answer's `case`. |
-| `not_found` | The input parsed and matched nothing. It is charged. |
-| `ambiguous` | Several judgments match. All are in `candidates`. |
+| `found` | One judgment matched. |
+| `not_found` | The input was read and matched nothing. It is charged. |
+| `ambiguous` | Several judgments match, listed in `candidates`. |
 
 <AccordionGroup>
 <Accordion title="Example: resolve one citation">
@@ -201,29 +177,25 @@ curl -X POST https://api.vaquill.ai/api/v1/in/cases/resolve \
       ]}'
 ```
 
-Duplicates are charged once. A malformed input gets its own `status` and is not charged.
+Duplicates are charged once. A malformed input is not charged.
 
 </Accordion>
 </AccordionGroup>
 
 ### Paging
 
-Search and browse page with a [cursor](/api-guide/pagination), and neither returns a `total`.
-Lists return `results` with `limit`, `hasMore` and `nextCursor`.
-Send `nextCursor` back as `cursor` while `hasMore` is `true`.
+Send `nextCursor` back as `cursor` while `hasMore` is `true` ([Pagination](/api-guide/pagination)).
 A browse page can be short, even empty, while more remain.
-One search reaches 200 results. Past that you get `search_depth_exceeded`, so narrow the query.
+There is no `total`.
 
 ### Errors
 
+Bad filters, such as an unknown `court`, are not charged.
+
 | Status | Code | Meaning |
 |---|---|---|
-| 422 | `unknown_court` | A `court` is not a `courtId` from `/in/courts`. Not charged. |
-| 422 | `conflicting_filters` | `court` and `courtType` cannot both match. Not charged. |
 | 422 | `unsupported_citation_form` | A reporter we do not carry. Not charged. |
-| 400 | `invalid_cursor` | The cursor belongs to another query. Not charged. |
-| 400 | `search_depth_exceeded` | You paged past 200 search results. Not charged. |
-| 404 | `resource_not_found` | No judgment with that `caseId`. Not charged or refunded. |
+| 400 | `search_depth_exceeded` | A search reaches 200 results. Narrow the query. Not charged. |
 | 404 | `case_file_unavailable` | No file is archived. Do not retry. Refunded. |
 | 503 | `cases_backend_unavailable` | A failure on our side. Retry. Refunded. |
 
@@ -232,7 +204,7 @@ Every other code is on [Errors and rate limits](/errors/codes).
 ### Known limits
 
 - Read `dateQuality` before treating `decisionDate` as exact. A date filter excludes judgments with no reliable date.
-- A search with `partial: true` was built from only part of the collection.
+- A search with `partial: true` covered only part of the collection.
 
 ## Related
 
@@ -241,7 +213,7 @@ Every other code is on [Errors and rate limits](/errors/codes).
     Matters before NCLT, ITAT and other forums.
   </Card>
   <Card title="India legislation" href="/api-guide/coverage/india">
-    Central and state acts and sections.
+    Central and State acts and sections.
   </Card>
   <Card title="Legal translation" href="/api-guide/translation">
     Translate a judgment into another Indian language.

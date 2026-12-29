@@ -5,29 +5,18 @@ description: "Turn a plain-language obligation into governing sections, grouped 
 
 ## What you will build
 
-You will build a map from a plain-language obligation, such as breach notification timelines, to the federal and state sections that govern it. A compliance lead gets each section with its citation and official link, grouped by jurisdiction.
+A map from a plain obligation, such as breach notice deadlines, to the federal and state rules behind it.
+It returns the text and official links, not a compliance decision, so have counsel review it.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- Python 3 with `requests`, or cURL.
-
-**Endpoints:** `POST /us/statutes/search`, `GET /us/statutes/section/{actId}/body`, and `GET /us/statutes/coverage` (free, lists the corpora a jurisdiction has).
-
-Run `POST /us/statutes/search` once per corpus with the same plain-language query:
-
-- `CFR` for federal regulations.
-- `FEDERAL_REGISTER` for agency rules.
-- `AGENCY_GUIDANCE` for rulings and notices.
-- `REGULATION` for state administrative rules, paired with a `state`.
-- `STATE_AGENCY_GUIDANCE` for state insurance bulletins and circular letters, paired with a `state`.
-
-Add `"excludeRepealed": true` to drop repealed rules.
-Then fetch each section's text with `GET /us/statutes/section/{actId}/body`. Group by [`corpusType`](/api-guide/concepts/corpus-types) and jurisdiction. Show each section's `citation` and official URL.
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)), and Python 3 with `requests` or cURL.
 
 <Steps>
 
-<Step title="Search across the regulatory corpora">
+<Step title="Search each kind of source">
+
+Run `POST /us/statutes/search` once per [`corpusType`](/api-guide/concepts/corpus-types), with the same plain query.
 
 ```bash cURL
 # Federal regulations (CFR)
@@ -37,83 +26,35 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -d '{"query": "data breach notification timeline", "corpusType": "CFR", "limit": 5}'
 ```
 
-Change `corpusType` and add the parameters for each corpus.
-
-| Corpus | `corpusType` | Extra parameters |
+| Source | `corpusType` | Extra parameters |
 |---|---|---|
 | Federal regulations | `CFR` | none |
-| Federal Register agency rules | `FEDERAL_REGISTER` | `agency`, `documentType`, `publishedFrom`, `publishedTo`. For example `"agency": "federal-trade-commission", "documentType": "final", "publishedFrom": "2020-01-01"`. |
+| Federal Register agency rules | `FEDERAL_REGISTER` | `documentType`, `agency`, `publishedFrom`, `publishedTo` |
 | Agency guidance | `AGENCY_GUIDANCE` | optional `source` |
-| A state's administrative regulations | `REGULATION` | `"state": "wa"` (Washington, for example) |
-| A state's insurance bulletins | `STATE_AGENCY_GUIDANCE` | `"state"` |
+| State administrative regulations | `REGULATION` | `state` |
+| State insurance bulletins | `STATE_AGENCY_GUIDANCE` | `state` |
 
-To see which corpora a state has, call `GET /us/statutes/coverage` and read the jurisdiction's `corpora` keys.
-State regulations (`REGULATION`) cover only some states.
+State regulations cover only some states.
+The free `GET /us/statutes/coverage` lists what each state has, under `corpora`.
 
-### Narrowing the Federal Register sweep
+For the Federal Register, set `documentType` to `final` for obligations, and run a separate `proposed` pass for upcoming rules.
+An `agency` value is a slug such as `federal-trade-commission`, and dates use `YYYY-MM-DD`.
+Date and type filters return nothing on other sources.
 
-Without filters, `FEDERAL_REGISTER` ranks your query against every rule and proposal from every agency. Use these filters.
-
-| Filter | What it does | Applies to |
-|---|---|---|
-| `documentType` | `final` for a rule in force, `proposed` for an NPRM, `presidential` for a Presidential Document | `FEDERAL_REGISTER` |
-| `agency` | Federal Register agency slug, or a list of them. Request `agencySlugs` in `fields` to read slugs from a broad sweep. | `FEDERAL_REGISTER` and `EXECUTIVE_ACTION` |
-| `publishedFrom` | Only documents published on or after this date (`YYYY-MM-DD`). Not the same as `yearFrom`, which filters a section's version year. | `FEDERAL_REGISTER` |
-| `publishedTo` | Only documents published on or before this date | `FEDERAL_REGISTER` |
-
-Other corpora have no agency or publication date, so these filters return nothing there.
-
-```json
-{
-  "query": "emissions standards for power plants",
-  "corpusType": "FEDERAL_REGISTER",
-  "agency": "environmental-protection-agency",
-  "documentType": "final",
-  "publishedFrom": "2024-01-01",
-  "publishedTo": "2024-12-31",
-  "limit": 5
-}
-```
-
-Use `documentType: "final"` for obligations. Run a separate `proposed` pass for upcoming rules.
-
-### Narrowing to one named source
-
-`AGENCY_GUIDANCE` holds many named sources. If you know the source, such as CFTC staff letters, add `source` to skip the broad sweep:
-
-```json
-{
-  "query": "digital asset margin collateral",
-  "corpusType": "AGENCY_GUIDANCE",
-  "source": "cftc_staff_letter",
-  "limit": 5
-}
-```
-
-Each result carries its own `source`. Use it to scope a follow-up query. An unknown value returns `422`.
-See [Filtering to one named source](/api-guide/concepts/corpus-types#filtering-to-one-named-source) for the list of `source` values.
-
-<Accordion title="Sources under AGENCY_GUIDANCE, FEDERAL_RULES and CFR">
-
-`AGENCY_GUIDANCE` includes:
-
-- SSA rulings, IRS notices, procedures and rulings
-- DOJ and FTC Merger Guidelines, the DOJ Antitrust Leniency Policy, the DOJ Justice Manual
-- Copyright Office Circulars, USCIS Policy Manual, USPTO MPEP and TMEP
-- CFTC Staff Letters, FinCEN rulings and guidance, Federal Reserve, OCC and FDIC banking guidance
-- DFARS PGI and NLRB memoranda
-
-`FEDERAL_RULES` includes the Federal Rules of Procedure and Supreme Court Rules. `CFR` Title 48 includes FAR and DFARS.
-
-</Accordion>
+For agency guidance, `source` narrows to [one named source](/api-guide/concepts/corpus-types#filtering-to-one-named-source), such as `cftc_staff_letter`.
 
 </Step>
 
 <Step title="Collect, fetch text and group">
 
+`excludeRepealed` drops repealed rules.
+Still check [`goodLawStatus`](/api-guide/concepts/status-and-currency) on what remains.
+
 ```python Python
-import requests
+import os
 from collections import defaultdict
+
+import requests
 
 BASE = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"}
@@ -133,7 +74,7 @@ def fetch_body(act_id):
     data = resp.json()
     return data.get("plain") if data.get("available") else None
 
-# Canonical preference order from Text formats and source URLs (linked below).
+# Preference order from Text formats and source URLs.
 SOURCE_FIELDS = (
     "sourceUrl", "govInfoHtmlUrl", "stateHtmlUrl", "htmlUrl", "govInfoPdfUrl",
     "pdfUrl", "textUrl", "xmlUrl", "docxUrl", "externalUrl",
@@ -143,8 +84,7 @@ def best_source_url(result):
     return next((result[f] for f in SOURCE_FIELDS if result.get(f)), None)
 
 def map_requirement(obligation, states=None, limit=5):
-    # Federal regulatory corpora, plus one REGULATION and one
-    # STATE_AGENCY_GUIDANCE pass per requested state.
+    # Federal sources, plus two passes per requested state.
     plan = [
         ("CFR", None, {}),
         # Rules in force. Add "agency" once you know which regulator owns it.
@@ -197,7 +137,7 @@ if __name__ == "__main__":
     render(obligation, result)
 ```
 
-A grouped result reads by source of authority:
+<Accordion title="Example: a grouped result">
 
 ```text
 Governing law for: data breach notification timeline
@@ -215,36 +155,24 @@ Governing law for: data breach notification timeline
     Source: https://app.leg.wa.gov/...
 ```
 
-Source URL fields can be null. `best_source_url()` uses the order in [Text formats and source URLs](/api-guide/concepts/formats#picking-the-best-available-format).
+</Accordion>
+
+To summarize each obligation with an LLM, follow [Ground an LLM answer](/api-guide/recipes/rag-grounding).
 
 </Step>
 
 </Steps>
 
-## Notes for a production compliance map
-
-<AccordionGroup>
-  <Accordion title="Feed the grouped sections into an LLM for a summary">
-    Pass the grouped, cited text to an LLM and ask for a short description of each obligation, with citations.
-    Use the pattern in [Ground an LLM answer in statutes](/api-guide/recipes/rag-grounding) so the summary quotes only retrieved text.
-  </Accordion>
-</AccordionGroup>
-
-Vaquill AI returns the regulatory text and official source links. It does not make compliance determinations, so have qualified counsel review the map.
-
 ## Next steps
 
 <CardGroup cols={2}>
   <Card title="Ground an LLM answer" href="/api-guide/recipes/rag-grounding">
-    Summarize the mapped obligations with strict, cited grounding
-  </Card>
-  <Card title="Resolve a citation" href="/api-guide/recipes/citation-lookup">
-    Verify a specific regulation citation and pull its text
+    Summarize the mapped obligations with citations
   </Card>
   <Card title="API coverage" href="/api-guide/coverage">
-    Which corpora and jurisdictions are available
+    Which sources and jurisdictions are available
   </Card>
   <Card title="Compare states" href="/api-guide/recipes/multi-state-comparison">
-    Line up the same rule across several states
+    Line up the same rule across states
   </Card>
 </CardGroup>

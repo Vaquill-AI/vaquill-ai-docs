@@ -1,266 +1,56 @@
 ---
-title: "Vaquill MCP Server"
-sidebarTitle: "Vaquill MCP"
-description: "Read-only US legal data MCP server for Claude, Cursor, VS Code and Windsurf, set up with your Vaquill API key."
+title: "Vaquill AI MCP Server"
+sidebarTitle: "Vaquill AI MCP"
+description: "Read-only legal data MCP server for AI assistants and editors: server addresses, API key setup and the tool list."
 keywords: ["vaquill mcp", "case law mcp", "legal mcp server", "claude legal mcp", "us law mcp", "usc mcp", "cfr mcp", "cursor legal research", "vs code legal mcp"]
 ---
 
 import FreeCredits from '/snippets/free-credits.mdx';
 
-The Vaquill MCP server gives any [Model Context Protocol](https://modelcontextprotocol.io) client (Claude.ai, Claude Desktop, Claude Code, Cursor, VS Code, Windsurf) access to the Vaquill AI Developer API. It covers US statutes and regulations, [session laws](/api-guide/session-laws), [bills](/api-guide/bills), [rulemaking records](/api-guide/registers), [local law](/api-guide/local-law), [legislative history](/api-guide/legislative-history) and [case law](/api-guide/case-law). See [API coverage](/api-guide/coverage). Source: [github.com/Vaquill-AI/vaquill-mcp](https://github.com/Vaquill-AI/vaquill-mcp).
+The Vaquill AI MCP server lets your AI assistant look up law, quote the official text and check citations.
+It is read-only and uses the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), a standard way to give assistants outside tools.
 
-This page covers the US server, `https://mcp.vaquill.ai/mcp`. India is a separate host, described under [India server](#india-server), Indian regulatory publications are a third, under [Regulatory server](#regulatory-server), and Gulf legislation is a fourth, under [GCC server](#gcc-server).
+**Server address for US law, including case law:** `https://mcp.vaquill.ai/mcp`
 
-<CardGroup cols={3}>
-  <Card title="GitHub" href="https://github.com/Vaquill-AI/vaquill-mcp">
-    Source code and issues
-  </Card>
-  <Card title="PyPI" href="https://pypi.org/project/vaquill-mcp/">
-    `uvx vaquill-mcp`
-  </Card>
-  <Card title="Hosted endpoint" icon="server">
-    `https://mcp.vaquill.ai`. Paste this address into your AI assistant. It is a server address, not a web page.
-  </Card>
-</CardGroup>
-
-## Use Vaquill AI in Harvey
-
-Vaquill AI is available in beta in Harvey's Connector Library.
-An admin turns it on once, each person signs in, and there is no API key to paste.
-
-<Card title="Set up Vaquill AI in Harvey" href="/integrations/mcp/harvey">
-  Admin steps, lawyer steps and prompts to try.
-</Card>
+India law, Indian regulatory publications and Gulf law have their own addresses: see [India](#india-server), [regulatory](#regulatory-server) and [GCC](#gcc-server).
 
 ## Quickstart
 
-<Note>
-  On Claude, the [connector](/integrations/mcp/claude-connector) is faster. Paste `https://mcp.vaquill.ai/mcp`, click Connect, and skip the key. It is also the only path that works in Cowork. The rest of this page is the API-key setup for Cursor, VS Code, Windsurf and other clients.
-</Note>
+On Claude, ChatGPT, Gemini Enterprise, Harvey or Antigravity, you sign in and paste no key.
+Pick your client on [MCP servers](/integrations/mcp/index).
 
-The quickest key-based setup is the hosted remote MCP on Claude.ai web. It needs no install and no config files.
+Cursor, VS Code, Windsurf and other clients can use an API key (`vq_key_...`, see [Authentication](/api-guide/authentication)).
 
-<Prompt
-  description="**Install Vaquill MCP in Claude Code** with one paste."
-  actions={["copy"]}
->
-Install the Vaquill MCP server in Claude Code using my API key.
-
-1. Run `claude mcp add --transport http --scope user vaquill https://mcp.vaquill.ai/s/_ --header "Authorization: Bearer vq_key_..."` to register the remote MCP for every project.
-2. Confirm the server is wired by running `claude mcp list` and looking for `vaquill`.
-3. Then try a smoke test prompt like *"Use Vaquill AI to pull the full text of 18 USC 1343 and summarize it in two sentences."*
-
-If anything fails, show me the exact error and the output of `claude mcp list`.
-</Prompt>
-
-
-<Steps>
-  <Step title="Get an API key">
-    Generate a `vq_key_...` token from your [dashboard settings](https://app.vaquill.ai/settings). See [Authentication](/api-guide/authentication).
-  </Step>
-  <Step title="Open Claude.ai Customize > Connectors">
-    Click **Add custom connector**.
-  </Step>
-  <Step title="Paste the URL">
-    Use either the path-token form:
-
-    ```
-    https://mcp.vaquill.ai/s/vq_key_...
-    ```
-
-    Or keep the key out of the URL by opening **Request headers** in the same dialog and adding it there:
-
-    ```
-    URL:            https://mcp.vaquill.ai/s/_
-    Header name:    Authorization
-    Header value:   Bearer vq_key_...
-    ```
-
-    The value field holds `Bearer vq_key_...`, not `Authorization: Bearer vq_key_...`.
-  </Step>
-  <Step title="Look up a statute">
-    Try: *"What does 17 CFR 240.10b-5 say about insider trading?"* Claude calls `search_us_statutes` and gets the section text.
-  </Step>
-</Steps>
-
-Remote MCP connectors need Claude Pro, Max, Team or Enterprise. The **Request headers** section is in beta and enabled per account. It accepts a short list of header names and at most four. If you do not see it, use the path-token URL or connect from Claude Code, Cursor, VS Code or Windsurf. On Team and Enterprise, an owner adds the connector under Organization settings first.
-
-
-## What to ask
-
-Type these to any connected assistant.
-
-**Look up federal law**
-
-> *"What does 17 CFR 240.10b-5 say about insider trading?"*
->
-> *"What are the federal penalties for wire fraud under 18 USC 1343?"*
->
-> *"Pull the operative text of 26 USC 501(c)(3), without the amendment notes."*
-
-**Research case law**
-
-> *"Find state supreme court decisions on the economic loss rule since 2020, and quote the holding of the newest."*
->
-> *"Who cites 347 U.S. 483, and how do they describe it?"*
-
-**Verify citations**
-
-> *"Check every statutory citation in this brief against the official text, and flag any that are no longer good law."*
->
-> *"Does `Cal. Civ. Code 1950.5` resolve, and what is its current status?"*
-
-**Compare across states**
-
-> *"How do other states word California's security-deposit return deadline?"*
->
-> *"Find the data-breach notification statute in New York, Texas and Illinois."*
-
-**Read law as it stood on a date**
-
-> *"What did 15 USC 1681c say on 2019-03-01, and how confident are we in that reconstruction?"*
-
-**Find what changed**
-
-> *"What has changed in the CFR since last Tuesday?"*
->
-> *"Which Texas acts take effect on September 1, 2025?"*
-
-### A longer research prompt
-
-<Prompt
-  description="**Map a federal statute across USC and CFR.** Paste into any Vaquill-connected assistant."
-  actions={["copy"]}
->
-Use the Vaquill MCP to map the statutory and regulatory framework for securities anti-fraud rules.
-
-Do these steps in order:
-
-1. Call `search_us_statutes` for "securities fraud" filtered to the USC to find the controlling sections.
-2. Call `get_us_statute_section_text` on the most relevant section to pull its full text.
-3. Repeat the search filtered to the CFR to find the implementing regulations (for example 17 CFR 240.10b-5).
-4. Produce a short outline: statutory hook, implementing regulation, and the key obligations each imposes.
-5. End with a one-sentence takeaway for a US compliance lead.
-
-Cite every factual claim back to the Vaquill tool that produced it. If a tool errors, show the error and continue with the next step.
-</Prompt>
-
-
-
-## Verify it works
-
-A connected status does not prove the key reached the server. Make one live call. The cheapest is free:
-
-> "Use Vaquill to list the law sources it holds for California."
-
-`list_law_sources` is free. A normal response means you are done. A 401 means the key never arrived.
-
-## Credits
-
-Calls use your credit balance.
-
-<FreeCredits />
-
-## Authentication
-
-The US endpoint `https://mcp.vaquill.ai/mcp` uses OAuth 2.1 by default. The client opens a browser and you sign in with your Vaquill AI account. There is no key to paste.
-
-<Accordion title="OAuth details">
-  The flow is authorization code with PKCE (S256), discovered from `/.well-known/oauth-protected-resource/mcp`. Dynamic client registration and client ID metadata documents are supported. The access token lasts about an hour and refreshes automatically.
-</Accordion>
-
-Clients that cannot run OAuth use your Vaquill API key. Three options, in priority order:
-
-1. **Bearer header** (remote): `Authorization: Bearer vq_key_...`
-2. **Path token** (remote): `https://mcp.vaquill.ai/s/vq_key_...`. Deprecated, though it still works. Use it only when your client cannot send custom headers.
-3. **Environment variable** (local): `VAQUILL_API_KEY=vq_key_...` for `uvx` / stdio launches.
-
-Keys are scoped per workspace and can be revoked from the [dashboard](https://app.vaquill.ai/settings). See [Authentication](/api-guide/authentication) for rotation.
-
-<Warning>
-  Treat the path-token URL as a secret. Anyone with it can spend your credits. Use the bearer header when your client supports it.
-</Warning>
-
-
-## Config for other clients
-
-Developers can use this config for Claude Desktop, Claude Code, Cursor, VS Code and Windsurf.
-
-<Accordion title="Config files for each client">
-
-The remote endpoint needs no install. The local `uvx` package reads the variables listed under [Self-hosting](#self-hosting).
-
+<Accordion title="Example: add the server with an API key">
 <CodeGroup>
-```json Claude Desktop
-// Settings > Developer > Edit Config opens this file.
-//   macOS    ~/Library/Application Support/Claude/claude_desktop_config.json
-//   Windows  %APPDATA%\Claude\claude_desktop_config.json
-//   Linux    ~/.config/Claude/claude_desktop_config.json
-// Quit Claude completely and reopen it. It does not reload the file.
-{
-  "mcpServers": {
-    "vaquill": {
-      "command": "uvx",
-      "args": ["vaquill-mcp"],
-      "env": {
-        "VAQUILL_API_KEY": "vq_key_..."
-      }
-    }
-  }
-}
-```
 
-```bash Claude Code (remote)
-# --scope user registers it for every project. The default is the current directory only.
+```bash Claude Code
+# --scope user registers it for every project.
 claude mcp add --transport http --scope user vaquill \
   https://mcp.vaquill.ai/s/_ \
   --header "Authorization: Bearer vq_key_..."
 ```
 
-```bash Claude Code (local)
-# -e stores the key with the registration, so it survives Claude Code being launched from an IDE.
-claude mcp add --scope user vaquill -e VAQUILL_API_KEY=vq_key_... \
-  -- uvx vaquill-mcp
-```
-
-```json Cursor (remote)
+```json Cursor
 // ~/.cursor/mcp.json for every project, or .cursor/mcp.json for one.
 {
   "mcpServers": {
     "vaquill": {
       "url": "https://mcp.vaquill.ai/s/_",
-      "headers": {
-        "Authorization": "Bearer vq_key_..."
-      }
+      "headers": { "Authorization": "Bearer vq_key_..." }
     }
   }
 }
 ```
 
-```json Cursor (local)
-// ~/.cursor/mcp.json
-{
-  "mcpServers": {
-    "vaquill": {
-      "command": "uvx",
-      "args": ["vaquill-mcp"],
-      "env": {
-        "VAQUILL_API_KEY": "vq_key_..."
-      }
-    }
-  }
-}
-```
-
-```json VS Code (remote)
-// .vscode/mcp.json. For every project, run the "MCP: Open User Configuration"
-// command and use the same shape there.
+```json VS Code
+// .vscode/mcp.json. VS Code asks for the value once, so the key stays out of the file.
 {
   "inputs": [
     {
       "type": "promptString",
       "id": "vaquill-authorization",
-      "description": "Authorization header value",
+      "description": "Authorization header value (Bearer vq_key_...)",
       "password": true
     }
   ],
@@ -268,361 +58,280 @@ claude mcp add --scope user vaquill -e VAQUILL_API_KEY=vq_key_... \
     "vaquill": {
       "type": "http",
       "url": "https://mcp.vaquill.ai/s/_",
-      "headers": {
-        "Authorization": "${input:vaquill-authorization}"
-      }
+      "headers": { "Authorization": "${input:vaquill-authorization}" }
     }
   }
 }
 ```
 
-```json VS Code (local)
-// .vscode/mcp.json
-{
-  "servers": {
-    "vaquill": {
-      "type": "stdio",
-      "command": "uvx",
-      "args": ["vaquill-mcp"],
-      "env": {
-        "VAQUILL_API_KEY": "vq_key_..."
-      }
-    }
-  }
-}
-```
-
-```json Windsurf (remote)
+```json Windsurf
 // ~/.codeium/windsurf/mcp_config.json
 {
   "mcpServers": {
     "vaquill": {
       "serverUrl": "https://mcp.vaquill.ai/s/_",
-      "headers": {
-        "Authorization": "Bearer vq_key_..."
-      }
+      "headers": { "Authorization": "Bearer vq_key_..." }
     }
   }
 }
 ```
 
-```json Windsurf (local)
-// ~/.codeium/windsurf/mcp_config.json
+```json Claude Desktop (local)
+// Settings > Developer > Edit Config. Quit and reopen Claude after saving.
 {
   "mcpServers": {
     "vaquill": {
       "command": "uvx",
       "args": ["vaquill-mcp"],
-      "env": {
-        "VAQUILL_API_KEY": "vq_key_..."
-      }
+      "env": { "VAQUILL_API_KEY": "vq_key_..." }
     }
   }
 }
 ```
+
 </CodeGroup>
-
-VS Code asks for the header value on first start and remembers it, so the key stays out of committed files. Windsurf accepts `${env:VAQUILL_API_KEY}`. Restart the server after you save the file.
-
-`uvx` needs Python 3.10+ and [uv](https://docs.astral.sh/uv/) on `PATH`. The first run downloads the package. Later runs are instant.
 </Accordion>
+
+To run the server on your own machine, use the same `uvx` command and variable in any client.
+It needs Python 3.10+ and [uv](https://docs.astral.sh/uv/).
+In VS Code, set `"type": "stdio"` for a local server.
+
+A "Connected" status does not prove your key works, so ask: *"Use Vaquill AI to list the law sources it holds for California."*
+That call is free, and a `401` means the server did not get a valid key.
+
+## What to ask
+
+> "What does 17 CFR 240.10b-5 say about insider trading?"
+
+> "Check every statutory citation in this brief against the official text, and flag any that are no longer [good law](/api-guide/concepts/status-and-currency)."
+
+> "What did 15 USC 1681c say on March 1, 2019?" (see [point-in-time reading](/api-guide/point-in-time))
+
+## Sign-in and keys
+
+- **Sign in (default).** The client opens a browser and you use your Vaquill AI account.
+- **Bearer header.** For clients without sign-in, send `Authorization: Bearer vq_key_...` to `https://mcp.vaquill.ai/s/_`.
+- **Key in the address.** For clients that cannot send headers, use `https://mcp.vaquill.ai/s/vq_key_...`. This form is deprecated.
+- **Local server.** Set the `VAQUILL_API_KEY` variable.
+
+<Warning>
+  An address with your key in it is a secret. Anyone who has it can spend your credits.
+</Warning>
+
+<Accordion title="For developers: sign-in details">
+  Sign-in uses OAuth 2.1: authorization code with PKCE (S256), discovered from `/.well-known/oauth-protected-resource/mcp`.
+  Dynamic client registration and client ID metadata documents are supported.
+  Access tokens last about an hour and refresh automatically.
+</Accordion>
+
+## Credits
+
+Calls use your credit balance, the same one the API uses.
+The free `get_credit_usage` tool shows your balance, your spend and the price of every tool.
+
+<FreeCredits />
 
 ## Tools
 
-The US mount lists 35 read-only tools (server version 0.8.0): typed tools over the API, plus the `search` and `fetch` pair.
-In Claude the connector is named Vaquill AI US Law.
-Listing them needs the same API key or sign-in as calling them; a request without one is answered `401`.
-The case law tools work with any API key you create.
-Prices change, so this page does not list them.
-`get_credit_usage` is free and returns your balance, the next expiry, the credit price of every tool and your spend by day and by tool over 1 to 90 days.
+The US server has 35 read-only tools.
+Claude shows it as **Vaquill AI US Law**.
 
-Never build an `act_id` by hand, because a constructed id usually returns 404. Get it from `search_us_statutes`, `resolve_citations` or `list_statute_divisions`. See [Section identifiers](/api-guide/concepts/section-ids). Case, opinion and docket ids work the same way: take them from a search, a list or `resolve_citations`.
+Take ids (`act_id`, case and docket ids) from a search, a list or `resolve_citations`.
+An id you build yourself usually returns 404: see [Section identifiers](/api-guide/concepts/section-ids).
 
-The 35 tools fall into eleven groups: discovery, statutes and regulations, section intelligence, session laws, bills, rulemaking, local law, legislative history, case law, oral argument and the two aliases.
-
-<Accordion title="All 35 tools">
+<Accordion title="All 35 US tools">
   | Group | Tool | What it does |
   |---|---|---|
-  | Discovery | `list_law_sources` | What the server holds: each `corpusType` and its document count per jurisdiction. Free. |
-  | Discovery | `get_credit_usage` | Balance, next expiry, the credit price of each tool and spend by day and by tool. Free. |
-  | Discovery | `list_statute_divisions` | Walk a code's hierarchy one level at a time until `isLeaf` is true and `actId` is set. |
-  | Discovery | `list_us_courts` | Courts with their `courtId`, level, system and state. `include=coverage` adds what we hold per court. Free. |
-  | Statutes and regulations | `search_us_statutes` | Search statutes, regulations, constitutions, court rules and agency guidance. Ranks by meaning, and `matchType` `boolean` takes terms and connectors. |
-  | Statutes and regulations | `get_us_statute_section` | Metadata for one or more sections by `act_id`: citation, title, status, dates, source link and hierarchy. |
-  | Statutes and regulations | `get_us_statute_section_text` | The text of one section by `actId`. `format=markdown` keeps tables and image links. |
-  | Statutes and regulations | `count_statute_sections` | An exact section count for a scope or a Boolean expression, before you page through it. |
-  | Statutes and regulations | `resolve_citations` | Resolve statute, regulation and case citations, up to 50 per call. Each answer says whether it resolved. |
-  | Statutes and regulations | `extract_citations` | Find and resolve every statute, regulation, rule and constitution citation in a passage of text. The text is not stored. |
-  | Section intelligence | `get_section_changes` | Changes our refreshes observed on one section (added, amended, removed), newest first. |
-  | Section intelligence | `get_section_cross_state` | Provisions in other states on the same subject as one state statute section, ranked by similarity. |
-  | Section intelligence | `get_section_dossier` | One section in one call: text, defined terms, changes, citing sections and cases, rulemaking, enactments and register notices. |
-  | State session laws | `list_session_laws` | One state's session laws (acts as enacted) by session, approval date or effective date. |
-  | State session laws | `get_session_law` | One or more federal or state session laws by `session_law_id`. |
-  | State session laws | `get_session_law_body` | The text of one session law as printed, about 30,000 characters a page. |
-  | State session laws | `search_session_laws` | Keyword search over the enacted text of state session laws, with the matching passage. |
-  | Bills | `search_us_bills` | Keyword search over federal and state bills, one result per bill. |
-  | Bills | `get_us_bills` | One or more bills by `bill_id`. For one bill, `include` adds actions, votes or versions, `text` returns the text and `compare_to` diffs versions. |
-  | Rulemaking | `search_federal_rulemaking` | Federal dockets by agency, RIN, type or date, all activity on one CFR part, or federal court rules committee records. |
-  | Rulemaking | `search_state_registers` | State administrative register notices: proposed, adopted and emergency rules, hearings and comment periods. |
-  | Rulemaking | `get_rulemaking_record` | Open one record. The id picks it: docket id, RIN, CFR section `actId`, committee record or state register item. |
-  | Local law | `search_local_law` | Keyword or Boolean search over municipal and county codes, charters and zoning ordinances, by state and place. |
-  | Local law | `get_local_law_sections` | Up to 20 local law sections by id, with text, outline, change dates, the law each cites and the terms it defines. |
-  | Legislative history | `search_legislative_history` | Hearings, committee reports, floor debate, CRS reports and state bill analyses, or documents citing a bill, public law, USC section or CFR part. |
-  | Legislative history | `get_legislative_history_document` | One document by source and id: metadata, links and its passages in order. |
-  | Case law | `search_us_cases` | Full-text search over court opinions, one result per case with a snippet. |
-  | Case law | `get_us_case` | One or more cases by `case_id`: court, date, citations, judges, precedential status and opinion ids. |
-  | Case law | `get_us_opinion` | The text of one or more opinions (majority, concurrence, dissent) by `opinion_id`. |
-  | Case law | `get_case_citations` | The decisions a case cites or that cite it, for a whole case or one opinion. |
-  | Case law | `get_case_parentheticals` | How later decisions describe a case in parentheticals, best first. |
-  | Case law | `get_case_statutes` | The statutes, regulations and rules a case cites, with mention counts and pinpoints. |
-  | Case law | `get_us_oral_argument` | Oral argument records of appellate courts: one by `argument_id`, or a list filtered by court, docket and date. |
-  | Aliases | `search` | Single-string search returning `{id, title, url}` records, for clients that require this exact interface. |
+  | Discovery | `list_law_sources` | What the server holds, by `corpusType` and jurisdiction. Free. |
+  | Discovery | `get_credit_usage` | Balance, expiry, tool prices and spend. Free. |
+  | Discovery | `list_statute_divisions` | Browse a code's hierarchy one level at a time, down to an `actId`. |
+  | Discovery | `list_us_courts` | Courts and their `courtId`. `include=coverage` shows what we hold per court. Free. |
+  | Statutes and regulations | `search_us_statutes` | Search statutes, regulations, constitutions, court rules and agency guidance. |
+  | Statutes and regulations | `get_us_statute_section` | Citation, title, status, dates and source link for one or more sections. |
+  | Statutes and regulations | `get_us_statute_section_text` | The text of one section. |
+  | Statutes and regulations | `count_statute_sections` | Exact section count for a scope or Boolean expression. |
+  | Statutes and regulations | `resolve_citations` | Resolve up to 50 statute, regulation and case citations. |
+  | Statutes and regulations | `extract_citations` | Find and resolve the citations in a passage. The text is not stored. |
+  | Section intelligence | `get_section_changes` | Observed additions, amendments and removals for one section. |
+  | Section intelligence | `get_section_cross_state` | Similar provisions in other states. |
+  | Section intelligence | `get_section_dossier` | Text, defined terms, changes, citing sections and cases, and rulemaking in one call. |
+  | Session laws | `list_session_laws` | One state's acts as enacted, by session or date. |
+  | Session laws | `get_session_law` | Records for one or more federal or state session laws. |
+  | Session laws | `get_session_law_body` | The text of one session law as printed. |
+  | Session laws | `search_session_laws` | Keyword search over enacted state acts. |
+  | Bills | `search_us_bills` | Keyword search over federal and state bills. |
+  | Bills | `get_us_bills` | Bills with their actions, votes, versions, text and version diffs. |
+  | Rulemaking | `search_federal_rulemaking` | Federal dockets, activity on a CFR part and court rules committee records. |
+  | Rulemaking | `search_state_registers` | State register notices: proposed, adopted and emergency rules and hearings. |
+  | Rulemaking | `get_rulemaking_record` | Open one docket, RIN, CFR section, committee record or register item. |
+  | Local law | `search_local_law` | Search municipal and county codes by state and place. |
+  | Local law | `get_local_law_sections` | Text and details for up to 20 local law sections. |
+  | Legislative history | `search_legislative_history` | Hearings, reports, floor debate and bill analyses, or documents citing a law. |
+  | Legislative history | `get_legislative_history_document` | One document with its links and passages. |
+  | Case law | `search_us_cases` | Full-text search over court opinions. |
+  | Case law | `get_us_case` | Court, date, citations, judges, status and opinion ids. |
+  | Case law | `get_us_opinion` | The text of one or more opinions, including dissents. |
+  | Case law | `get_case_citations` | What a case cites, or what cites it. |
+  | Case law | `get_case_parentheticals` | How later decisions describe a case. |
+  | Case law | `get_case_statutes` | The statutes, regulations and rules a case cites. |
+  | Case law | `get_us_oral_argument` | Appellate oral argument records. |
+  | Aliases | `search` | Single-string search, for clients that require it. |
   | Aliases | `fetch` | Single-string fetch by id or citation, for the same clients. |
 </Accordion>
 
-Federal session laws are on the statute tools. Law change alerts are not MCP tools. Manage them in the console or over the REST API: see [Law Change Alerts](/api-guide/alerts).
+Before you rely on an answer:
 
-Prefer the typed tools to the `search` and `fetch` aliases, which cannot take filters. See [ChatGPT and Codex](/integrations/mcp/chatgpt) for when to use the aliases.
+- An empty result does not prove no law exists. Check `list_law_sources`, `list_us_courts` and [case law coverage](/api-guide/coverage/case-law).
+- A [bill](/api-guide/bills) is not law. For enacted state acts, use `search_session_laws`.
+- If a [session law](/api-guide/session-laws) shows `amendatoryMarkup: "lost"`, struck language may read as law.
+- When an opinion is flagged `textFromOcr`, check any quotation before you rely on it.
+- Narrow case searches by court, state or date, and run them one at a time.
 
-<AccordionGroup>
-  <Accordion title="Search and retrieval details">
-    - `list_law_sources`: call it before treating an empty result as an absence.
-    - `search_us_statutes` filters by `corpusType`, `state`, `code`, `source`, status, year and Federal Register facets.
-    - `get_us_statute_section` and `get_us_statute_section_text` take one id or several.
-    - A section printed only as images answers `bodyUnavailable: true` and is not charged.
-    - `resolve_citations` handles statute, regulation and case citations in one call. For running text, use `extract_citations`.
-    - `get_section_dossier` replaces the separate neighbor, definition and cited-by lookups with one call.
-  </Accordion>
-  <Accordion title="Case law details">
-    - Start with `resolve_citations` when you have a citation, and `search_us_cases` when you have words.
-    - Add `courtIds`, `state`, `courtLevel` or a date range to `search_us_cases`, because common words alone match too much. Run case searches one at a time.
-    - `get_us_case` returns opinion ids. Read each opinion with `get_us_opinion`, because a dissent is an opinion of its own.
-    - When an opinion has `textFromOcr` set, check a quotation before you rely on it.
-    - Coverage differs by court and year. Call `list_us_courts` with `include=coverage` before treating an empty result as an absence.
-    - See [Case law coverage](/api-guide/coverage/case-law) for what is held.
-  </Accordion>
-  <Accordion title="Rulemaking, local law and legislative history">
-    - `search_federal_rulemaking` and `search_state_registers` find records. `get_rulemaking_record` opens one, and a RIN with no Unified Agenda entry answers not found, which is a normal result.
-    - `search_local_law` takes a state and place. `get_local_law_sections` caps each section's text and says when it is cut.
-    - `search_legislative_history` can also list the documents that cite a bill, public law, USC section or CFR part. Open one with `get_legislative_history_document`, and use `fields=metadata` to skip the text.
-  </Accordion>
-  <Accordion title="Refunds and empty results">
-    - `list_statute_divisions` is refunded on an empty level.
-    - `get_section_changes`, `get_section_cross_state` and `get_section_dossier` refund a call they cannot answer, and return a `note` explaining why. An empty result with a note is explained by the note. Without a note it is an answer.
-    - `get_session_law_body` answers `available: false` with a reason and is not charged.
-    - Check `get_credit_usage` for the price of any tool before a large run.
-  </Accordion>
-  <Accordion title="Reading session-law bodies">
-    - `list_session_laws` filters by session, approval date or effective date, and `jurisdiction` is required.
-    - `get_session_law` returns citation, session, dates, code sections affected and `textStatus`. It takes one id or several.
-    - `get_session_law_body` returns the text as printed. Check `textReliability`, `notice` and `amendatoryMarkup`. If it is `lost`, struck language may read as law.
-    - `search_session_laws` accepts plain words, a quoted phrase, a citation, a code section or a bill number. It ranks by keyword. Only enacted text is searched.
-    - A bill is not law. For enacted acts use `search_session_laws`.
-  </Accordion>
-</AccordionGroup>
+Federal session laws are on the statute tools.
+[Law change alerts](/api-guide/alerts) are not MCP tools.
+Prefer the typed tools to `search` and `fetch`, which cannot take filters.
 
-## Resources and prompts
-
-The server also publishes MCP resources and prompts. Clients that support them get guidance without a tool call.
-
-**Resources**
-
-| URI | Contents |
-|---|---|
-| `vaquill://guide` | How to use the corpus: identifier rules, what "still good law" means here, what an empty change list tells you, and where the cost is. Read it before your first query. |
-| `vaquill://us/coverage` | The live coverage matrix as a resource. |
-| `vaquill://pricing` | Live per-endpoint credit pricing. |
-
-**Prompts**: `good_law_check`, `fifty_state_survey`, `whats_changed`, `cite_check`.
-
+The server also publishes resources (`vaquill://guide`, `vaquill://us/coverage`, `vaquill://pricing`) and prompts (`good_law_check`, `fifty_state_survey`, `whats_changed`, `cite_check`).
 
 ## India server
 
-India is a separate server on its own host, with its own tools, resources and prompts. A US connection never exposes India tools, and the reverse. Connect only the server you need.
+Indian central and state legislation, Supreme Court and High Court judgments, and tribunal matters.
 
-<Accordion title="Example: India server addresses">
-  ```
-  https://in-mcp.vaquill.ai/mcp              sign in with your account, or send an API key as a bearer
-  https://in-mcp.vaquill.ai/s/vq_key_...     key in the path
-  ```
+**Server address:** `https://in-mcp.vaquill.ai/mcp`
+
+Add this address to your client and sign in, or send your API key as a bearer token.
+The same key and credit balance work here and on the US server.
+
+> "Which provision of the Bharatiya Nyaya Sanhita replaced section 302 of the IPC?"
+
+> "Find Supreme Court judgments on anticipatory bail and quote the newest one."
+
+<Warning>
+  A normal tribunal search reads titles, party names and case numbers, not document text. Text search covers only part of the documents, so an empty result proves nothing.
+</Warning>
+
+[Regulatory publications](#regulatory-server) are on a separate server, and [translation](/api-guide/translation) is REST only.
+Source PDFs come from the REST `/file` routes, not from a tool.
+
+<Accordion title="All 22 India tools">
+  | Group | Tool | What it does |
+  |---|---|---|
+  | Legislation | `search_acts` | Search down to the section, or browse acts with no `query`. |
+  | Legislation | `get_act_structure` | An act's table of contents. |
+  | Legislation | `india_act_record` | One act's record and standing, with versions or amendments on request. |
+  | Legislation | `get_act_section` | One provision, with text, amendments or cited provisions on request. |
+  | Legislation | `india_act_definitions` | Defined terms and where they are defined. |
+  | Legislation | `india_act_cited_by` | Provisions elsewhere that name this act. |
+  | Legislation | `india_act_subordinate` | Rules, regulations and notifications made under an act. |
+  | Legislation | `resolve_india_citations` | Resolve up to 50 citations such as `s.302 IPC`. `asAtDate` picks the right side of the 2023 codes. |
+  | Legislation | `get_corresponding_provisions` | Map IPC to BNS and CrPC to BNSS. |
+  | Legislation | `get_coverage` | Counts by jurisdiction, regulator and status. Free. |
+  | Legislation | `get_changes` | Act-level changes from the weekly update. |
+  | Case law | `search_india_cases` | Search judgments, or browse by court and date. |
+  | Case law | `list_india_courts` | Courts and what we hold for each. Free. |
+  | Case law | `get_india_case` | One judgment, with full text on request. |
+  | Case law | `get_india_similar_cases` | Judgments closest in meaning to this one. |
+  | Case law | `resolve_india_cases` | Resolve up to 100 ids, citations or case numbers. |
+  | Tribunals | `list_india_tribunal_forums` | The 15 forums and their `code`. Call it first. Free. |
+  | Tribunals | `list_india_tribunal_matters` | Browse or search matters. `scope=text` searches document text. |
+  | Tribunals | `get_india_tribunal_matter` | One matter with its orders. The authority on `decisionDate`. |
+  | Account | `get_india_credit_balance` | Your credit balance, shared with the US server. Free. |
+  | Aliases | `search` | Single-string search, for clients that require it. |
+  | Aliases | `fetch` | Single-string fetch by id, URL or citation. |
 </Accordion>
 
-It serves three corpora of Indian law: central and state legislation, Supreme Court and High Court judgments, and tribunal matters. The same `vq_key_...` works here and on the US server, against one shared credit balance.
-
-The old address `https://mcp.vaquill.ai/in/mcp` stopped working on November 26, 2026. Remove a connector saved against it and add `https://in-mcp.vaquill.ai/mcp`, which also lets you sign in with your account.
-
-Two things are not on this server:
-
-- **Regulatory publications** (circulars, orders, notices and press releases) are on their own server, [reg-mcp](#regulatory-server).
-- **Translation** is REST only, not MCP. See the [translation API](/api-guide/translation).
-
-The server publishes 22 tools, listed below by corpus. Each tool's cost is appended to its description at startup from the live pricing table, and the `vaquill://pricing` resource lists every price.
-
-<Accordion title="Legislation: acts, sections, amendments and citations">
-  | Tool | What it does |
-  | ------ | ------------- |
-  | `search_acts` | Search legislation down to the section. With no `query`, browse acts. Browsing is priced separately. |
-  | `get_act_structure` | An act's table of contents. |
-  | `india_act_record` | One act's record, its standing and links. `include` adds versions or amendments. Versions and amendments are priced separately. |
-  | `get_act_section` | One provision. `include` adds amendments, cited provisions or its text. Reading it with its text is priced separately. |
-  | `india_act_definitions` | Defined terms and the provisions that define them. |
-  | `india_act_cited_by` | Provisions elsewhere in the corpus that name this act. |
-  | `india_act_subordinate` | Rules, regulations and notifications made under an act. |
-  | `resolve_india_citations` | The provisions named by up to 50 citations in one call, such as `s.302 IPC`. `asAtDate` resolves an IPC or CrPC number to the right side of the 2023 codes. Charged per item. |
-  | `get_corresponding_provisions` | Map a repealed criminal code to its 2023 successor: IPC to BNS, CrPC to BNSS. Filter by old or new section. |
-  | `get_coverage` | Corpus counts by jurisdiction, regulator and status, plus coverage depth. `include=filters` adds the filter vocabulary with counts. Free. |
-  | `get_changes` | The act-level change feed of the weekly corpus sync. `actId` narrows it to one act. |
-</Accordion>
-
-<Accordion title="Case law: Supreme Court and High Court judgments">
-  | Tool | What it does |
-  | ------ | ------------- |
-  | `search_india_cases` | Search judgments, or browse them by court and date with no query. Browsing is priced separately. |
-  | `list_india_courts` | The canonical court registry, with per-court holdings. Free. |
-  | `get_india_case` | One judgment's record. `include=body` adds the full text. Reading it with text is priced separately. |
-  | `get_india_similar_cases` | Judgments semantically closest to this one. |
-  | `resolve_india_cases` | Up to 100 case ids, neutral citations, SCR citations or case numbers to the judgments they name, in one call. Charged per item. |
-</Accordion>
-
-<Accordion title="Tribunals: matters before 15 forums">
-  <Warning>
-    A normal search reads titles, party names and case numbers, not document text. Text search covers only part of the documents, so an empty result proves nothing.
-  </Warning>
-
-  | Tool | What it does |
-  | ------ | ------------- |
-  | `list_india_tribunal_forums` | The fifteen forums, with record counts and date spans. Call it first: it carries the `code` every other route takes. Free. |
-  | `list_india_tribunal_matters` | Browse matters, or search them with `q`. `scope=text` searches document text. Browse, search and text search are priced separately. |
-  | `get_india_tribunal_matter` | One matter with its order list. The authority on `decisionDate`. |
-</Accordion>
-
-<Accordion title="Billing and aliases">
-  | Tool | What it does |
-  | ------ | ------------- |
-  | `get_india_credit_balance` | The account-wide credit balance, shared with the US API. `usageDays` adds spend by day. Free. |
-  | `search` | Single-string search, for clients that require this exact interface. |
-  | `fetch` | Single-string fetch by id, URL or citation. |
-
-  Prefer the typed tools to `search` and `fetch`, which cannot take filters.
-</Accordion>
-
-Source PDFs are not tools on this server, because a tool result cannot carry a PDF.
-Records say `hasFile`, and the REST `/file` routes return the document.
-
-**Resources**: `vaquill://guide` (how to use the corpus), `vaquill://in/filters` (the act filter vocabulary) and `vaquill://pricing` (live credit pricing).
-
-**Prompts**: `old_code_citation` answers an IPC or CrPC citation under the 2023 code that replaced it. `indian_provision_check` finds and verifies what Indian law says on a point, with the amendment caveat stated correctly. `indian_case_law_research` researches Indian case law on a point, reads the judgments and says what the corpus can and cannot show.
-
-The tools renamed on December 8, 2026 still answer, with an error naming the replacement: `resolve_india_citation` and `resolve_india_citations_batch` are now `resolve_india_citations`, and `resolve_india_case` and `resolve_india_cases_batch` are now `resolve_india_cases`. The bench list is a field filter on `list_india_tribunal_matters`, and prices are in the `vaquill://pricing` resource.
+It also publishes resources (`vaquill://guide`, `vaquill://in/filters`, `vaquill://pricing`) and prompts (`old_code_citation`, `indian_provision_check`, `indian_case_law_research`).
 
 ## Regulatory server
 
-Indian regulatory publications are served from their own host:
+Circulars, orders, notices and press releases from Indian regulators such as SEBI, RBI, MCA, IRDAI, TRAI and DGFT.
+You also get the original files and a change history.
+This is administrative and persuasive material, not binding authority.
 
-<Accordion title="Example: regulatory server addresses">
-  ```
-  https://reg-mcp.vaquill.ai/mcp             sign in with your account, or send an API key as a bearer
-  https://reg-mcp.vaquill.ai/s/vq_key_...    key in the path
-  ```
-</Accordion>
+**Server address:** `https://reg-mcp.vaquill.ai/mcp`
 
-This is the corpus the regulatory tracker feeds: circulars, orders, notices and press releases from named Indian regulators (SEBI, RBI, MCA, IRDAI, TRAI, DGFT and others), with their original files and a change history. It is administrative and persuasive material, not binding authority, so it is a separate connection from Indian law.
+Sign in, or send an API key with the `reg:read` permission as a bearer token.
 
-Five tools, and the same `vq_key_...` as every other Vaquill server. Four read the corpus. The last is a free account tool, so you can check your balance without switching connections. Original files are not a tool, because a tool result cannot carry one: use the REST `/file` route.
+> "What has SEBI published about mutual funds this month?"
+
+> "What is new from the RBI since Monday?"
 
 | Tool | What it does |
 | --- | --- |
-| `get_regulatory_coverage` | What the corpus covers and how fresh each source is. Read it before trusting an empty result anywhere else. Without `publisherId` it returns a compact summary per publisher. Pass `publisherId`, or `view` set to `sources`, for every source. Free. |
-| `search_regulatory_documents` | One route for searching and listing, with scope filters. Filter by `lane` (repeatable) and by `firstSeenFrom` and `firstSeenTo`, each a date or an ISO instant. Results page with a cursor, relevance included. |
-| `get_regulatory_document` | One document, with its body, capture history or diff on request. A requested body comes in slices of `bodyMaxChars` (default 20000) from `bodyOffset`: page on with the `bodyNextOffset` in the result until it is `null`. `versionId` reads an older capture's text. The diff lists the changed lines as `addedSample` and `removedSample`. |
-| `list_regulatory_changes` | An append-only feed: new, rechanged or retracted. Narrow it with `q`, which matches a document's current text, and with `lane`. An empty page means nothing is new: keep your cursor, and store it outside the conversation. |
-| `get_india_credit_balance` | Your remaining credits, shared with every Vaquill server. Free. |
+| `get_regulatory_coverage` | What is covered and how fresh each source is. Check it before trusting an empty result. Free. |
+| `search_regulatory_documents` | Search or list documents, with filters. |
+| `get_regulatory_document` | One document, with its text, older captures or changed lines on request. |
+| `list_regulatory_changes` | New, changed or retracted items. An empty page means nothing is new, so keep your cursor. |
+| `get_india_credit_balance` | Your credit balance. Free. |
+
+Original files come from the REST `/file` route, not from a tool.
 
 ## GCC server
 
-Legislation of the Gulf Cooperation Council countries is served from its own host:
+Legislation of the United Arab Emirates, Saudi Arabia, Qatar, Oman, Bahrain and Kuwait.
 
-<Accordion title="Example: GCC server addresses">
-  ```
-  https://gcc-mcp.vaquill.ai/mcp             sign in with your account, or send an API key as a bearer
-  https://gcc-mcp.vaquill.ai/s/vq_key_...    key in the path
-  ```
+**Server address:** `https://gcc-mcp.vaquill.ai/mcp`
+
+Sign in, or send an API key as a bearer token.
+Every tool takes an optional `country` filter (`ae`, `sa`, `qa`, `om`, `bh`, `kw`).
+
+> "What does Article 55 of Federal Decree-Law No. (8) of 2017 say?"
+
+> "Which UAE federal instruments deal with value added tax?"
+
+Before you rely on an answer (see [GCC legislation coverage](/api-guide/coverage/gcc)):
+
+- For UAE federal legislation, the Arabic text is official. English is the publisher's translation, where there is one.
+- Each article says whether its text is official. Federal Tax Authority and Ministry of Finance documents carry no official-text claim.
+- Some instruments are files only, with no article text.
+- Emirate law (Dubai, DIFC, ADGM) and court decisions are not included.
+
+<Accordion title="All 11 GCC tools">
+  | Tool | What it does |
+  |---|---|
+  | `gcc_resolve_citations` | Resolve up to 50 citations, in Arabic or English. |
+  | `gcc_search` | Keyword search over article text, in Arabic or English. |
+  | `gcc_list_instruments` | Browse instruments by country, type, status, tax topic, year or title. |
+  | `gcc_get_instrument` | One instrument with Gazette details, dates, status and files. |
+  | `gcc_list_provisions` | An instrument's articles in order, with or without text. |
+  | `gcc_get_provision` | One article in Arabic, English or both, with earlier wordings on request. |
+  | `gcc_list_relations` | Instruments linked to or from this one. |
+  | `gcc_get_coverage` | Countries, document types, years and freshness. Free. |
+  | `get_credit_balance` | Your credit balance. Free. |
+  | `search` | Single-string search, for clients that require it. |
+  | `fetch` | One article by id, URL or citation, Arabic first. |
 </Accordion>
 
-It serves the United Arab Emirates, Saudi Arabia, Qatar, Oman, Bahrain and Kuwait.
-Every tool takes an optional `country` filter (`ae`, `sa`, `qa`, `om`, `bh`, `kw`).
-New countries and sources appear in the same tools.
-See [GCC legislation coverage](/api-guide/coverage/gcc) for what the corpus holds and which countries are served.
-
-For UAE federal legislation the Arabic text is the official text.
-English is the publisher's translation where the publisher gives one.
-Each article text says whether it is the official text.
-Some instruments are published as files only, with no article text.
-Federal Tax Authority and Ministry of Finance documents are served as published, without an official-text claim.
-
-Not on this server: emirate law (Dubai, DIFC, ADGM) and court decisions.
-
-The server publishes 11 tools.
-Each tool's cost is appended to its description at startup from the live pricing table, and the `vaquill://pricing` resource lists every price.
-
-| Tool | What it does |
-| --- | --- |
-| `gcc_resolve_citations` | The instruments and articles named by up to 50 citations, in Arabic or English, such as `Article 55 of Federal Decree-Law No. (8) of 2017`. Charged per citation that parses. |
-| `gcc_search` | Keyword search over article text in Arabic or English, filterable by country, type, status, tax topic and year. |
-| `gcc_list_instruments` | Browse instruments by country, type, status, tax topic, year, number and title words. Charged per page. |
-| `gcc_get_instrument` | One instrument with its Gazette details, dates, status, languages and the publisher's files. The outline adds a charge. |
-| `gcc_list_provisions` | An instrument's articles in order, as a table of contents or with their text. Charged per page, plus per article returned with text. |
-| `gcc_get_provision` | One article in Arabic, English or both, each text marked official or not. Earlier wordings on request. History adds a charge. |
-| `gcc_list_relations` | Instruments the publisher links to this one, and those linking to it. Charged per page. |
-| `gcc_get_coverage` | What the corpus holds: countries and their status, document types with counts, years, freshness and every filter value. Free. |
-| `get_credit_balance` | Your remaining credits, shared with every Vaquill server. Free. |
-| `search` | Single-string search over article text, for clients that require this exact interface. |
-| `fetch` | One article by id, URL or citation, Arabic first. A citation adds the resolve charge. |
-
-Prefer the typed tools to `search` and `fetch`, which cannot take filters.
-
-**Resources**: `vaquill://guide` (how to use the corpus), `vaquill://gcc/coverage` (what each country holds) and `vaquill://pricing` (live GCC credit pricing).
-
-**Prompts**: `gcc_provision_check` finds and verifies what Gulf law says on a point, quoting the official text and stating the instrument's status.
-
+It also publishes resources (`vaquill://guide`, `vaquill://gcc/coverage`, `vaquill://pricing`) and the `gcc_provision_check` prompt.
 
 ## Self-hosting
 
-<Accordion title="Run from source">
-  Run from source to pin a version, add telemetry or change tool descriptions.
+<Accordion title="Example: run the server from source">
+  The package is [`vaquill-mcp`](https://pypi.org/project/vaquill-mcp/), and the source is on [GitHub](https://github.com/Vaquill-AI/vaquill-mcp).
 
   ```bash
   git clone https://github.com/Vaquill-AI/vaquill-mcp.git
   cd vaquill-mcp
   uv sync --all-extras
-
-  # Run locally over stdio
   VAQUILL_API_KEY=vq_key_... uv run vaquill-mcp
-
-  # Inspect tools interactively
-  uv run fastmcp dev src/vaquill_mcp/server.py
   ```
 
-  The package builds its tools from the API's OpenAPI spec at startup, so new endpoints appear without an upgrade.
-
-  Environment variables:
-
-  - `VAQUILL_API_KEY` (required): your API key (`vq_key_...`) from [app.vaquill.ai/settings](https://app.vaquill.ai/settings).
-  - `VAQUILL_BASE_URL` (optional, default `https://api.vaquill.ai`): API base URL. Override for staging or self-hosted API instances.
-  - `VAQUILL_TIMEOUT` (optional, default `120`): per-request timeout in seconds. Increase for large section-text fetches.
+  Set `VAQUILL_BASE_URL` to use a different API host (default `https://api.vaquill.ai`).
 </Accordion>
+
+Help: [vaquill.ai/support](https://www.vaquill.ai/support).
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="MCP overview" href="/integrations/mcp/index">
-    All Vaquill MCP options
+  <Card title="MCP servers" href="/integrations/mcp/index">
+    Pick your AI assistant
   </Card>
   <Card title="Claude connector" href="/integrations/mcp/claude-connector">
-    The no-key route for Claude
+    Sign in, no key
   </Card>
   <Card title="Authentication" href="/api-guide/authentication">
-    API key setup
+    Keys, credits and rate limits
   </Card>
   <Card title="Search US statutes (API)" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
     The underlying REST endpoint

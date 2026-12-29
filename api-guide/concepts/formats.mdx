@@ -1,251 +1,114 @@
 ---
 title: "Response formats"
-description: "The text formats the body endpoint returns, the tables and images inside them, and the source URL fields that link back to official text"
+description: "The text formats you can ask for, what happens when text is missing, and which link to cite."
 ---
 
-A section of law comes back as readable text in several formats, plus links to the official copy the publisher hosts.
-You choose the format that suits your use: a web page, a plain-text feed, or Markdown for an AI model.
-Any field can be empty when the source does not offer that format.
+A section of law comes back as readable text, plus links to the official copy.
+You choose the format that suits your use: a web page, plain text, or Markdown for an AI model.
+For example, ask for 42 U.S.C. § 1983 and you get the text and a link to the government's own page.
 
-For example, ask for the body of 42 U.S.C. § 1983 and you get the text as HTML and plain text, a link to the government's own page and a flag for any tables inside.
+## The rules
 
-The rules in short:
-
-- Cite the official link (`sourceUrl`), not our storage identifier.
-- Every format costs the same.
-  The choice only changes payload size.
-- For US Code sections, use the operative text field when you feed a model.
+- Cite the official link (`sourceUrl`), never our storage identifier (`source`).
+- Every format costs the same. The choice only changes payload size.
+- For US Code sections, feed a model the operative text, not the full body.
 
 ## For developers
 
-The body endpoint is `GET /us/statutes/section/{actId}/body`.
-
 ### Text from the body endpoint
 
-`GET /us/statutes/section/{actId}/body` returns the section's text in several forms at once.
-
-The body endpoint returns the text in several forms plus flags and links. Open the table for every field.
-
-<Accordion title="All body fields">
+`GET /us/statutes/section/{actId}/body` returns the text.
+Check `available` first.
 
 | Field | Contains |
 |---|---|
-| `html` | The whole body as HTML (string or `null`). Use it to display the section with its structure, tables and images. |
-| `plain` | The whole body as plain text (string or `null`). |
-| `markdown` | The body as Markdown, with tables and images in place. Returned only for `format=all` or `format=markdown`. See [Tables and images](/api-guide/concepts/tables-and-images). |
-| `content` | The operative text only, without the credit line and notes. USC only. |
-| `sourceCredit` | The publisher's credit line. USC only. |
-| `notes` | The notes the publisher prints after the section. USC only. |
-| `tables` | The tables in the body, in document order (array or `null`). |
-| `figures` | The images in the body (figures, equations, forms), in document order, each with a hosted image URL (array or `null`). |
-| `hasTables`, `hasFigures` | Whether the body contains a table or an image (bool or `null`). |
-| `sourceUrl` | Where the government published this text (string or `null`). |
-| `source` | Our storage identifier for the text. Not a citation. `r2_render` means the body is a structured rendering that keeps tables and images. |
-| `layout` | The line-break layout of the returned text: `reflowed` or `source`. |
-| `available` | Whether text was returned (bool). |
-| `note` | An optional note when text is partial or unavailable (string or `null`). |
-| `bodyUnavailable` | `true` when the publisher prints the section as images. Omitted otherwise. |
-| `bodyUnavailableReason` | Present with `bodyUnavailable`. The only value is `image_only_source`. |
+| `plain`, `html`, `markdown` | The whole body. `html` keeps structure, tables and images |
+| `content` | The operative text only. US Code only |
+| `sourceUrl` | Where the government published this text |
+| `tables`, `figures` | What the body contains ([Tables and images](/api-guide/concepts/tables-and-images)) |
+| `bodyUnavailable` | `true` when the publisher prints the section as images |
 
-</Accordion>
+When `bodyUnavailable` is `true`:
 
-Check `available` first.
-
-#### When `bodyUnavailable` is `true`
-
-- `html`, `plain` and `content` are `null` and `available` is `false`.
-- `sourceUrl` points at the official copy where we may link to it.
+- There is no text, and `sourceUrl` points at the official copy where we may link to it.
 - Nothing is charged, and a retry returns the same answer.
-
-Search results and batch rows carry the same two fields, with `body` set to `null`.
+- Search results and batch rows carry the same flag.
 
 #### Law and notes in USC
 
-For USC sections, `plain` and `html` hold the operative text, then the credit line, then the notes (historical notes, committee reports, amendments). Most of the body is often notes.
-Use `content` for the operative text only, `sourceCredit` for the credit line and `notes` for the rest.
+In US Code sections, `plain` and `html` hold the operative text, then the credit line, then historical notes.
+Use `content` for the operative text, `sourceCredit` for the credit line and `notes` for the rest.
 
 <Warning>
-  If you feed sections to a model, use `content`. The full body can lead a model to quote an old amendment note as the law in force.
-
-  CFR and the state corpora have no such split. All three fields are null there, and `plain` is the whole body.
+  Feed models `content`. The full body can lead a model to quote an old amendment note as the law in force.
 </Warning>
 
-#### Choosing what comes over the wire: `format`
+Other bodies of law have no split.
+There those three fields are null, and `plain` is the whole body.
 
-`format` selects which representations are returned.
-Every value costs the same. The choice only changes payload size.
+#### Choosing the format
 
-| Value | Returns |
+| `format` | Returns |
 |---|---|
-| `both` | `html` and `plain`. The default. |
-| `all` | `html`, `plain` and `markdown`. |
-| `html` | `html` only. |
-| `markdown` | `markdown` only. A section with no structured rendering returns `plain` instead, with a `note` saying so. |
-| `plain` | `plain` only. |
-| `content` | `content`, `sourceCredit` and `notes` only. USC only. On any other corpus it returns `plain` with a `note`, and `content` is null. |
-| `operative` | `content` and `sourceCredit` only, the smallest payload. USC only, with the same fallback as `content`. |
+| `both` (default) | `html` and `plain` |
+| `all` | `html`, `plain` and `markdown` |
+| `html`, `plain` or `markdown` | That one only. A section with no structured version returns `plain` for `markdown`, with a `note` |
+| `content` | `content`, `sourceCredit` and `notes`. US Code only |
+| `operative` | `content` and `sourceCredit`, the smallest payload. US Code only |
 
-`tables` and `figures` come back with every value, because they describe the text you received.
+On other bodies of law, `content` and `operative` return `plain` with a `note`.
+To read the text as of a date, pass `asOf` (see [Point-in-time law](/api-guide/point-in-time)).
 
-`markdown` is opt-in because it is a third full copy of the text.
-Ask for it when you want images and tables as Markdown, for example to feed a model or a Markdown renderer.
+#### Subsection tree
 
-Check `content` for null and fall back to `plain` if you are not sure which corpus you have.
+Pass `structured=true` for a `subsections` tree, at no extra cost.
+Each node has `label`, `pincite` such as `(b)(2)`, `type`, `citation`, `text` and `children`.
 
-#### Citing where the text came from
-
-Cite `sourceUrl`, not `source`. It is null when we hold no official link for the section.
-
-### Tables and images
-
-When `source` is `r2_render`, tables and images stay where the publisher printed them, in `html`, `markdown` and `plain`, and `tables` and `figures` list them.
-See [Tables and images](/api-guide/concepts/tables-and-images) for where they appear, the image fields and the hosted image files.
-
-### Point-in-time text: `asOf`
-
-Pass `asOf=YYYY-MM-DD` to get the text for that date, at the same price.
-A [future date](/api-guide/point-in-time#future-dates) is answered where the publisher already prints the text that starts then.
-The response has an `asOf` block that says which version you hold.
-See [Point-in-time law](/api-guide/point-in-time) for how to read `asOf.isBounded` before citing the text.
-
-### Structured text and pincites
-
-Pass `?structured=true` to `GET /us/statutes/section/{actId}/body` for two more fields, at no extra cost:
-
-| Field | Contains |
-|---|---|
-| `markdown` | The body as nested Markdown lists, one level per subsection depth (string or `null`). This replaces the Markdown with tables and images, and a `note` says so. Leave out `structured` to get that Markdown. |
-| `subsections` | A tree of subsections for pincites (array or `null`) |
-
-Each node in `subsections` has these fields:
-
-| Field | Contains |
-|---|---|
-| `label` | The marker as printed, e.g. `(b)` or `(2)` |
-| `pincite` | The marker path from the section root, e.g. `(b)(2)` |
-| `type` | The level: `subsection`, `paragraph`, `subparagraph`, `clause`, or `subclause` |
-| `citation` | The full pinpoint citation when known, e.g. `42 U.S.C. § 1981(a) (2026)` |
-| `text` | The node's own text, excluding nested children |
-| `children` | Nested subsections one level deeper (same shape) |
+`markdown` then becomes nested lists, without the tables and images.
+A section with no marked subsections returns `subsections: []`.
+For one subsection only, use a [pinpoint](/api-guide/concepts/pinpoints).
 
 <Accordion title="Example: read the subsection tree of 42 U.S.C. § 1981">
 
-<CodeGroup>
-
-```bash cURL
+```bash
 curl "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1981/body?structured=true" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-```python Python
-import requests
-
-data = requests.get(
-    "https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1981/body",
-    headers={"Authorization": "Bearer vq_key_..."},
-    params={"structured": "true"},
-).json()
-
-def walk(nodes, depth=0):
-    for n in nodes:
-        print("  " * depth, n["pincite"], "->", (n["text"] or "")[:60])
-        walk(n["children"], depth + 1)
-
-walk(data["subsections"] or [])
-```
-
-</CodeGroup>
-
 </Accordion>
-
-A section with no marked subsections returns `subsections: []`, and `markdown` equals the plain text.
 
 ### Source URL fields
 
-Search results, section records and batch items carry these link fields. Any may be `null`.
+Search results, section records and batch items carry these links.
 
 | Field | Points to |
 |---|---|
-| `sourceUrl` | Where the government published this text. The link to cite. |
+| `sourceUrl` | Where the government published this text. Cite this one |
 | `htmlUrl`, `pdfUrl`, `xmlUrl`, `textUrl`, `docxUrl` | The publisher's file in that format |
-| `stateHtmlUrl` | The state legislature's own HTML page |
-| `govInfoHtmlUrl` | The section on govinfo.gov (HTML) |
-| `govInfoPdfUrl` | The section on govinfo.gov (PDF) |
-| `externalUrl` | The publisher's own page for the section |
+| `stateHtmlUrl` | The state legislature's own page |
+| `govInfoHtmlUrl`, `govInfoPdfUrl` | The section on govinfo.gov |
+| `externalUrl` | The publisher's own page |
 
-`stateHtmlUrl`, `govInfoHtmlUrl` and `govInfoPdfUrl` are null on much of the corpus.
-
-`source` is not a link. It names a sub-source inside a multi-source corpus, for use as a search filter.
-
-Where a state publishes its official text only through a commercial platform, `sourceUrl` and `externalUrl` are null, and `licenseNote` says a link exists.
-
-<Accordion title="Publishers that need a browser">
-  The Texas Administrative Code is published only through a JavaScript portal. Its link opens in a browser but returns an empty page to `curl`.
-  To confirm a Texas section without a browser, use `adoptingCitations` (for example `50 TexReg 8285`) and read the text at `textUrl`.
-</Accordion>
+- Any link can be `null`.
+- Where a state publishes only through a commercial platform, `sourceUrl` and `externalUrl` are null, and `licenseNote` says a link exists.
+- Texas Administrative Code links open in a browser but return an empty page to `curl`. Check those sections with `adoptingCitations` and `textUrl`.
 
 ### Picking the best available format
 
-Use the first field that is present, in this order: `sourceUrl`, `govInfoHtmlUrl`, `stateHtmlUrl`, `htmlUrl`, `govInfoPdfUrl`, `pdfUrl`, `textUrl`, `xmlUrl`, `docxUrl`, `externalUrl`.
-
-<Accordion title="Helper that applies this order">
-  <CodeGroup>
-
-  ```python Python
-  def best_source_url(result):
-      for field in (
-          "sourceUrl",
-          "govInfoHtmlUrl",
-          "stateHtmlUrl",
-          "htmlUrl",
-          "govInfoPdfUrl",
-          "pdfUrl",
-          "textUrl",
-          "xmlUrl",
-          "docxUrl",
-          "externalUrl",
-      ):
-          url = result.get(field)
-          if url:
-              return url
-      return None
-  ```
-
-  ```javascript JavaScript
-  function bestSourceUrl(result) {
-    const order = [
-      "sourceUrl",
-      "govInfoHtmlUrl",
-      "stateHtmlUrl",
-      "htmlUrl",
-      "govInfoPdfUrl",
-      "pdfUrl",
-      "textUrl",
-      "xmlUrl",
-      "docxUrl",
-      "externalUrl",
-    ];
-    for (const field of order) {
-      if (result[field]) return result[field];
-    }
-    return null;
-  }
-  ```
-
-  </CodeGroup>
-</Accordion>
+Use the first field present, in this order:
+`sourceUrl`, `govInfoHtmlUrl`, `stateHtmlUrl`, `htmlUrl`, `govInfoPdfUrl`, `pdfUrl`, `textUrl`, `xmlUrl`, `docxUrl`, `externalUrl`.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
-    How to get an actId and fetch a section's metadata and body.
+    How to get an actId and fetch a section.
   </Card>
   <Card title="Tables and images" href="/api-guide/concepts/tables-and-images">
-    Where tables and images appear and how to read them.
+    Where they appear and how to read them.
   </Card>
   <Card title="Point-in-time law" href="/api-guide/point-in-time">
-    Read the text as it stood on a past date.
+    The text as it stood on a past date.
   </Card>
   <Card title="Response fields" href="/api-guide/concepts/response-fields">
     Which fields each corpus carries.

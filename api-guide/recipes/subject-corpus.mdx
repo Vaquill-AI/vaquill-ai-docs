@@ -6,39 +6,34 @@ description: "Assemble every statute and regulation on one subject across jurisd
 
 ## What you will build
 
-You will build a complete set of the sections on one subject across jurisdictions, and get notified when any of them change. A research team gets a corpus it can trust to be whole.
+Every section on one subject across jurisdictions, with notices when the law changes.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- A terminal with cURL, and Python 3 if you script the walk.
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)) and cURL.
 
-Ranked search returns the most relevant matches, not all of them. This recipe lists the corpus by enumeration and uses search only to narrow it.
+Ranked search returns the best matches, not all of them.
+So list every section first, then use search to pick out your subject.
 
 <Steps>
 
 <Step title="Size the job">
-
-Check how big the job is before you walk anything.
 
 ```bash
 curl -X POST "https://api.vaquill.ai/api/v1/us/statutes/count" \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"state": "tx", "corpusType": "REGULATION"}'
-
-# { "count": 43638, "isExact": true, ... }
 ```
 
-`POST /us/statutes/count` takes the search filters but no `query`. It returns an exact section count and is charged per call.
-A scope that matches nothing is refunded.
+`POST /us/statutes/count` takes the search filters and returns an exact section count.
+It is charged per call, and a scope that matches nothing is refunded.
 
 </Step>
 
-<Step title="Enumerate the spine">
+<Step title="List every section">
 
-Walk `GET /us/statutes/divisions` for each jurisdiction and each corpus you care about.
-It lists one level at a time. The leaf level returns every section in a container with its `actId`.
+`GET /us/statutes/divisions` returns one level at a time ([how to walk it](/api-guide/recipes/browse-hierarchy)).
 
 ```bash
 # 1. the codes a jurisdiction publishes
@@ -54,23 +49,22 @@ curl -H "Authorization: Bearer $VAQUILL_API_KEY" \
   "https://api.vaquill.ai/api/v1/us/statutes/divisions?state=tx&corpusType=REGULATION&code=tx_26&chapter=554"
 ```
 
-Store the `actId`, citation, title and hierarchy path for every leaf.
+Store the `actId`, citation, title and path of every section.
 
-<Accordion title="Enumeration tips">
-  - **Depth varies.** Some codes publish sections directly under the code. Read `level` on each response. Treat any node with `isLeaf` and an `actId` as a section.
-  - **Skip repealed law.** Pass `excludeRepealed=true` (or `actStatus=` for the inverse) to list only operative law.
-  - **Check the count.** Interior nodes carry a `sectionCount`. Compare it with the leaves you received and log any mismatch.
-</Accordion>
+- Depth varies. A node with `isLeaf: true` and an `actId` is a section.
+- Large listings come in pages, so follow `nextCursor` or you will miss sections.
+- Pass `excludeRepealed=true` to keep only law in force.
 
 </Step>
 
-<Step title="Narrow to your subject">
+<Step title="Pick out your subject">
 
-Run one scoped query per concept, filtered to one jurisdiction and one corpus type, at the largest page size.
+Search one jurisdiction and one [corpus](/api-guide/concepts/corpus-types) at a time with `POST /us/statutes/search`.
 
 ```json
 {
-  "query": "automated external defibrillator",
+  "query": "\"automated external defibrillator\" OR \"cardiac arrest\"",
+  "matchType": "boolean",
   "state": "tx",
   "corpusType": "REGULATION",
   "limit": 50,
@@ -78,32 +72,27 @@ Run one scoped query per concept, filtered to one jurisdiction and one corpus ty
 }
 ```
 
-Page to the end of the results, then repeat for the next concept and union the `actId` values.
-Intersect that union with the spine from step 2.
-
-Use one query per concept. Search has no query operators, so `defibrillator OR cardiac arrest` is read as one string.
-See [How search works](/api-guide/concepts/search).
+[Boolean mode](/api-guide/concepts/boolean-search) reads `OR` as an operator and pages past the 120-result cap of ranked search.
+Page to the end, then keep the `actId` values that are also in your list from step 2.
 
 </Step>
 
-<Step title="Hydrate what survives">
+<Step title="Fetch what survives">
 
-Fetch in batches of 50 with `POST /us/statutes/sections`.
-Add `includeBody` to get the text in the same call.
+Send up to 50 `actId` values per call to `POST /us/statutes/sections`.
 
 ```json
 { "actIds": ["STATE_TX_TAC_T26_P1_C554_S554_1935", "..."], "includeBody": true }
 ```
 
-Full text costs more. Fetch metadata for the whole candidate set first, then run a second pass with `includeBody` for the sections you keep.
-Rows with `body: null` are not charged. Read `creditsConsumed` on each response.
+Full text costs more, so fetch details first and add `includeBody` only for sections you keep.
+Rows with `body: null` are not charged.
 
 </Step>
 
-<Step title="Subscribe, then re-hydrate">
+<Step title="Subscribe to changes">
 
-Create a board watch for each `(corpusType, state)` pair in scope. Poll `GET /watches/{watchId}/changes` with `sinceId` paging on your own schedule.
-Re-fetch only the `actId` values that appear.
+Create one watch for each `(corpusType, state)` pair ([alert options](/api-guide/alerts)).
 
 ```bash
 curl -X POST "https://api.vaquill.ai/api/v1/watches" \
@@ -112,39 +101,34 @@ curl -X POST "https://api.vaquill.ai/api/v1/watches" \
   -d '{"corpusType": "REGULATION", "state": "tx", "channel": "webhook", "webhookUrl": "https://example.com/hooks/vaquill"}'
 ```
 
-[Law change alerts](/api-guide/alerts) lists the boards you can watch and the channel options.
-
-A watch returns the source's full captured history, not only changes after you subscribe. Watch management and polling cost no credits.
-
-Use `changedSince` on search to see what moved among the sections you already track.
+Poll `GET /watches/{watchId}/changes` with `sinceId`, and re-fetch only the `actId` values that appear.
+Watching and polling cost no credits.
+A watch returns the source's full captured history, not only changes after you subscribe.
 
 </Step>
 
 </Steps>
 
-## Keeping the spine honest
+## Keep the list complete
 
-Re-run the enumeration in step 2 less often than your change polling, such as quarterly.
-It catches structural change: a chapter that gained sections, or a code that was reorganized.
+Re-run step 2 about once a quarter and compare the two lists.
 
-Compare the new enumeration with the stored one:
-
-| Case | Meaning |
+| Section is | Meaning |
 |---|---|
-| In the new spine, not the old | Newly published, or newly in scope |
-| In both | Compare `lastAmendedYear` to decide whether to re-hydrate |
-| In the old spine, not the new | Repealed, renumbered, or recodified. An `actId` changes when a section is renumbered, so re-resolve by citation through `GET /us/statutes/resolve` before you retire a record |
+| New | Newly published, or newly in scope |
+| In both | If `lastAmendedYear` moved, fetch it again |
+| Gone | Repealed, renumbered or recodified. Renumbering changes the `actId`, so [resolve the citation](/api-guide/recipes/citation-lookup) before you retire it |
 
 ## Next steps
 
 <CardGroup cols={2}>
   <Card title="Browse the hierarchy" href="/api-guide/recipes/browse-hierarchy">
-    The divisions endpoint in detail
+    Walk a code level by level
   </Card>
   <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
     Why an `actId` changes on renumbering
   </Card>
   <Card title="Compliance mapping" href="/api-guide/recipes/compliance-mapping">
-    Map obligations onto the corpus you have built
+    Map obligations onto your corpus
   </Card>
 </CardGroup>

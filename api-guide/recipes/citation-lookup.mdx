@@ -5,51 +5,36 @@ description: "Resolve a statute or regulation citation to its governing section,
 
 ## What you will build
 
-You will build a check that tells you whether a statute or regulation citation is real and current, and returns the exact section with a link to the official source. A paralegal can paste a citation, or a whole brief's worth, and see which ones hold up.
+A check that tells you whether a statute or regulation citation exists, and returns the section with its official link.
+It handles one citation or a whole brief.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- Python 3 with `requests`, or cURL.
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)), and Python 3 with `requests` or cURL.
 
-Send a Bluebook citation such as `42 U.S.C. § 1983`, `16 C.F.R. § 444.1` or `Del. Code Ann. tit. 13, § 1301`. `/us/statutes/resolve` returns the exact section, its metadata and an official source link.
-Use `GET` for one citation and `POST` for a whole document.
-
-Bluebook citations resolve best. The safest string to send is the `citation` value we returned.
-See [Citation formats](/api-guide/concepts/citation-formats) for shared acronyms that need a `state`.
+Bluebook form resolves best.
+For case citations such as `410 U.S. 113`, use [`POST /us/cases/resolve`](/api-guide/case-law-search#look-up-citations) instead.
 
 <Accordion title="Every form that resolves">
 
-  - Federal statute: `42 U.S.C. § 1983` (annotated `42 U.S.C.A. § 1983` /
-    `42 U.S.C.S. § 1983` and `Title 42 U.S.C. § 1983` also resolve)
-  - Federal regulation: `16 C.F.R. § 444.1`
-  - State statute: `Del. Code Ann. tit. 13, § 1301`
-  - US Constitution: `U.S. Const. art. I, § 8`, `U.S. Const. amend. XIV, § 1`
-  - State constitution: `Cal. Const. art. I, § 7`
-  - Federal court rule: `Fed. R. Civ. P. 12`, `Fed. R. Evid. 702`
-  - Federal Acquisition Regulation / DFARS: `FAR 52.219-14`, `DFARS 252.225-7001`
-    (with or without periods, and with a pinpoint like `FAR 52.219-14(b)`). These resolve into CFR Title 48.
+- Federal statute: `42 U.S.C. § 1983`, also `42 U.S.C.A.`, `42 U.S.C.S.` and `Title 42 U.S.C.`
+- Federal regulation: `16 C.F.R. § 444.1`
+- State statute: `Del. Code Ann. tit. 13, § 1301`, or the state courts' own form such as `RCW 59.18.060` or `§ 292.290, RSMo`
+- Constitutions: `U.S. Const. amend. XIV, § 1`, `Cal. Const. art. I, § 7`
+- Federal court rule: `Fed. R. Civ. P. 12`, `Fed. R. Evid. 702`
+- FAR and DFARS: `FAR 52.219-14(b)`, `DFARS 252.225-7001` (they resolve into CFR Title 48)
+- Agency guidance has no Bluebook form, so send our citation exactly: `TDI Commissioner's Bulletin B-0004-22`
 
-  The form a state's own courts print also resolves:
-  `O.C.G.A. § 51-1-6`, `RCW 59.18.060`, `R.C. 2305.10`, `§ 292.290, RSMo`.
+See [citation formats](/api-guide/concepts/citation-formats) for acronyms that need a `state`.
 
-  Agency guidance has no Bluebook form. Send its citation exactly as we returned it: `NY Insurance Circular Letter No. 4 (2022)`, `TDI Commissioner's Bulletin B-0004-22`, `IL Company Bulletin 2021-03`.
-  This covers `STATE_AGENCY_GUIDANCE` (state insurance bulletins and circular letters) and `AGENCY_GUIDANCE` (IRS Notices, OCC Bulletins, CFTC staff letters and others).
 </Accordion>
-
-This recipe covers statutes and regulations only.
-For case citations such as `410 U.S. 113`, use [`POST /us/cases/resolve`](/api-guide/case-law-search#look-up-citations).
-
-**Endpoints:** `GET /us/statutes/resolve` for one citation, `POST /us/statutes/resolve` for a batch.
 
 <Steps>
 
 <Step title="Resolve one citation">
 
-`GET /us/statutes/resolve` returns the section metadata and an official source link.
-Check the `resolved` flag to see whether the citation is real.
-
 <CodeGroup>
+
 ```bash cURL
 curl -G https://api.vaquill.ai/api/v1/us/statutes/resolve \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
@@ -57,11 +42,13 @@ curl -G https://api.vaquill.ai/api/v1/us/statutes/resolve \
 ```
 
 ```python Python
+import os
+
 import requests
 
 resp = requests.get(
     "https://api.vaquill.ai/api/v1/us/statutes/resolve",
-    headers={"Authorization": "Bearer $VAQUILL_API_KEY"},
+    headers={"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"},
     params={"cite": "42 U.S.C. § 1983"},
 )
 data = resp.json()
@@ -71,27 +58,19 @@ if data["resolved"]:
 else:
     print("Unverified citation:", data["inputCitation"])
 ```
+
 </CodeGroup>
 
-A resolved response carries the full section (the same shape as `/us/statutes/section/{actId}`).
-If the citation had a pinpoint like `18 U.S.C. § 924(c)(1)`, the response also has `subsection` and a `pinpoint` object with the text of that subsection.
-See [Subsections and pinpoints](/api-guide/concepts/pinpoints) for the fields and working examples.
-
-A call is charged whether or not the citation resolves. Only server errors are refunded.
-
-<Accordion title="Ambiguous guidance citations">
-  Some regulators reuse one citation across several documents, such as `MA Bulletin 1991-01`.
-  When a citation does not identify a single document, `resolved` is `false`.
-  Reach those documents by `actId`, or search with `corpusType=STATE_AGENCY_GUIDANCE` scoped to the state.
-</Accordion>
+The `section` object has the same shape as `/us/statutes/section/{actId}`.
+A pinpoint such as `18 U.S.C. § 924(c)(1)` also returns that [subsection's text](/api-guide/concepts/pinpoints).
+The call is charged whether or not the citation resolves. Only server errors are refunded.
 
 </Step>
 
 <Step title="Resolve a whole document at once" id="resolve-a-whole-documents-citations-at-once">
 
-`POST /us/statutes/resolve` takes a batch of citations in one call and returns a verdict for each.
-
 <CodeGroup>
+
 ```bash cURL
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/resolve \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
@@ -100,12 +79,14 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/resolve \
 ```
 
 ```python Python
+import os
+
 import requests
 
 resp = requests.post(
     "https://api.vaquill.ai/api/v1/us/statutes/resolve",
     headers={
-        "Authorization": "Bearer $VAQUILL_API_KEY",
+        "Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}",
         "Content-Type": "application/json",
     },
     json={
@@ -127,9 +108,10 @@ for item in data["results"]:
     else:
         print("FLAG", item["inputCitation"])
 ```
+
 </CodeGroup>
 
-A trimmed response:
+<Accordion title="Example: a trimmed batch response">
 
 ```json
 {
@@ -157,66 +139,35 @@ A trimmed response:
 }
 ```
 
-The batch route works like this:
+</Accordion>
 
-- Every input gets an entry. An unresolved citation comes back with `resolved: false`.
-  The `results` array matches your de-duplicated input, in order.
-- Set `state` or [`corpusType`](/api-guide/concepts/corpus-types) when every citation belongs to one jurisdiction or corpus.
-  `22 CCR 76227` is California and `8 CCR 1206-2` is Colorado, so the acronym alone is not enough.
-  Omit both for a mixed batch.
-
-**Limits and billing**
-
-- At most 50 citations per call. An empty list or a longer one returns `422`.
-- Duplicates are collapsed before pricing, so a citation sent twice costs once.
-- Cost is per citation, resolved or not. Batching saves round trips, not credits.
-  Read `creditsConsumed`. Citations that fail on our side are refunded.
+- Send at most 50 citations. An empty or longer list returns `422`.
+- `results` follows your input order with duplicates removed, so match rows on `inputCitation`.
+- Each citation is charged, resolved or not. Duplicates are charged once, and failures on our side are refunded.
+- If every citation shares a jurisdiction, set `state` or [`corpusType`](/api-guide/concepts/corpus-types). `22 CCR 76227` is California, while `8 CCR 1206-2` is Colorado.
 
 </Step>
 
 </Steps>
 
-## If you need your own match tolerance
+## Read the result with care
 
-Both resolve routes use the same parser. Build your own matcher only for tolerance it does not offer, such as flagging a section number that is off by one digit.
-Send the citation as the `query` on `POST /us/statutes/search`, compare the top result's `citation` and `citationShort`, then call `GET /us/statutes/section/{actId}/body`.
-This costs a search plus a body, so use it only when you need that tolerance.
-
-## Flagging what you cannot resolve
-
-<AccordionGroup>
-  <Accordion title="Return an unresolved flag, not a guess">
-    `resolved: false` means unverified. Do not fall back to a loosely related section.
-    For an LLM citation, an unresolved flag suggests the model made it up.
-  </Accordion>
-  <Accordion title="Scope by corpus to cut false matches">
-    The corpus token is in the citation.
-    `... CFR ...` means `corpusType: "CFR"`, `... U.S.C. ...` means `"USC"`, and a state code section means `"STATE"` with the two-letter `state`.
-    A citation that names a different jurisdiction returns `resolved: false`, so leave scope off unless you are disambiguating.
-    `FAR` and `DFARS` citations are `corpusType: "CFR"`.
-    The `source` filter (`"far"`, `"dfars"`) works on `POST /us/statutes/search` only. The resolve routes take `state` and `corpusType`.
-  </Accordion>
-  <Accordion title="Text unavailable on a resolved citation">
-    A citation can resolve before its full text is available.
-    Then `GET /us/statutes/section/{actId}/body` returns `available: false` and `creditsConsumed: 0`.
-    You still have the `actId`, citation and source link.
-  </Accordion>
-  <Accordion title="Picking the official source link">
-    Source URL fields on a resolved section can be null.
-    Pick one with the order in [Text Formats and Source URLs](/api-guide/concepts/formats#picking-the-best-available-format).
-  </Accordion>
-</AccordionGroup>
+- `resolved: false` means unverified. Do not swap in a loosely related section. In AI output, it often means a made-up citation.
+- A citation shared by several documents, such as `MA Bulletin 1991-01`, is also `false`. Search for the document instead.
+- A resolved section can be repealed. Check its [status](/api-guide/concepts/status-and-currency).
+- Full text is not always available. The body route then returns `available: false` and is free.
+- Source links can be null. Use the [preference order](/api-guide/concepts/formats#picking-the-best-available-format).
 
 ## Next steps
 
 <CardGroup cols={2}>
   <Card title="Ground an LLM answer" href="/api-guide/recipes/rag-grounding">
-    Use verified citations as grounding sources
+    Use verified citations as sources
   </Card>
-  <Card title="Grounding LLMs" href="/api-guide/recipes/rag-grounding">
-    Why citation verification belongs in every legal AI pipeline
+  <Card title="Citation formats" href="/api-guide/concepts/citation-formats">
+    Accepted variants and refused forms
   </Card>
   <Card title="Compliance mapping" href="/api-guide/recipes/compliance-mapping">
-    From a plain-language obligation to the governing sections
+    From a plain obligation to the governing sections
   </Card>
 </CardGroup>

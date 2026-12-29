@@ -6,33 +6,30 @@ description: "Find the comparable provision in other states from one section, or
 
 ## What you will build
 
-You will build a comparison table of one rule across states, such as security deposits or breach notice. A lawyer can see how each state treats the same question side by side.
+A side-by-side view of one rule across states, such as security deposits or breach notice.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- Python 3 with `requests`, or JavaScript (Node 18+).
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)), and Python 3 with `requests` or Node 18+.
 
-There are three ways to do it. Cost differs a lot, so start at the top.
+There are three ways, and cost differs a lot, so start at the top.
 
-| Endpoint | Calls | What it does |
-| --- | --- | --- |
-| `GET /us/statutes/section/{actId}/cross-state` | 1 | At most one provision per state, most similar first, up to 25 states |
-| `POST /us/statutes/search` with `state` as a list | 1 | One merged ranking across the states you named |
-| `POST /us/statutes/search`, once per state | 1 per state | A guaranteed top hit for each state, including the ones with no strong match. Charged per state. |
+| Way | Calls charged | What you get |
+|---|---|---|
+| `GET /us/statutes/section/{actId}/cross-state` | 1 | The closest provision in up to 25 other states |
+| `POST /us/statutes/search` with a list of states | 1 | One merged ranking across those states |
+| `POST /us/statutes/search` once per state | 1 per state | A slot for every state, including weak matches |
 
-Current prices are at [`GET /api-credits/pricing`](/api-reference/pricing/get-api-credit-pricing). `creditsConsumed` on each response shows what the call billed.
-
-**Endpoints:** `GET /us/statutes/section/{actId}/cross-state`, `POST /us/statutes/search`, and `GET /us/statutes/coverage` (free) to see which jurisdictions have the corpus.
+See [current prices](/api-reference/pricing/get-api-credit-pricing).
 
 <Steps>
 
-<Step title="Start from one section you already have">
+<Step title="Start from a section you already have">
 
-If you can name the provision in one state, `cross-state` finds its analogue in other states.
-It returns at most one provision per state, most similar first.
+Take its `actId` from a [search](/api-guide/concepts/search) result.
 
 <CodeGroup>
+
 ```bash cURL
 curl -G https://api.vaquill.ai/api/v1/us/statutes/section/STATE_CA_Cciv_D3_P4_T5_C2_S1950.5/cross-state \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
@@ -55,8 +52,6 @@ def cross_state(act_id: str, limit: int = 10) -> list[dict]:
     )
     resp.raise_for_status()
     data = resp.json()
-    # Each neighbor is {"state", "similarity", "section"}, most similar first,
-    # at most one per state. `statesCovered` says how many states are here.
     for n in data["neighbors"]:
         state = n["state"].upper()
         citation = n["section"]["citation"]
@@ -75,20 +70,13 @@ async function crossState(actId, limit = 10) {
   });
   if (!resp.ok) throw new Error(`cross-state failed: ${resp.status}`);
   const data = await resp.json();
-  // data.neighbors: [{ state, similarity, section }], most similar first.
   return data.neighbors;
 }
 ```
+
 </CodeGroup>
 
-Take the `actId` from a `/us/statutes/search` result. If you have none, run one search first.
-
-<Note>
-  `similarity` (0 to 1) means two provisions cover the same ground. It does not mean they impose the same obligation. Treat the response as a shortlist.
-  `relevanceScore` on a search is a rank within one response. Do not compare it across responses.
-</Note>
-
-A trimmed response (`neighbors` is cut to one entry and can hold up to `limit`, at most 25):
+<Accordion title="Example: a trimmed response">
 
 ```json
 {
@@ -105,23 +93,22 @@ A trimmed response (`neighbors` is cut to one entry and can hold up to `limit`, 
 }
 ```
 
-`statesCovered` is how many other states were examined. `neighbors` can be shorter, because states with no same-subject provision are left out and `limit` caps the list.
-Repealed and superseded text is not matched.
-If `rankingDegraded` is true, the neighbors are in retrieval order, `matchQuality` is null, `note` explains, and the call is refunded (`creditsConsumed` 0).
+</Accordion>
 
-<Note>
-  `cross-state` works on state statute sections only.
-  USC, CFR, regulations and court rules return an empty list with a `note`, and the call is refunded.
-</Note>
+<Warning>
+  A high `similarity` means two provisions cover the same ground, not that they impose the same duty. Treat the list as a shortlist.
+</Warning>
+
+- A missing state has no same-subject provision, or `limit` cut it. Repealed and superseded text is not matched.
+- It works on state statutes only. Other sources return an empty list with a `note`, free of charge.
+- If `rankingDegraded` is `true`, do not rely on the order. The call is refunded.
 
 </Step>
 
-<Step title="Run one search across several states">
-
-`state` accepts a list, so one call covers every state you name.
-Use this when you have no starting section.
+<Step title="Or run one search across several states">
 
 <CodeGroup>
+
 ```bash cURL
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -H "Authorization: Bearer $VAQUILL_API_KEY" \
@@ -139,8 +126,6 @@ def search_states(query: str, states: list[str], limit: int = 25) -> list[dict]:
             "corpusType": "STATE",
             "state": states,
             "limit": limit,
-            # A result carries 40+ fields, most null on any row. Ask for the
-            # handful the comparison table actually renders.
             "fields": ["title", "excerpt", "state", "stateHtmlUrl", "htmlUrl"],
         },
     )
@@ -154,17 +139,17 @@ def best_per_state(results: list[dict]) -> dict[str, dict]:
         best.setdefault(r.get("state"), r)
     return best
 ```
+
 </CodeGroup>
 
-The merged ranking has no slot reserved per state.
-Raise `limit` (up to 50) and group by each result's `state`. A missing state means "not in the top N", not "no such law".
+No slot is reserved per state, so raise `limit` (up to 50) and group by `state`.
+A missing state means "not in the top results", not "no such law".
 
-<Accordion title="Fallback: one search per state">
-Loop only when you need a result slot for every named state, including weak matches.
-This takes one call per state (50 for the 50 states).
+</Step>
 
-**1. Drop the states that do not have the corpus.**
-`GET /us/statutes/coverage` is free. Read it once and cache it.
+<Step title="Or search once per state">
+
+Use this only when every state needs a row. The free coverage check skips states without statutes.
 
 ```python Python
 def states_with_corpus(token: str = "STATE") -> list[str]:
@@ -176,12 +161,7 @@ def states_with_corpus(token: str = "STATE") -> list[str]:
         for j in cov["jurisdictions"]
         if j["kind"] == "state" and token in j.get("corpora", {})
     ]
-```
 
-**2. Search each state and build the table.**
-Record states with no match so the gaps show.
-
-```python Python
 def compare_across_states(query: str, states: list[str]) -> list[dict]:
     rows: list[dict] = []
     for state in states:
@@ -192,7 +172,6 @@ def compare_across_states(query: str, states: list[str]) -> list[dict]:
                 "state": state,
                 "citation": top.get("citation") if top else None,
                 "excerpt": (top.get("excerpt") or "")[:200] if top else None,
-                # best_source_url() is the shared helper linked under Next steps.
                 "url": best_source_url(top) if top else None,
             }
         )
@@ -205,14 +184,7 @@ if __name__ == "__main__":
         print(f"{row['state'].upper():4}  {row['citation'] or '(no match)'}")
 ```
 
-Example output:
-
-```text
-CA    Cal. Civ. Code § 1950.5
-NY    N.Y. Gen. Oblig. Law § 7-108
-TX    Tex. Prop. Code § 92.103
-```
-</Accordion>
+Do not compare `relevanceScore` between two searches.
 
 </Step>
 
@@ -222,12 +194,12 @@ TX    Tex. Prop. Code § 92.103
 
 <CardGroup cols={2}>
   <Card title="Pick the best source URL" href="/api-guide/concepts/formats#picking-the-best-available-format">
-    The shared preference order for the `best_source_url()` helper
+    The `best_source_url()` helper used above
   </Card>
   <Card title="Coverage" href="/api-guide/coverage">
-    Which states carry which corpora
+    Which states carry which sources
   </Card>
   <Card title="Monitor coverage" href="/api-guide/recipes/coverage-monitoring">
-    Poll for what changed since your last sync
+    Poll for what changed since your last run
   </Card>
 </CardGroup>

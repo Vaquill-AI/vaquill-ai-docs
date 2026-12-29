@@ -1,158 +1,92 @@
 ---
 title: "Response fields"
-description: "Which fields a section carries, which corpus each one belongs to, and how to tell 'not applicable' from 'we do not have it'"
+description: "The fields you will use most on a section of law, and when an empty field matters."
 ---
 
-Every result describes a section of law with the same set of fields, whatever body of law you searched.
-Many fields are empty because they belong to a different body of law.
-For example, only a Federal Register rule has a docket number, and only a court rule has a rule set.
+Every result describes a section of law with the same set of fields.
+Many are empty because they belong to another body of law.
+For example, only a Federal Register rule has a docket number.
 
-The rules in short:
-
-- A few fields (identifier, citation, status) are filled on nearly every section.
-- An empty field the section type cannot have means nothing.
-- An empty field the section type should have is a real gap.
+So an empty field that this kind of law cannot have means nothing.
+An empty field that it should have is a real gap: report it to support.
 
 ## For developers
 
-<Note>
-A `null` on a field marked **not applicable** for your `corpusType` means nothing.
-A `null` on a field marked **expected** is a real gap. Report it to support.
-</Note>
-
-### Present on nearly every section
-
-These keys carry a value on nearly every section.
+### Fields you will use most
 
 | Field | Meaning |
-|-------|---------|
-| `actId` | The stable identifier. Use it for every follow-up call. |
-| `citation` | The full citation, including the edition year where the publisher prints one. |
-| `citationShort` | The citation without the edition year. |
-| `title` | The section's own heading. |
-| `corpusType` | Which body of law this came from. |
-| `state` | `federal`, or the two-letter jurisdiction. |
-| `actStatus` | `in_force`, `repealed`, `superseded`, `reserved` and similar. |
-| `goodLawStatus` | Our verdict on whether it is still good law. See [Status and currency](/api-guide/concepts/status-and-currency). |
+| --- | --- |
+| `actId` | The [section identifier](/api-guide/concepts/section-ids). Use it for every follow-up call |
+| `citation` | The full citation. `citationShort` drops the edition year |
+| `title` | The section's own heading |
+| `corpusType` | Which [body of law](/api-guide/concepts/corpus-types) it came from |
+| `state` | `federal`, or the two-letter jurisdiction |
+| `actStatus` | `in_force`, `repealed`, `superseded`, `reserved` and similar |
+| `goodLawStatus` | Whether it is still [good law](/api-guide/concepts/status-and-currency) |
+| `sourceUrl` | The link to cite: the publisher's page for the section, or the best official alternative |
 
-`externalUrl` is the publisher's own page for the section. It is `null` when the publisher has no per-section link.
-Cite `sourceUrl`, which is that link when present and otherwise the best official alternative.
+Every field is listed in the [API reference](/api-reference/us-statutes/get-statute-section-metadata).
 
-### By corpus type
+### Fields that belong to one body of law
 
-`o` = expected to carry a value where the code has that level.
-`-` = not applicable, ignore the null.
-For what each level means, see [Hierarchy and container names](/api-guide/concepts/hierarchy).
+- `sourceCredit`, `publicLawCites` and `currentThrough`: US Code (`USC`).
+- `statutoryAuthority`: federal regulations (`CFR`) and state codes (`STATE`).
+- `effectiveDate`: not filled on `CFR`. On the Federal Register, final rules only.
+- Fields starting `fr`: `FEDERAL_REGISTER`.
+- `documentNumber`: Federal Register and executive actions.
+- `president` and `signingDate`: `EXECUTIVE_ACTION`.
+- `ruleSet` and `ruleSetCode`: court rules.
+- `articleNumber` and `articleName`: constitutions.
+- Title, chapter and part: `USC`, `CFR` and `STATE`, not the Federal Register or executive actions. `subchapter` is not on `CFR`, and `subpart` is `CFR` only. See [hierarchy](/api-guide/concepts/hierarchy).
 
-Five corpus types differ most. The table marks each field as expected (`o`) or not applicable (`-`).
+### Links between statutes and regulations
 
-<Accordion title="Fields by corpus type">
+- `statutoryAuthority` (on regulations): the statutes cited as authority.
+- `implementingRegulations` (on US Code sections): the CFR sections that cite the statute as authority.
+- `crossReferencesCfr` and `crossReferencesUsc`: references found in the text. A section that cites itself appears as `self:<section>`.
 
-| Field | USC | CFR | STATE | FEDERAL_REGISTER | EXECUTIVE_ACTION |
-|-------|:---:|:---:|:-----:|:----------------:|:----------------:|
-| `titleNumber` / `titleName` | o | o | o | - | - |
-| `chapter` / `chapterName` | o | o | o | - | - |
-| `subchapter` / `subchapterName` | o | - | o | - | - |
-| `part` / `partName` | o | o | o | - | - |
-| `subpart` / `subpartName` | - | o | - | - | - |
-| `sourceCredit` | o | - | - | - | - |
-| `publicLawCites` | o | - | - | - | - |
-| `currentThrough` | o | - | - | - | - |
-| `amendmentYears` / `lastAmendedYear` | o | o | o | o (final rules) | o |
-| `effectiveDate` | o | - | o | o (final rules) | o |
-| `statutoryAuthority` | - | o | o | - | - |
-| `frDocketIds` / `frRegulationIdNumbers` | - | - | - | o | - |
-| `frEffectiveOn` / `frCommentsCloseOn` | - | - | - | o | - |
-| `frVolume` / `frStartPage` | - | - | - | o | - |
-| `president` / `signingDate` | - | - | - | - | o |
-| `documentNumber` | - | - | - | o | o |
+An empty value does not mean no relationship exists.
 
-</Accordion>
+### Replaced documents
 
-Two more families belong to corpora with no column above.
+`supersededBy` is the `actId` of the replacement, and can hold several joined by `; `.
+`supersedes` is the earlier document.
 
-| Fields | Belong to |
-|---|---|
-| `ruleSet`, `ruleSetCode` | `STATE_RULES`, `FEDERAL_RULES` |
-| `articleNumber`, `articleName` | `CONSTITUTION`, `STATE_CONSTITUTION` |
+Both are filled only where the publisher states the link.
+They appear on state agency guidance bulletins, state court rules and `I&N Dec.` decisions (`AGENCY_ADJUDICATION`).
 
-For every field on every corpus, see the `StatuteResult` schema in the OpenAPI reference.
+### Federal Register tracking
 
-### Version and supersession fields
+Rules carry dates, docket ids and RINs (`frEffectiveOn`, `frCommentsCloseOn`, `frDocketIds`, `frRegulationIdNumbers`).
+These come from `GET /us/statutes/section/{actId}`, not from search.
+See [rulemaking](/api-guide/rulemaking).
 
-These are null unless the publisher states the relation itself.
+### Text on a past date
 
-| Field | Meaning |
-|-------|---------|
-| `supersededBy` | `actId` of the document that replaced this one. Can hold several `actId` values joined by `; `. |
-| `supersedes` | `actId` of the earlier document this one replaced. |
-| `priorEffectiveDates` | Earlier effective dates the publisher records for the section. |
-| `versionId` | The publisher's identifier for this version of the document. Used for Colorado regulations. |
-
-`supersededBy` and `supersedes` appear on state agency guidance bulletins, state court rules, and the `I&N Dec.` reporter under `AGENCY_ADJUDICATION`.
-See [Status and currency](/api-guide/concepts/status-and-currency) for how to read a supersession link.
-
-### Cross-references between statutes and regulations
-
-USC and CFR sections carry each other's citations, so you can go from a statute to its implementing regulations and back.
-
-- **`statutoryAuthority`** (CFR results): the USC citations the regulation cites as its authority.
-- **`implementingRegulations`** (USC results): the CFR sections that cite this statute as their authority.
-- **`crossReferencesCfr`** / **`crossReferencesUsc`**: cross-references to the other corpus found in the section text, as a list of section strings (for example `['1.6011-4']`). A section that references itself appears as `'self:<section>'`.
-
-All four are nullable. A null does not mean no relationship exists.
-
-### Federal Register tracking fields
-
-`FEDERAL_REGISTER` results (final and proposed rules) carry fields for tracking a rule from proposal through effect:
-
-| Field | Meaning |
-|-------|---------|
-| `frEffectiveOn` | The rule's effective date. |
-| `frCommentsCloseOn` | Deadline for public comment, on a proposed rule. |
-| `frSignificant` | Whether the rule is flagged as economically or otherwise significant. |
-| `frCorrectionOf` / `frCorrections` | Links a correction notice to the rule it corrects, and vice versa. |
-| `frRelatedDocuments` | Other documents sharing the same Regulation Identifier Number (RIN). |
-| `frRegulationIdNumbers` | The RIN(s) assigned to the rulemaking. |
-| `frDocketIds` | The regulations.gov docket ID(s) for the rulemaking. |
-
-These appear on `GET /us/statutes/section/{actId}`, not on search results.
-
-### Point-in-time text: `asOf`
-
-`GET /us/statutes/section/{actId}/body` accepts `asOf=YYYY-MM-DD` and returns the text for that date, with an `asOf` block.
-A [future date](/api-guide/point-in-time#future-dates) is answered where the publisher already prints the text that starts then.
-Read its `source` and `isBounded` before using the text.
-See [Point-in-time law](/api-guide/point-in-time).
-
-### Amendment fields on the Federal Register
-
-`amendmentYears` on a final rule is the year it was published, which is the year it amended the CFR.
-A proposed rule has no amendment years.
+Add `asOf=YYYY-MM-DD` to `GET /us/statutes/section/{actId}/body` to get the text for that date.
+Read `source` and `isBounded` in the `asOf` block before you use it.
+See [point-in-time law](/api-guide/point-in-time).
 
 ### Filtering by year
 
 `yearFrom` and `yearTo` match a section on the first of these that it has:
 
 1. `lastAmendedYear`, the publisher's credited amendment.
-2. The year of `effectiveDate`, for a section adopted once and never amended.
+2. The year of `effectiveDate`, for a section never amended.
 3. The publication or issue year, for Federal Register proposed rules, agency guidance, adjudications and treaties.
 
-A section with none of the three returns zero results for a year filter, not an error.
+A section with none of the three is left out of a year filter.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
-    What each corpus contains.
+    What each body of law contains.
   </Card>
   <Card title="Amendment history" href="/api-guide/concepts/amendment-history">
-    Where the years come from.
+    Where the amendment years come from.
   </Card>
   <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
-    actStatus and goodLawStatus.
-  </Card>
-  <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
-    The actId and how to fetch a section.
+    Whether a section is still law.
   </Card>
 </CardGroup>

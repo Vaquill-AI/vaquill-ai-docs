@@ -1,196 +1,88 @@
 ---
 title: "Section identifiers"
-description: "The actId section identifier, how it behaves over time, and how to go from search to metadata, full text and neighbors"
+description: "The permanent identifier for each section of law, and how to fetch a section with it."
 ---
 
-Every section of law has one unique identifier, its **`actId`**.
-It works like a permanent address: you use it to fetch that section's details and full text.
+Every section of law has one permanent identifier.
+You use it to fetch that section's details and full text.
 
-For example, 42 U.S.C. § 1983 has the `actId` `USC_T42_C21_S1983`.
+For example, 42 U.S.C. § 1983 is `USC_T42_C21_S1983`.
 
-The rules in short:
-
-- Get the `actId` from a search result and pass it back unchanged.
-  Do not build one by hand.
-- The `actId` stays the same when a section is amended or repealed.
+- Take it from a search result. Do not build one by hand.
+- It stays the same when a section is amended or repealed.
 - It changes only when a section is renumbered, moved or recodified.
 
 ## For developers
 
-### What an actId looks like
+The identifier is called `actId`.
+Treat it as an opaque string.
 
-Treat the whole string as an opaque key. Read it from a result, store it, and pass it back unchanged.
-
-| Family | actId | Citation |
-|---|---|---|
+| Family | `actId` | Citation |
+| --- | --- | --- |
 | USC | `USC_T42_C21_S1983` | 42 U.S.C. § 1983 |
-| CFR | `CFR_T17_P240_S240_10b5_1` | 17 C.F.R. § 240.10b5-1 (the dot and hyphen become underscores) |
+| CFR | `CFR_T17_P240_S240_10b5_1` | 17 C.F.R. § 240.10b5-1 |
 | State | `STATE_TX_Cpr_C93_S93.005` | Tex. Property Code § 93.005 |
 
-State ids cannot be derived from a citation.
+To start from a citation, call `GET /us/statutes/resolve`.
 
-### Stability over time
+### When an id stops resolving
 
-The `actId` stays the same when a section is amended or repealed. A repealed section keeps its id and a lookup still resolves.
-It changes only when the section is renumbered, moved or recodified.
-Store the citation alongside the `actId`.
+Store the citation next to the `actId`.
+If a stored id stops resolving, the section was probably renumbered, so find it again by citation.
+A [watch](/api-guide/alerts) on the section sends a `removed` event.
 
-If a stored `actId` stops resolving, the section was probably renumbered. Re-resolve by citation with `GET /us/statutes/resolve` and update your record.
-A watch on the section emits a `removed` event with the old `actId` (see [Law change alerts](/api-guide/alerts)).
+### From search to full text
 
-### The workflow
+1. `POST /us/statutes/search` returns results, each with an `actId` (see [how search works](/api-guide/concepts/search)).
+2. `GET /us/statutes/section/{actId}` returns the section's details.
+3. `GET /us/statutes/section/{actId}/body` returns the full text.
+4. `GET /us/statutes/section/{actId}/related` returns the sections before and after it.
 
-1. **Search** (see [How search works](/api-guide/concepts/search)): `POST /us/statutes/search` returns results, each with an `actId`.
-2. **Metadata:** `GET /us/statutes/section/{actId}` returns the full result object for one section.
-3. **Full text:** `GET /us/statutes/section/{actId}/body` returns the text, when available.
-4. **Neighbors (optional):** `GET /us/statutes/section/{actId}/related` returns the sections before and after, in the statute's own order.
-   The response has `previous` and `next` arrays of section objects and a `container` label.
+<Accordion title="Example: search, then fetch details and text">
 
-Search results and the `section` object share one shape.
-The fields that place and cite a section are `titleNumber`, `titleName`, `chapter`, `chapterName`, `sectionNumber`, `displayPath`, `breadcrumb`, `citation` and `citationShort`.
-See [Hierarchy and container names](/api-guide/concepts/hierarchy) and [Response fields](/api-guide/concepts/response-fields).
-`titleNumber` can be alphanumeric (such as `13A`), so treat it as a string.
-
-### Example: search, then fetch
-
-Search, take the first `actId`, then fetch its metadata and body.
-
-<Accordion title="Example: search, then fetch metadata and body with curl">
-
-```bash cURL
+```bash
 # 1. Search
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -H "Authorization: Bearer vq_key_..." \
   -H "Content-Type: application/json" \
   -d '{"query": "civil action for deprivation of rights", "corpusType": "USC", "limit": 1}'
 
-# 2. Fetch metadata for the returned actId
+# 2. Details for the returned actId
 curl https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983 \
   -H "Authorization: Bearer vq_key_..."
 
-# 3. Fetch full text
+# 3. Full text
 curl https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/body \
   -H "Authorization: Bearer vq_key_..."
 ```
 
 </Accordion>
 
-<Accordion title="The same walk in Python and JavaScript">
+- A `404` means no section was found.
+- Check `available` before you read `html` or `plain`.
+- A section printed only as images returns `bodyUnavailable: true` with `bodyUnavailableReason: "image_only_source"`.
+- `titleNumber` can be `13A`, so treat it as a string.
 
-<CodeGroup>
+Field names for placing and citing a section are in the [API reference](/api-reference/us-statutes/get-statute-section-metadata).
 
-```python Python
-import requests
+### Many ids at once
 
-headers = {"Authorization": "Bearer vq_key_..."}
+`POST /us/statutes/sections` takes up to 50 `actIds`.
+Missed ids come back in `notFound` and are not charged.
 
-# 1. Search
-search = requests.post(
-    "https://api.vaquill.ai/api/v1/us/statutes/search",
-    headers=headers,
-    json={
-        "query": "civil action for deprivation of rights",
-        "corpusType": "USC",
-        "limit": 1,
-    },
-).json()
-act_id = search["results"][0]["actId"]
+`notFoundDetail` can explain a miss:
 
-# 2. Fetch metadata
-section = requests.get(
-    f"https://api.vaquill.ai/api/v1/us/statutes/section/{act_id}",
-    headers=headers,
-).json()["section"]
-print(section["citation"], "-", section["displayPath"])
-
-# 3. Fetch full text
-body = requests.get(
-    f"https://api.vaquill.ai/api/v1/us/statutes/section/{act_id}/body",
-    headers=headers,
-).json()
-print(body["plain"][:500] if body["available"] else "text unavailable")
-```
-
-```javascript JavaScript
-const headers = { Authorization: "Bearer vq_key_..." };
-
-// 1. Search
-const search = await (
-  await fetch("https://api.vaquill.ai/api/v1/us/statutes/search", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      query: "civil action for deprivation of rights",
-      corpusType: "USC",
-      limit: 1,
-    }),
-  })
-).json();
-const actId = search.results[0].actId;
-
-// 2. Fetch metadata
-const section = (
-  await (
-    await fetch(
-      `https://api.vaquill.ai/api/v1/us/statutes/section/${actId}`,
-      { headers },
-    )
-  ).json()
-).section;
-console.log(section.citation, "-", section.displayPath);
-
-// 3. Fetch full text
-const body = await (
-  await fetch(
-    `https://api.vaquill.ai/api/v1/us/statutes/section/${actId}/body`,
-    { headers },
-  )
-).json();
-console.log(body.available ? body.plain.slice(0, 500) : "text unavailable");
-```
-
-</CodeGroup>
-
-To read the neighbors of a section you already hold, call `GET /us/statutes/section/{actId}/related`.
-
-</Accordion>
-
-A `404` on either section endpoint means no section was found.
-Check `available` before reading `html` or `plain` from `/body`.
-A section printed as images returns `bodyUnavailable: true` and `bodyUnavailableReason: "image_only_source"` instead of text.
-
-### When an actId misses
-
-An id built by hand will miss. Start from a citation with `GET /us/statutes/resolve` instead.
-
-<Accordion title="The batch route and its notFound detail">
-  `POST /us/statutes/sections` takes up to 50 `actIds`. It returns `sections`, `notFound` (the bare ids) and `notFoundDetail`, one entry per missed id:
-
-  | Field | Contains |
-  |---|---|
-  | `actId` | The id from your request that did not resolve. |
-  | `reason` | `assembled_id` or `not_in_corpus`. |
-  | `didYouMean` | Up to 3 real act ids for the same section number, best first. |
-
-  `assembled_id` means the id does not exist but the section does, under the ids in `didYouMean`.
-  For example, `Tex. Property Code § 93.005` is `STATE_TX_Cpr_C93_S93.005`, not `STATE_TX_C93_S93.005`.
-
-  `not_in_corpus` means nothing matching was found. Check `GET /us/statutes/coverage` for that jurisdiction.
-
-  Ids in `notFound` are not charged. `notFoundDetail` can come back empty.
-</Accordion>
+- `assembled_id`: the id was built by hand. The section exists under an id in `didYouMean`.
+- `not_in_corpus`: nothing matches. Check [coverage](/api-guide/coverage) for that jurisdiction.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Response formats" href="/api-guide/concepts/formats">
-    The text formats and source URLs a section can carry.
+    The text formats and source links a section can carry.
   </Card>
-  <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
-    The corpusType tokens you filter a search by.
-  </Card>
-  <Card title="Hierarchy and container names" href="/api-guide/concepts/hierarchy">
-    What each level of the hierarchy is called.
+  <Card title="Response fields" href="/api-guide/concepts/response-fields">
+    What the main fields mean.
   </Card>
   <Card title="Law change alerts" href="/api-guide/alerts">
     Watch a section for renumbering and repeal.

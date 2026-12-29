@@ -3,8 +3,8 @@ title: "Treaty coverage"
 description: "US treaties: IRS income tax treaties, treaty text from 1776, and the Senate record of each treaty"
 ---
 
-Treaties the United States has signed, in two sets: income tax treaties with the IRS's explanations, and treaty and international agreement text with the Senate's record of each treaty.
-A search over one set never returns the other.
+US treaties come in two sets: IRS income tax treaties with explanations, and treaty text with the Senate's record.
+Each set is searched separately unless you ask for both.
 
 <Columns cols={3}>
   <Card title="135K+">
@@ -19,21 +19,19 @@ A search over one set never returns the other.
 </Columns>
 
 Figures are as of December 7, 2026.
-The two sets are `corpusType=US_TREATY` (treaty text and the Senate record) and `corpusType=US_TAX_TREATY` (IRS income tax treaties).
 
-## What the two tokens hold
+## What is covered
 
-Narrow either token to one body of material with `source`.
-Treaty text is served one document per article, so one instrument is many documents.
+Treaty text is served one document per article.
 
-| Token | `source` | What it is |
+| What it is | `corpusType` | `source` |
 |---|---|---|
-| `US_TAX_TREATY` | `us_tax_treaty` | Income tax conventions, protocols, exchanges of notes, and related documents |
-| `US_TAX_TREATY` | `us_tax_treaty_technical_explanation` | Treasury Technical Explanations |
-| `US_TREATY` | `us_treaty` | Treaty and international agreement text, one document per article, from seven series |
-| `US_TREATY` | `senate_treaty` | One record for each treaty the Senate has considered since 1949: title, parties, subjects and procedural history |
-| `US_TREATY` | `senate_treaty_resolution` | The resolution of advice and consent, with reservations, understandings and declarations |
-| `US_TREATY` | `senate_treaty_document` | The President's transmittal text, for treaties sent to the Senate from 1995 on |
+| Income tax conventions, protocols and exchanges of notes | `US_TAX_TREATY` | `us_tax_treaty` |
+| Treasury Technical Explanations | `US_TAX_TREATY` | `us_tax_treaty_technical_explanation` |
+| Treaty and international agreement text, from seven series | `US_TREATY` | `us_treaty` |
+| A record for each treaty the Senate has considered since 1949 | `US_TREATY` | `senate_treaty` |
+| The Senate's resolution of consent, with reservations and understandings | `US_TREATY` | `senate_treaty_resolution` |
+| The President's transmittal text, from 1995 on | `US_TREATY` | `senate_treaty_document` |
 
 ### Treaty text by series
 
@@ -47,29 +45,30 @@ Treaty text is served one document per article, so one instrument is many docume
 | FATCA intergovernmental agreements | Search by country |
 | U.S. free trade agreements, with their tariff schedules | Search by agreement |
 
-A Bevans citation to an instrument also printed in the Statutes at Large answers with the Statutes at Large printing.
-
-## Not covered
+## Not covered yet
 
 - Text printed only in U.N.T.S. or L.N.T.S., and Senate Executive Reports.
-- A T.S., E.A.S. or pre-1984 T.I.A.S. number resolves only where we hold the instrument's Statutes at Large or U.S.T. printing.
-- Some Senate records are metadata with no instrument text. `source` tells you which.
-- [`goodLawStatus`](/api-guide/concepts/status-and-currency) is `unknown` on every treaty document, and `US_TAX_TREATY` covers income tax only.
+- Some T.S., E.A.S. and pre-1984 T.I.A.S. numbers, where the Statutes at Large or U.S.T. printing is not held.
+- Instrument text for some Senate records, which hold details only.
+- `US_TAX_TREATY` covers income tax treaties only.
+
+<Warning>
+[`goodLawStatus`](/api-guide/concepts/status-and-currency) is `unknown` on every treaty document.
+Check that a treaty is still in force before you rely on it.
+</Warning>
+
+## How fresh is it
 
 New treaties are added as they are signed.
 
 ## For developers
 
-### Searching and filtering
-
-Both tokens use the same search route, `POST /us/statutes/search`, and the same `corpusType` and `source` filters described in [Corpus types](/api-guide/concepts/corpus-types).
-`corpusType` also accepts a list, so one call can search both tokens.
+Search treaties with `POST /us/statutes/search`, filtered by [`corpusType` and `source`](/api-guide/concepts/corpus-types).
+Pass a list in `corpusType` to search both sets in one call.
 
 <AccordionGroup>
 
 <Accordion title="Example: find a treaty article by what it says">
-
-Find an article of a treaty by what it says:
 
 ```json
 { "query": "service of judicial documents by postal channels", "corpusType": "US_TREATY", "source": "us_treaty" }
@@ -77,19 +76,7 @@ Find an article of a treaty by what it says:
 
 </Accordion>
 
-<Accordion title="Example: find a withholding rule in an income tax treaty">
-
-Find a withholding rule in the text of an IRS income tax treaty or protocol, leaving out the Technical Explanations:
-
-```json
-{ "query": "dividends withholding rate limitation on benefits", "corpusType": "US_TAX_TREATY", "source": "us_tax_treaty" }
-```
-
-</Accordion>
-
 <Accordion title="Example: read the Treasury explanation of a treaty">
-
-Read the Treasury's explanation of a treaty instead of the treaty itself:
 
 ```json
 { "query": "Technical Explanation permanent establishment", "corpusType": "US_TAX_TREATY", "source": "us_tax_treaty_technical_explanation" }
@@ -99,8 +86,6 @@ Read the Treasury's explanation of a treaty instead of the treaty itself:
 
 <Accordion title="Example: find Senate reservations and understandings">
 
-Find the reservations and understandings the Senate attached to its consent:
-
 ```json
 { "query": "understanding declaration extradition", "corpusType": "US_TREATY", "source": "senate_treaty_resolution" }
 ```
@@ -108,8 +93,6 @@ Find the reservations and understandings the Senate attached to its consent:
 </Accordion>
 
 <Accordion title="Example: search both sets in one call">
-
-Search both tokens in one call:
 
 ```json
 { "query": "double taxation relief", "corpusType": ["US_TAX_TREATY", "US_TREATY"] }
@@ -121,26 +104,23 @@ Search both tokens in one call:
 
 ### Citations
 
-A treaty citation is always recognized as a treaty.
-It is never read as a U.S. Code section or a Public Law.
-The full list of accepted forms is in [Treaty citations](/api-guide/concepts/citation-formats#treaty-citations).
+Accepted forms are listed in [Treaty citations](/api-guide/concepts/citation-formats#treaty-citations).
+A citation shared by two instruments is refused.
 
-| Citation | Result |
+<Accordion title="How treaty citations resolve">
+
+| You cite | You get |
 |---|---|
-| U.S.T., such as `20 U.S.T. 361` | Resolves to the instrument that begins at that page, or the one instrument whose pages span it: its opening section, with every article listed in `container.children` |
-| Statutes at Large pages in volumes 1 to 64, such as `49 Stat. 3000`, and the lettered treaty pages of volumes 61 and 64, such as `64 Stat. B-81` | Resolves to the treaty or the session law printed at that page. A page where an act begins and the act before it may end is refused when we cannot name both |
-| Bevans, such as `1 Bevans 631` | Resolves to the instrument, from its Statutes at Large printing where both exist |
-| T.I.A.S. from 1984 on, such as `T.I.A.S. No. 95-1121` or `T.I.A.S. No. 24-815.1` | Resolves to the instrument with that number. An older number, such as `T.I.A.S. No. 6638`, resolves through its U.S.T. printing |
-| A totalization agreement, such as `Social security totalization agreement, Norway, agreement, art. 2` | Resolves to that article. The agreement cite alone resolves to the instrument. A supplementary agreement or protocol is cited by its own kind, such as `Social security totalization agreement, Austria, supplementary agreement` |
-| An IRS tax treaty document by its own citation, such as `U.S.-Canada Income Tax Treaty (1980)` or `U.S.-Spain Tax Treaty Technical Explanation (2014)` | Resolves to that document. A convention cited without a year, such as `U.S.-U.K. Income Tax Convention`, resolves only when we hold one convention for that country |
-| Any of the above with an article, such as `Hague Service Convention art. 10, Nov. 15, 1965, 20 U.S.T. 361` | Resolves to that article. An article the instrument does not print is refused, never answered with another |
-| A U.S.T. or Statutes at Large cite with a pin page, such as `20 U.S.T. 361, 365` | `pagePinpoint` reports the page. When exactly one article is printed on that page, the answer is that article. When several articles begin on that page, the answer is the instrument and `pagePinpoint.sections` lists them. A page outside the instrument is reported, never guessed |
-| Senate Treaty Document, such as `S. Treaty Doc. No. 98-9` | Resolves to the Senate record for that treaty: the Treaty Document text when the treaty went to the Senate from 1995 on, otherwise the ratification record |
-| T.S. and E.A.S. numbers, such as `T.S. No. 993` or `E.A.S. No. 12` | Resolves to the instrument through its Statutes at Large printing: `T.S. No. 993` is the Charter of the United Nations at `59 Stat. 1031`. A number whose Statutes at Large printing we do not hold is `not_held` |
-| U.N.T.S. and L.N.T.S., such as `658 U.N.T.S. 163`, and Senate Executive Reports, such as `S. Exec. Rep. No. 102-23` | `resolved: false`, `missReason: "not_held"`, with a `missReasonHint` |
+| The instrument, such as `20 U.S.T. 361` | Its opening section, with every article in `container.children` |
+| An article, such as `art. 10` of that cite | That article. An article the instrument does not print is refused |
+| A pin page, such as `20 U.S.T. 361, 365` | The article on that page, or the instrument with `pagePinpoint.sections` if several begin there. A page outside the instrument is reported |
+| A Statutes at Large page, including lettered pages such as `64 Stat. B-81` | The treaty or session law printed there. A page shared by two acts is refused if both cannot be named |
+| Bevans, T.S., E.A.S. or an older T.I.A.S. number | The instrument through its Statutes at Large or U.S.T. printing |
+| A totalization agreement | The instrument, or the article you name. A supplementary agreement or protocol is cited by its own kind |
+| An IRS tax treaty document | That document. Without a year, it resolves only if one convention exists for that country |
+| A Senate Treaty Document number | The transmittal text from 1995 on, otherwise the ratification record |
 
-The `missReasonHint` lists the treaty material we hold.
-A citation that two instruments share is refused, never answered with one of them.
+</Accordion>
 
 ## Related
 
@@ -152,7 +132,7 @@ A citation that two instruments share is refused, never answered with one of the
     Every accepted treaty citation form.
   </Card>
   <Card title="Coverage" href="/api-guide/coverage">
-    All the kinds of law Vaquill holds.
+    All the kinds of law Vaquill AI holds.
   </Card>
   <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
     Every `corpusType` token.

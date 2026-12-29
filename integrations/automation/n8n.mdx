@@ -1,261 +1,111 @@
 ---
 title: "n8n and Make.com"
 sidebarTitle: "n8n / Make.com"
-description: "Pre-built n8n and Make.com templates that read statute queries from a Google Sheet and write matching sections back."
+description: "Ready-made n8n and Make.com templates that take questions from a Google Sheet and write back matching statute sections."
 keywords: ["n8n legal research", "make.com legal automation", "google sheets legal AI", "batch statute search", "n8n vaquill", "legal automation workflow", "statute lookup pipeline"]
 ---
 
-These templates run batch statute lookups from a Google Sheet. One is for [n8n](https://n8n.io) (open source, self-hostable) and one is for [Make.com](https://make.com) (cloud, no-code).
+Put a list of questions in a Google Sheet and get matching US statute sections written back.
+Ready-made templates exist for [n8n](https://n8n.io) and [Make.com](https://make.com).
 
-The flow reads each new query from a Google Sheet, searches Vaquill statutes and writes the matching sections back to the sheet.
+The files, `n8n-workflow.json` and `make-blueprint.json`, are on [GitHub](https://github.com/Vaquill-AI/integrations/tree/main/n8n).
+Both call the [statute search endpoint](/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions) (`POST /us/statutes/search`).
 
-Source: [github.com/Vaquill-AI/integrations/n8n](https://github.com/Vaquill-AI/integrations/tree/main/n8n).
+## Set it up
 
-## What you get
+You need a Google account, n8n or Make.com, and a Vaquill AI API key (`vq_key_...`, see [Authentication](/api-guide/authentication)).
 
-- `n8n-workflow.json`: import into any n8n instance
-- `make-blueprint.json`: import into any Make.com scenario
-- A trigger on new rows in a Google Sheet, with matching sections written back
-- Retry on 429 and 5xx, and a stop on 402 (insufficient credits). See [Errors](/errors/codes)
-- Per-query scoping by corpus or state through the request body
-- Paging for broad queries
-
-Typical uses are batch statute search, due-diligence checklists, client-intake triage and scheduled monitoring.
-
-## Prerequisites
-
-1. A Vaquill AI account. Sign up at [app.vaquill.ai](https://app.vaquill.ai).
-2. A Vaquill API key (`vq_key_...`). Generate one in Settings > API Keys. See [Authentication](/api-guide/authentication).
-3. A Google account, for Google Sheets access.
-4. An n8n instance (cloud or self-hosted) or a Make.com account.
-
-## Google Sheet setup
-
-Create a Google Sheet with the headers `query`, `results`, `citations`, `jurisdiction` and `status` in columns A to E of row 1.
-Put your queries in column A. Leave B to E empty. The automation fills them in.
-
-Example rows:
-
-| query | results | citations | jurisdiction | status |
-|---|---|---|---|---|
-| civil action for deprivation of rights | *(filled by Vaquill AI)* | | | |
-| motion to dismiss for failure to state a claim | *(filled by Vaquill AI)* | | | |
-| overtime exemption for executive employees | *(filled by Vaquill AI)* | | | |
-
-## Vaquill API reference
-
-The templates call the statutes search endpoint. Developers can check the request and response here.
-
-<Accordion title="Request, fields and example response">
-  ```
-  POST https://api.vaquill.ai/api/v1/us/statutes/search
-  Authorization: Bearer vq_key_...
-  Content-Type: application/json
-  ```
-
-  Request body:
-
-  ```json
-  {
-    "query": "civil action for deprivation of rights",
-    "corpusType": "USC",
-    "limit": 10
-  }
-  ```
-
-  | Parameter | Meaning |
-  |---|---|
-  | `query` | String. The statute search query |
-  | `corpusType` | String or array. Which corpus to search, for example `"USC"` or `"CFR"`. Omit it to search every corpus |
-  | `state` | String or array. A state code such as `"ca"` or `"ny"` to restrict the search to that state |
-  | `limit` | Integer. Maximum sections to return (page through larger result sets) |
-
-  The endpoint rejects unknown fields such as `jurisdiction`.
-
-  A trimmed successful response (200):
-
-  ```json
-  {
-    "data": {
-      "results": [
-        {
-          "actId": "USC_T42_C21_S1983",
-          "citation": "42 U.S.C. 1983",
-          "title": "Civil action for deprivation of rights"
-        }
-      ],
-      "count": 1
-    },
-    "meta": {
-      "creditsConsumed": 2
-    }
-  }
-  ```
-
-  Each result has more fields than shown. See the [Statutes Search API reference](/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions) for the full response and filters, and [Errors](/errors/codes) for status codes.
-</Accordion>
-
-## Quickstart
+Create a sheet with the headers `query`, `results`, `citations`, `jurisdiction` and `status` in columns A to E.
+Put your questions in column A and leave the rest empty.
 
 <Tabs>
 <Tab title="n8n">
 
 <Steps>
   <Step title="Import the workflow">
-    1. Open your n8n instance (cloud or self-hosted)
-    2. Go to **Workflows > Add Workflow**
-    3. Click the three-dot menu (top right) > **Import from File**
-    4. Upload `n8n-workflow.json` from the repo
+    Import `n8n-workflow.json` from a file.
   </Step>
-  <Step title="Add the Google Sheets credential">
-    1. Click the **New Query Added** node
-    2. Under **Credential to connect with**, click **Create New Credential**
-    3. Select **Google Sheets OAuth2 API**
-    4. Complete the OAuth flow and save
+  <Step title="Add two credentials">
+    On the **New Query Added** node, add a **Google Sheets OAuth2 API** credential.
+
+    On the **Vaquill AI Statutes Search** node, add a **Header Auth** credential.
+    Set the name to `Authorization` and the value to `Bearer vq_key_...`.
   </Step>
-  <Step title="Add the Vaquill API key credential">
-    1. Click the **Vaquill Statutes Search** node
-    2. Under **Credential to connect with**, click **Create New Credential**
-    3. Select **Header Auth**
-    4. Set:
-       - **Name**: `Authorization`
-       - **Value**: `Bearer vq_key_...`
-    5. Save
-  </Step>
-  <Step title="Point at your sheet">
-    On the **New Query Added**, **Write Answer to Sheet**, and **Write Error to Sheet** nodes, select your spreadsheet and sheet (for example `Sheet1`).
+  <Step title="Select your sheet">
+    Pick it on the **New Query Added**, **Write Answer to Sheet** and **Write Error to Sheet** nodes.
   </Step>
   <Step title="Test and activate">
-    1. Add a test query to column A of your sheet
-    2. Click **Test Workflow**
-    3. Verify the matching sections appear in column B
-    4. Toggle the workflow to **Active** for automatic processing
+    Add a question, click **Test Workflow**, then switch the workflow to **Active**.
   </Step>
 </Steps>
 
-**Workflow shape**
-
-A new row passes through a filter, the search call and a field extractor, and the results are written back. On an error, the workflow stops on 402 and writes an error to the sheet for anything else.
-
-| Node | What it does |
-|---|---|
-| **New Query Added** | Triggers on new rows in the Google Sheet |
-| **Filter Unanswered** | Skips rows that already have an answer |
-| **Vaquill Statutes Search** | Calls `/statutes/search`; retries automatically on 429 / 5xx |
-| **Extract Response Fields** | Pulls `results`, `citation`, `code` from the JSON response |
-| **Write Answer to Sheet** | Updates the original row with results |
-| **Insufficient Credits?** | On 402, stops the workflow; on other errors, marks the row as `error` |
+The workflow retries 429 and 5xx errors, and stops on 402 (out of credits).
+Other errors are marked `error` on the row.
 
 </Tab>
-
 <Tab title="Make.com">
 
 <Steps>
   <Step title="Import the blueprint">
-    1. Log in to [make.com](https://www.make.com)
-    2. Click **Create a new scenario**
-    3. Click the three-dot menu > **Import Blueprint**
-    4. Upload `make-blueprint.json`
-    5. Click **Save**
+    Create a scenario, choose **Import Blueprint** and upload `make-blueprint.json`.
   </Step>
-  <Step title="Connect Google Sheets">
-    1. Click the first module (**Read Questions**)
-    2. Click **Add** next to **Connection**
-    3. Sign in with Google and grant permissions
-    4. Select your spreadsheet and sheet, and set **Table Contains Headers** to **Yes**
+  <Step title="Connect your sheet">
+    On **Read Questions**, connect Google, select your sheet and set **Table Contains Headers** to **Yes**.
+    Select the same sheet on **Write Results Back**.
   </Step>
-  <Step title="Add your Vaquill API key">
-    1. Click the second module (**Call Vaquill statutes search API**)
-    2. Find the **Authorization** header
-    3. Replace `YOUR_VAQUILL_API_KEY` with your actual key:
-
-       ```
-       Bearer vq_key_...
-       ```
-  </Step>
-  <Step title="Wire the writer">
-    1. Click the third module (**Write Results Back**)
-    2. Verify the Google Sheets connection and select the same spreadsheet / sheet
-    3. The response mapping is pre-configured:
-       - Column B (results): joined section titles
-       - Column C (citations): joined citations
-       - Column D (jurisdiction): `{{2.data.jurisdiction}}`
-       - Column E (status): `processed`
+  <Step title="Add your API key">
+    On the search module, put your key in place of `YOUR_VAQUILL_API_KEY`, so the **Authorization** header reads `Bearer vq_key_...`.
   </Step>
   <Step title="Test and schedule">
-    1. Click **Run once** to test
-    2. Check the sheet for results
-    3. Click **Schedule** to enable automatic runs (e.g. every 15 minutes)
+    Click **Run once**, check the sheet, then click **Schedule**.
   </Step>
 </Steps>
+
+Each search uses about 3 Make.com operations.
 
 </Tab>
 </Tabs>
 
-## Configuration
+## Change what it searches
 
-### Scope by jurisdiction
+Edit the request body in the template.
+The endpoint rejects fields it does not know, such as `jurisdiction`.
 
-Set `corpusType` to `"USC"` or `"CFR"` for federal sources. Set `state` (for example `"ca"`, `"ny"`, `"tx"`) to restrict the search to one state. See [API coverage](/api-guide/coverage) for what is held.
+| Parameter | Meaning |
+|---|---|
+| `corpusType` | The [type of law](/api-guide/concepts/corpus-types) to search, such as `USC` or `CFR`. Omit it to search all |
+| `state` | A state code, such as `ca` or `ny` |
+| `limit` | Sections per page, up to 50 |
+| `offset` | Results to skip, for [later pages](/api-guide/pagination) |
 
-### Page through large result sets
-
-For broad queries, raise the `limit` field and increase `offset` in steps of `limit` to fetch later pages. See [Pagination](/api-guide/pagination).
-
-<Accordion title="Example: second page of 25 results">
+<Accordion title="Example: second page of 25 Texas results">
   ```json
   {
     "query": "overtime exemption for executive employees",
-    "corpusType": "USC",
+    "state": "tx",
     "limit": 25,
     "offset": 25
   }
   ```
 </Accordion>
 
-### Rate-limit handling
-
-- n8n: the template retries on 429 and 5xx, up to 2 times at 5-second intervals.
-- Make.com: for large batches, add a **Sleep** module (for example 2 seconds) between iterations, or enable the error handler with retry.
-
-### Extending the workflow
-
-Both templates can feed other nodes, such as Slack, email, Airtable or a webhook to your app.
-
-## Deployment
-
-| Option | Best for |
-|---|---|
-| n8n self-hosted (Docker) | Full data control and unlimited runs. Free, but you run the servers. |
-| n8n Cloud | A managed UI with no servers. |
-| Make.com | Cloud only. Counts each HTTP call and each sheet row read or written, so one search uses about 3 operations. |
-
-The same `n8n-workflow.json` imports into both n8n options.
-
 ## Troubleshooting
 
-| Problem | Cause | Fix |
-|---|---|---|
-| 401 Unauthorized | Invalid or missing API key | Verify the key starts with `vq_key_` and the `Bearer ` prefix is included |
-| 402 Payment Required | No credits remaining | Top up at [app.vaquill.ai/settings/billing](https://app.vaquill.ai/settings/billing) |
-| 429 Too Many Requests | Rate limit hit | Add delays between requests |
-| Empty results | Query too vague or out of scope | Rephrase; check that `corpusType` and `state` are set correctly |
-| Google Sheets auth error | OAuth token expired | Re-authenticate the Google Sheets connection |
-| Workflow not triggering | Trigger not activated | In n8n, toggle the workflow to **Active**; in Make.com, click **Schedule** |
+| Problem | Fix |
+|---|---|
+| 401 | Check the key and the `Bearer ` prefix |
+| 402 | Top up at [app.vaquill.ai/settings/billing](https://app.vaquill.ai/settings/billing) |
+| 429 | Slow the run down. In Make.com, add a **Sleep** module between rows |
+| No results | Rephrase the question, and check `corpusType` and `state` against [coverage](/api-guide/coverage) |
+| Nothing runs | Switch the n8n workflow to **Active**, or click **Schedule** in Make.com |
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Statutes Search API" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
-    The endpoint these templates call.
+  <Card title="Statute search API" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
+    Every field and filter
   </Card>
-  <Card title="Authentication" href="/api-guide/authentication">
-    Generate and rotate API keys.
-  </Card>
-  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
-    Use the same data from an AI assistant instead.
-  </Card>
-  <Card title="GitHub" href="https://github.com/Vaquill-AI/integrations/tree/main/n8n">
-    Template JSON files and issue tracker.
+  <Card title="Vaquill AI MCP" href="/integrations/mcp/vaquill">
+    Use the same data from an AI assistant
   </Card>
 </CardGroup>

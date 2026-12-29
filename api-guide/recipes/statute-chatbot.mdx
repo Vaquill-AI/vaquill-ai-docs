@@ -6,73 +6,16 @@ description: "A minimal question-and-answer loop that searches US statutes, pull
 
 ## What you will build
 
-You will build a chatbot that answers "what does the law say" questions from statute text, with a link to the official source. A client-facing team can drop it into Slack, a web widget or a terminal.
+A chatbot that answers "what does the law say" from statute text, with a link to the official source.
+It runs in a terminal, and you can plug it into Slack, Discord or a web widget.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- Python 3 with `requests`.
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)), Python 3 with `requests`, and your own LLM.
 
-Each user message runs one search, gets the best section's text, and returns an answer with a link to the official source. It works in Slack, Discord, a web widget or a terminal.
+## The chatbot
 
-**Endpoints:** `POST /us/statutes/search`, `GET /us/statutes/section/{actId}/body`.
-
-[Ground an LLM answer in statutes](/api-guide/recipes/rag-grounding) covers multi-source answers and prompt design.
-To answer in one call, pass `"includeBody": true` with `"limit": 1`. The price is the same.
-Keep the two-call version below if you rank three candidates and ground on one.
-
-## The loop
-
-<Steps>
-  <Step title="Search on the user's message">
-    Send the message to `POST /us/statutes/search`.
-    Scope with [`corpusType`](/api-guide/concepts/corpus-types) and `state` if your bot already knows the jurisdiction.
-  </Step>
-  <Step title="Pull the best section's text">
-    Take the top result and fetch its full text with `GET /us/statutes/section/{actId}/body`.
-  </Step>
-  <Step title="Reply, grounded and cited">
-    Give an LLM the section text and citation. Have it answer only from that text.
-    Add the official source link.
-  </Step>
-</Steps>
-
-<Accordion title="The search call on its own (cURL and JavaScript)">
-The Python version is `find_section()` in the function below.
-
-<CodeGroup>
-
-```bash cURL
-curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
-  -H "Authorization: Bearer $VAQUILL_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"query": "how much notice before a rent increase", "corpusType": "STATE", "state": "ca", "limit": 3}'
-```
-
-```javascript JavaScript
-const BASE = "https://api.vaquill.ai/api/v1/us";
-
-const resp = await fetch(`${BASE}/statutes/search`, {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${process.env.VAQUILL_API_KEY}`,
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify({
-    query: "how much notice before a rent increase",
-    corpusType: "STATE",
-    state: "ca",
-    limit: 3,
-  }),
-});
-if (!resp.ok) throw new Error(`search failed: ${resp.status}`);
-const { results } = await resp.json();
-```
-
-</CodeGroup>
-</Accordion>
-
-## The full chatbot in one function
+Each message runs `POST /us/statutes/search`, fetches the top section with `GET /us/statutes/section/{actId}/body`, and asks your LLM to answer only from that text.
 
 ```python Python
 import os
@@ -109,7 +52,7 @@ def answer(message, state=None):
         return "I found a matching section but its text is not available right now."
 
     citation = hit.get("citation") or hit["actId"]
-    # sourceUrl is the official link; the fallback order is under Next steps.
+    # sourceUrl is the official link.
     source_url = hit.get("sourceUrl")
 
     prompt = (
@@ -133,34 +76,23 @@ if __name__ == "__main__":
         print("Bot:", answer(message, state="ca"))
 ```
 
-To use the loop in Slack or Discord, call `answer()` from your message handler and post the result.
+## Adapt it
 
-## Tips
-
-<AccordionGroup>
-  <Accordion title="Set the jurisdiction once">
-    If your bot serves one state, pass `state` on every search.
-    If users can switch states, pass the two-letter state code from the conversation.
-    Omit `corpusType` and `state` to search all US law.
-  </Accordion>
-  <Accordion title="Handle the empty case">
-    When search returns nothing or the body is unavailable, say so, as `answer()` does above.
-  </Accordion>
-</AccordionGroup>
+- To use it in Slack or Discord, call `answer()` from your message handler.
+- To search all US law, drop `corpusType` and `state` (see [corpus types](/api-guide/concepts/corpus-types)).
+- To answer in one call, pass `"includeBody": true` with `"limit": 1`. The price is the same.
+- `source_url` can be empty. Use the [full preference order](/api-guide/concepts/formats#picking-the-best-available-format) as a fallback.
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Pick the best source URL" href="/api-guide/concepts/formats#picking-the-best-available-format">
-    The shared preference order for the official URL
-  </Card>
-  <Card title="Grounding LLMs" href="/api-guide/recipes/rag-grounding">
-    Why grounding on retrieved text matters
+  <Card title="Ground an LLM answer" href="/api-guide/recipes/rag-grounding">
+    Multi-source answers and prompt rules
   </Card>
   <Card title="Resolve a citation" href="/api-guide/recipes/citation-lookup">
     Verify a citation before you answer from it
   </Card>
-  <Card title="Vaquill MCP server" href="/integrations/mcp/vaquill">
+  <Card title="Vaquill AI MCP server" href="/integrations/mcp/vaquill">
     Use the same search as tools for an AI agent
   </Card>
 </CardGroup>

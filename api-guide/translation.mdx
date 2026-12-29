@@ -3,174 +3,53 @@ title: "Legal translation"
 description: "Translate legal text and documents between English and the 22 Eighth Schedule languages of India. Billed in pages."
 ---
 
-<Note>
-  This page is about **India** translation: English and the 22 languages of the Eighth Schedule to the Constitution of India.
-  It is a separate service from the US legal data endpoints, with its own page balance.
-</Note>
-
-Legal translation turns text or whole documents into another Indian language, or into English.
-It keeps statutory phrasing, citations and numbering, and can format the result to the style of an Indian court.
+Translate legal text or whole documents between English and the 22 Eighth Schedule languages of India.
+It keeps statutory phrasing, citations and numbering, and can format a document for an Indian court.
 You pay in pages, from a balance that is separate from [API credits](/api-guide/authentication).
-
-The base URL is `https://api.vaquill.ai/api/v1`, and every example uses `Authorization: Bearer vq_key_...`.
 
 ## What you can do
 
-- Translate a block of text and get the answer in the same response.
-- Upload a file (PDF, Word, text or image) and translate the whole document as a background job.
-- Choose a court style, such as Supreme Court or Delhi High Court, for the translated document.
+- Translate a block of text and get the answer at once.
+- Upload a PDF, Word, text or image file and translate the whole document.
+- Choose a court style, such as Supreme Court or Delhi High Court.
 - Check your page balance and see the page packs on sale.
 
 | Endpoint | What it does | Cost |
 | --- | --- | --- |
-| `GET /in/translation/languages` | Lists every language you can translate from and to | Free |
-| `GET /in/translation/balance` | Reports your translation and OCR page balances | Free |
-| `GET /in/translation/packs` | Lists the page packs on sale and their INR prices | Free |
-| `POST /in/translation/translations` | Translates a block of text and returns it in the same response | Pages |
-| `POST /in/translation/files` | Uploads a source file and returns a `fileId` | Free |
-| `POST /in/translation/documents` | Starts translating an uploaded file as an asynchronous job | Pages, on completion |
-| `GET /in/translation/documents/{id}` | Reports the status of a document job | Free |
+| `GET /in/translation/languages` | Lists the languages | Free |
+| `GET /in/translation/balance` | Reports your page balance | Free |
+| `GET /in/translation/packs` | Lists the page packs and their INR prices | Free |
+| `POST /in/translation/translations` | Translates a block of text | Pages |
+| `POST /in/translation/files` | Uploads a file and returns a `fileId` | Free |
+| `POST /in/translation/documents` | Starts a document translation job | Pages, on completion |
+| `GET /in/translation/documents/{id}` | Reports the job's status | Free |
 | `GET /in/translation/documents/{id}/content` | Downloads the translated document | Free |
-
-The translation routes are not in the credit pricing matrix as dollar prices: see [Pages and pricing](#pages-and-pricing). Full schemas are in the India API reference tab.
 
 ## Pages and pricing
 
-Translation is billed in pages, not characters or tokens.
-For text, one page is 2,000 characters, and a request is charged `ceil(characters / 2000)` pages.
-For documents, one page of the document is one page.
-Any non-empty text costs at least 1 page. Empty or whitespace-only text is a `422` and costs nothing.
+- For text, one page is 2,000 characters, rounded up. The minimum is 1 page.
+- For documents, one page of the document is one page. Reading a scan is included.
+- Your monthly free page allowance works on API calls and is spent first.
+- Keys in an organization share one pooled balance.
 
-| Characters of text | Pages |
-| --- | --- |
-| 1 to 2,000 | 1 |
-| 2,001 to 4,000 | 2 |
-| 50,000 | 25 |
-
-Translation costs Rs 20 per page plus 18% GST, sold as Starter (30 pages, Rs 600) and Standard (100 pages, Rs 2,000).
-For bulk or negotiated rates, email support@vaquill.ai.
-Translation pages are sold in INR only. They are not bought with API credits and have no USD price.
-The pricing matrix at `GET /api/v1/in/api-credits/pricing` lists translation routes with `unit: "page"` and a `usdCost` of `0`, which means not priced in dollars. Its `credits` figure counts pages.
-
-Your monthly free page allowance applies to API calls, and a charge spends free pages before paid ones.
-The balance has two pools: `translation` pays for translating text and documents, and `ocr` pays for standalone text extraction, which this API does not expose.
-Scanned documents spend translation pages only, and reading the scan is included.
-If your key belongs to an organization, the balance is the organization's pooled balance.
-`GET /in/credits/balance` reports credits, and `GET /in/translation/balance` reports pages.
+You buy pages in packs.
+For bulk rates, email support@vaquill.ai.
 
 ## For developers
 
-### Authentication and scopes
+The base URL is `https://api.vaquill.ai/api/v1`, with `Authorization: Bearer vq_key_...`.
+The India API reference tab lists every parameter and field ([OpenAPI document](https://api.vaquill.ai/in/openapi.json)).
 
-| Scope | Grants |
-| --- | --- |
-| `translate:read` | The language list, the packs, the page balance, and the status and content of a document job |
-| `translate:write` | Translating text, uploading a file and starting a document job. Implies `translate:read` |
+A key without the right scope gets a `403` that names it.
 
-A key without the scope receives a `403` that names the missing scope.
-A wildcard `*` key and a legacy `research:read` key both hold both scopes, so grant a key only the scopes it needs by name to limit it.
-
-### Examples
-
-<AccordionGroup>
-<Accordion title="Example: list the page packs">
-
-```bash
-curl https://api.vaquill.ai/api/v1/in/translation/packs \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-```json
-{
-  "packs": [
-    {
-      "packId": "pack_100",
-      "type": "translation",
-      "pages": 100,
-      "priceInr": 236000,
-      "baseInr": 200000,
-      "gstInr": 36000,
-      "pricePerPageInr": 23.6
-    }
-  ],
-  "currency": "INR",
-  "gstRate": 18
-}
-```
-
-The live response holds every pack on sale.
-`priceInr`, `baseInr` and `gstInr` are in paise (1/100 of a rupee). `priceInr` is GST-inclusive and is what you pay.
-`pricePerPageInr` is in rupees and is a display figure. The route is free and needs `translate:read`.
-
-</Accordion>
-<Accordion title="Example: list the languages">
-
-```bash
-curl https://api.vaquill.ai/api/v1/in/translation/languages \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-```json
-{
-  "languages": [
-    { "code": "auto", "name": "Auto-detect", "nativeName": "Auto-detect", "direction": "ltr", "source": true, "target": false },
-    { "code": "en", "name": "English", "nativeName": "English", "direction": "ltr", "source": true, "target": true },
-    { "code": "hi", "name": "Hindi", "nativeName": "हिन्दी", "direction": "ltr", "source": true, "target": true },
-    { "code": "ur", "name": "Urdu", "nativeName": "اردو", "direction": "rtl", "source": true, "target": true }
-  ],
-  "count": 24
-}
-```
-
-The live response holds all 24 entries: `auto`, English and the 22 scheduled languages.
-`auto` is a source only, and sending it as the target is a `422`.
-`direction` is `rtl` for Urdu, Sindhi and Kashmiri, so use it when you display output.
-An unsupported code is a `422` before any page is charged. Regional tags narrow to the language, so `hi-IN` is read as `hi`.
-
-</Accordion>
-<Accordion title="Example: check your balance">
-
-```bash
-curl https://api.vaquill.ai/api/v1/in/translation/balance \
-  -H "Authorization: Bearer vq_key_..."
-```
-
-```json
-{
-  "translation": {
-    "pagesRemaining": 1490,
-    "free": 10,
-    "paid": 1480,
-    "totalPurchased": 2000,
-    "totalConsumed": 520
-  },
-  "ocr": {
-    "pagesRemaining": 320,
-    "free": 10,
-    "paid": 310,
-    "totalPurchased": 500,
-    "totalConsumed": 190
-  },
-  "pagesArePhysical": true,
-  "asOf": "2026-11-01T12:34:56Z"
-}
-```
-
-Budget from `pagesRemaining`, which is `free` plus `paid`.
-The route is free and still answers when the balance is zero.
-
-</Accordion>
-</AccordionGroup>
+- `translate:read`: languages, packs, balance, job status and downloads.
+- `translate:write`: translating, uploading and starting jobs. It includes `translate:read`.
 
 ### Translate text
 
-`POST /translations` needs `translate:write`. The text is 1 to 50,000 characters, and longer text is a `422`: send it through the document routes.
-
-| Parameter | Required | Meaning |
-| --- | --- | --- |
-| `text` | Yes | The text to translate |
-| `targetLanguage` | Yes | A code from the language list with `target: true` |
-| `sourceLanguage` | No | The language of `text`, or `auto` (the default) to detect it |
+Send `text` (up to 50,000 characters) and `targetLanguage`.
+`sourceLanguage` defaults to `auto`.
+Longer text goes through the document routes.
 
 <Accordion title="Example: translate a sentence into Hindi">
 
@@ -194,66 +73,31 @@ curl -X POST https://api.vaquill.ai/api/v1/in/translation/translations \
 
 </Accordion>
 
-`POST /translations` accepts an `Idempotency-Key` header (see [Errors and retries](/errors/codes)): 16 to 255 visible ASCII characters, and a UUIDv4 works.
-Send a fresh value for each logical request and reuse it on a retry. A retry with the same key returns the original response for 24 hours and does not charge again.
-If a charged text translation fails or comes back empty, the pages are refunded.
-The document routes do not take the header, because starting a job does not charge.
+- Reuse the same `Idempotency-Key` on a retry. You get the first response for 24 hours, with no second charge ([Errors and retries](/errors/codes)).
+- A translation that fails or comes back empty is refunded.
+- An unsupported language is a `422` and costs nothing.
 
 ### Translate a document
 
-A document translation has three steps: upload the file, start the job, then poll and download.
+1. **Upload** with `POST /files` (form field `file`, free). The `fileId` lasts 24 hours and works for several languages.
+2. **Start** with `POST /documents`, sending `fileId` and `targetLanguage`. It answers `202` with a `documentId`.
+3. **Poll** `GET /documents/{id}` every 2 to 5 seconds until `status` is `completed` or `failed`.
+4. **Download** from `GET /documents/{id}/content`, free and repeatable.
 
-**Upload.** `POST /files` needs `translate:write`, is free, and takes a multipart form with one `file` field. It returns a `fileId`.
+Files can be `pdf`, `docx`, `txt` or an image (`jpg`, `png`, `tiff`, `webp`, `bmp`), up to 150 MB.
 
-- **Types:** `pdf`, `docx`, `txt`, `jpg`, `jpeg`, `png`, `tif`, `tiff`, `webp` and `bmp`. Any other type is a `400`.
-- **Size:** at most 150 MB, and not empty. Otherwise a `400`.
-- **Lifetime:** a `fileId` is valid for 24 hours. Start more than one job with the same `fileId` to translate one file into several languages.
-- **`pageCount`:** the physical page count for `pdf` and `docx`, which is what you are charged. It is `null` for images and plain text, whose count is known when the job runs.
+Optional job settings:
 
-A `fileId` from another account is a `404`.
+- `outputFormat`: `pdf` (default), `docx` or `text`. A `pdf` job may also offer a Word copy (`?format=docx`).
+- `courtStyle`: a court's paper, font and spacing, such as `supreme`, `delhi` or `bombay`. The court font applies to English output only.
+- `handwritten`: set `true` for scanned or handwritten documents.
 
-**Start the job.** `POST /documents` needs `translate:write` and answers `202 Accepted` with a `documentId` and a `Location` header.
+How a job is charged:
 
-| Parameter | Required | Meaning |
-| --- | --- | --- |
-| `fileId` | Yes | The `fileId` from the upload |
-| `targetLanguage` | Yes | A code from the language list with `target: true` |
-| `sourceLanguage` | No | The language of the document, or `auto` (the default) |
-| `outputFormat` | No | `pdf` (the default), `docx` or `text` |
-| `courtStyle` | No | An Indian court formatting profile. Omit it for the compact reader-friendly layout |
-| `handwritten` | No | `true` for a scanned or handwritten document. Page billing does not change. Default `false` |
-| `engine` | No | `gpt54` (the default and recommended), `gpt54mini` for simple text, or `sarvam` for Indic languages. Billing does not change with the engine |
-
-`courtStyle` is one of `supreme`, `delhi`, `bombay`, `calcutta_original`, `calcutta_appellate`, `madras`, `karnataka`, `allahabad`, `kerala` and `punjab_haryana`.
-It renders the output to that court's paper, font, margins and line spacing.
-The font applies when `targetLanguage` is English. An Indic target is always set in Noto Sans.
-
-Submitting costs nothing. The job spends one translation page per physical page when it completes, and a failed job spends nothing.
-Submitting the same `fileId`, languages and output format while the first job is still running returns that job, still with `202`. Once it has finished, the same request starts a new job.
-
-An unsupported language, an unknown `outputFormat`, `courtStyle` or `engine`, and a `sourceFileUrl` field are each a `422`.
-An unknown, expired or foreign `fileId` is a `404`.
-For `pdf` and `docx`, an insufficient balance is a `402`.
-For images and plain text, the check only confirms you hold at least one page, and a job that needs more ends `failed` with `INSUFFICIENT_TRANSLATION_PAGES`.
-
-**Poll and download.** Poll `GET /documents/{id}` every 2 to 5 seconds until `status` is `completed` or `failed`. It needs `translate:read` and is free.
-
-| `status` | Meaning |
-| --- | --- |
-| `pending` | Queued, not started |
-| `processing` | Being translated. `progress` runs from 0 to 100 |
-| `completed` | Done. Download it from `/content`. `pagesCharged` is set |
-| `failed` | Not translated and not charged. See `error.code` |
-
-`pagesCharged` is `null` until the job completes.
-`error.code` is `INSUFFICIENT_TRANSLATION_PAGES` or `TRANSLATION_FAILED`.
-A document id that is not yours, or does not exist, is a `404`.
-
-`GET /documents/{id}/content` streams the translated file. It needs `translate:read`, is free, and downloading again never charges again.
-You get the `outputFormat` you asked for. A `pdf` job also produces a Word copy when one could be generated: add `?format=docx` to download it, or `?format=pdf` for the PDF explicitly.
-Any other `format` is a `422`, and a format that does not exist for the job is a `404`.
-Until the job is `completed` this route is a `404`.
-`ETag` is supported, and `If-None-Match` answers `304`. `Range` is supported for plain, unencrypted files and answers `206`.
+- Pages are charged when the job completes. A failed job costs nothing.
+- Resending the same file, language and format while a job runs returns that job.
+- For PDF and Word, the upload's `pageCount` is what you pay. A balance too low for it gets a `402`.
+- For images and text, a job that needs more pages than you hold ends `failed` with `INSUFFICIENT_TRANSLATION_PAGES`.
 
 <AccordionGroup>
 <Accordion title="Example: upload a file">
@@ -262,16 +106,6 @@ Until the job is `completed` this route is a `404`.
 curl -X POST https://api.vaquill.ai/api/v1/in/translation/files \
   -H "Authorization: Bearer vq_key_..." \
   -F "file=@petition.pdf"
-```
-
-```json
-{
-  "fileId": "3f2c9a52-8d2e-4a43-9e0b-5b6a1c7d9f10",
-  "filename": "petition.pdf",
-  "sizeBytes": 482113,
-  "pageCount": 12,
-  "expiresAt": "2026-11-02T12:34:56Z"
-}
 ```
 
 </Accordion>
@@ -284,35 +118,6 @@ curl -X POST https://api.vaquill.ai/api/v1/in/translation/documents \
   -d '{"fileId": "3f2c9a52-8d2e-4a43-9e0b-5b6a1c7d9f10", "targetLanguage": "hi", "sourceLanguage": "en", "outputFormat": "pdf"}'
 ```
 
-```json
-{
-  "documentId": "9b1d5c0e-7a64-4f0a-8d3b-2c5e6f7a8b90",
-  "status": "pending",
-  "progress": 0,
-  "sourceLanguage": "en",
-  "targetLanguage": "hi",
-  "outputFormat": "pdf",
-  "createdAt": "2026-11-01T12:34:56Z"
-}
-```
-
-</Accordion>
-<Accordion title="Example: a finished job">
-
-```json
-{
-  "documentId": "9b1d5c0e-7a64-4f0a-8d3b-2c5e6f7a8b90",
-  "status": "completed",
-  "progress": 100,
-  "sourceLanguage": "en",
-  "targetLanguage": "hi",
-  "outputFormat": "pdf",
-  "pagesCharged": 12,
-  "createdAt": "2026-11-01T12:34:56Z",
-  "completedAt": "2026-11-01T12:36:10Z"
-}
-```
-
 </Accordion>
 <Accordion title="Example: download the result">
 
@@ -322,40 +127,16 @@ curl -o translated.pdf \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-The response body is the file. There is no URL to follow.
-
 </Accordion>
 </AccordionGroup>
 
 ### Limits and errors
 
-Every translation route is rate limited per key. A request over the limit receives a `429`.
+Each key can make 30 text translations a minute, and 10 uploads or job starts.
+A call over the limit gets a `429`.
 
-| Endpoint | Per minute | Per hour |
-| --- | --- | --- |
-| `GET /in/translation/languages`, `/packs`, `/balance`, and `POST /in/translation/translations` | 30 | 600 |
-| `GET /in/translation/documents/{id}` | 60 | 3,000 |
-| `GET /in/translation/documents/{id}/content` | 20 | 600 |
-| `POST /in/translation/files`, `POST /in/translation/documents` | 10 | 200 |
-
-A request your balance cannot cover returns `402`, and nothing is translated or charged.
-`pagesNeeded` is what the request costs, `pagesAvailable` is what the pool holds, and `shortfall` is how many pages you are short.
-
-<Accordion title="Example: a 402 response">
-
-```json
-{
-  "detail": {
-    "code": "INSUFFICIENT_TRANSLATION_PAGES",
-    "message": "Insufficient translation pages. Need 3, have 1.",
-    "pagesNeeded": 3,
-    "pagesAvailable": 1,
-    "shortfall": 2
-  }
-}
-```
-
-</Accordion>
+A request your balance cannot cover returns `402`, and nothing is charged.
+The body reports `pagesNeeded`, `pagesAvailable` and `shortfall`.
 
 ## Related
 
@@ -364,12 +145,9 @@ A request your balance cannot cover returns `402`, and nothing is translated or 
     Judgments you may want to translate.
   </Card>
   <Card title="India legislation" href="/api-guide/coverage/india">
-    The separate corpus of Indian acts and sections.
+    Indian acts and sections.
   </Card>
   <Card title="India regulatory publications" href="/api-guide/coverage/india-regulatory">
     Circulars and orders from Indian regulators.
-  </Card>
-  <Card title="Authentication" href="/api-guide/authentication">
-    Getting a `vq_key_` credential.
   </Card>
 </CardGroup>

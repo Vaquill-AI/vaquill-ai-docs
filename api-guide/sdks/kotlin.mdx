@@ -1,58 +1,29 @@
 ---
 title: "Kotlin SDK"
-description: "The Vaquill Kotlin client for the US Data API: coroutines, Flow pagination, errors, retries, spend guard and webhooks"
+description: "The Vaquill AI Kotlin client for the US Data API: coroutines, paging, errors, spend limits and webhooks"
 tag: "Preview"
 ---
 
-import RetryRules from '/snippets/retry-rules.mdx';
-import IdempotencyKeys from '/snippets/idempotency-keys.mdx';
-import ChargedCallRule from '/snippets/charged-call-rule.mdx';
-
 {/* Every sample on this page is copied from kotlin/README.md of vaquill-sdks. */}
 
-This page is for developers who want to call Vaquill from Kotlin. At the end you will have made a first call and know how errors, retries, spend limits and paging work.
+Use Vaquill AI from Kotlin to search statutes, check citations, read [session laws](/api-guide/session-laws) and follow changes.
 
-The Kotlin client is built for coroutines.
-Every call is a `suspend` function, every paginated endpoint is a `Flow`, and every model is a `kotlinx.serialization` data class.
-It covers the statutes, [session law](/api-guide/session-laws), watch, board, credit and pricing operations of the US Data API and targets JVM 11 and newer.
-For shared options and the operations without a method yet, see the [SDKs overview](/api-guide/sdks/overview#which-calls-cost-credits).
-
-<Warning>
-  Preview. Not yet published to Maven Central, so build locally and use `publishToMavenLocal` until the first release.
-</Warning>
+<Note>
+  Preview: not yet published to Maven Central, so build it locally.
+</Note>
 
 ## Install
 
-Build it locally from the [`kotlin/` directory](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/kotlin) of the repository.
+You need JVM 11 or later.
+Build from the [`kotlin/` directory](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/kotlin) of the repository.
 
 ```bash
 ./gradlew build
 ./gradlew publishToMavenLocal    # local check, no signing, no network upload
 ```
 
-<Accordion title="After release: Gradle coordinates">
-  The intended dependency does not resolve today.
-
-  ```kotlin
-  dependencies {
-      implementation("ai.vaquill:vaquill-kotlin:0.1.0")
-  }
-  ```
-</Accordion>
-
-Source: [`Vaquill-AI/vaquill-sdks`, `kotlin/`](https://github.com/Vaquill-AI/vaquill-sdks/tree/main/kotlin) on GitHub.
-
-## Authenticate
-
-Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. Keys start with `vq_key_`.
-Set it as an environment variable. The client reads it, and requests go to `https://api.vaquill.ai/api/v1`.
-
-```bash
-export VAQUILL_API_KEY="vq_key_..."
-```
-
-The client also accepts the key as an option in code. See the options below.
-See [Authentication](/api-guide/authentication) for key handling.
+After release, the coordinates will be `ai.vaquill:vaquill-kotlin:0.1.0`.
+The client reads your [API key](/api-guide/authentication) from `VAQUILL_API_KEY`.
 
 ## First call
 
@@ -75,10 +46,47 @@ fun main() = runBlocking {
 }
 ```
 
-Create one client and share it across coroutines. Call `close()` (or use `use {}`) when done.
+Every call is a `suspend` function.
+Share one client across coroutines, and close it (or use `use {}`) when done.
+`maxCredits` caps spend: at the cap, a charged call throws `SpendGuardExceededException` and nothing is sent.
 
-## Errors and retries
+## Page through results
+
+```kotlin
+val p = client.statutes.iterSearch("easement", SearchFilters(state = "ca"), maxPages = 3)
+p.items().collect { println(it.actId) }        // every item
+p.pages().collect { page -> println(page.size) } // or page by page
+println("${p.truncated} ${p.stuck}")
+```
+
+<Warning>
+  Charged endpoints spend [credits](/api-guide/sdks/overview#which-calls-cost-credits) on every page.
+  Set `maxPages` or `maxItems` unless you mean to read everything.
+</Warning>
+
+`truncated` is true when a limit cut the result short.
+
+## Errors
+
+```kotlin
+try {
+    client.statutes.getSection("TX-PEN-22.01")
+} catch (e: NotFoundException) {
+    println("missing (request ${e.requestId})")
+} catch (e: RateLimitException) {
+    println("retry in ${e.retryAfterSeconds}")
+} catch (e: ApiStatusException) {
+    println("${e.status} ${e.code}: ${e.message}")
+}
+```
+
 Everything the SDK throws extends `VaquillException`.
+Charged calls get an [idempotency key](/api-guide/sdks/overview#idempotency) automatically.
+
+Pass your own with `RequestOptions(idempotencyKey = ...)` for a retry that spans processes.
+See [retry rules](/api-guide/sdks/overview#retries-and-timeouts) and [error codes](/errors/codes).
+
+<Accordion title="All exceptions">
 
 ```text
 VaquillException
@@ -105,83 +113,16 @@ VaquillException
     UnexpectedStatusException         any other 4xx or 5xx
 ```
 
-```kotlin
-try {
-    client.statutes.getSection("TX-PEN-22.01")
-} catch (e: NotFoundException) {
-    println("missing (request ${e.requestId})")
-} catch (e: RateLimitException) {
-    println("retry in ${e.retryAfterSeconds}")
-} catch (e: ApiStatusException) {
-    println("${e.status} ${e.code}: ${e.message}")
-}
-```
-
-### Retries and idempotency
-
-The [error guide](/errors/codes) describes the server side of retries and idempotency.
-
-<RetryRules />
-
-Kotlin specifics:
-
-* 501 is not retried.
-* Connect failures are always retried.
-* Other transport failures are retried only for GET and HEAD, or when the call carries an idempotency key.
-* A 5xx on a charged call is not retried without an idempotency key.
-
-<IdempotencyKeys />
-
-Charged calls get a fresh UUID key automatically. Pass your own for a retry that spans processes.
-
-```kotlin
-client.statutes.search("trespass", options = RequestOptions(idempotencyKey = "order-7731-search-1"))
-```
-
-A key must be 16 to 255 visible ASCII characters.
-`ApiResponse.idempotentReplayed` is true when the server replayed a stored answer. A replay is not charged again and not counted by the spend guard.
-
-## Pagination
-
-Every paginated endpoint has an `iter...` method returning a `Paginator<T>`, a cold set of `Flow`s.
-
-```kotlin
-val p = client.statutes.iterSearch("easement", SearchFilters(state = "ca"), maxPages = 3)
-p.items().collect { println(it.actId) }        // every item
-p.pages().collect { page -> println(page.size) } // or page by page
-println("${p.truncated} ${p.stuck}")
-```
-
-<Warning>
-  Charged endpoints spend [credits](/api-guide/authentication) on every page. Set `maxPages` or `maxItems` unless you mean to read everything.
-</Warning>
-
-`truncated` is true when a limit cut the result short. `stuck` is true when the server repeated the position it was just sent. The loop then stops.
-
-| Method | Pages by |
-| --- | --- |
-| `statutes.iterSearch` | `nextOffset`, else `hasMore` and the row count |
-| `statutes.iterDivisions` | `nextCursor` |
-| `statutes.iterSectionChanges` | `beforeId` (or `sinceId` with `order = "asc"`) |
-| `sessionLaws.iterSearch` | `offset` and `hasMore` |
-| `sessionLaws.iterList` | `nextCursor` |
-| `sessionLaws.iterChanges` | `sinceId` |
-| `sessionLaws.iterBody` | `nextCursor` until `pageEnd` reaches `totalChars` |
-| `watches.iterList`, `watches.iterChanges`, `boards.iterList` | offset or id windows (free) |
-
-Batch helpers de-duplicate, chunk and join the results.
-
-* `statutes.resolveBatchAll(citations)` sends 500 per call.
-* `statutes.getSectionsAll(actIds)` sends 50 per call.
-* `sessionLaws.getBatchAll(ids)` sends 200 per call.
+</Accordion>
 
 ## Reference
 
-### Configuration
+<AccordionGroup>
+
+<Accordion title="Example: configure the client">
 
 ```kotlin
 val client = VaquillClient {
-    apiKey = "vq_key_..."                 // default: $VAQUILL_API_KEY
     baseUrl = "https://api.vaquill.ai"    // default: $VAQUILL_BASE_URL, then the production URL
     timeout = Duration.ofSeconds(30)      // per attempt, default 60 s, Duration.ZERO disables it
     maxRetries = 2                        // default 2
@@ -193,12 +134,12 @@ val client = VaquillClient {
 ```
 
 Per-call overrides go in `RequestOptions(timeout, maxRetries, idempotencyKey, headers)`, the last parameter of every method.
-`client.withOptions { ... }` makes a copy that shares the transport and the spend total.
+`client.withOptions { ... }` makes a copy that shares the spend total, which `client.creditsSpent` shows.
+For an endpoint newer than the SDK, use `client.rawRequest(method, path, query, body, charged)`.
 
-`timeout` covers one HTTP attempt, until the whole response body has been read. Each retry gets a fresh budget.
-For very large bodies, raise `timeout` or use `Duration.ZERO`.
+</Accordion>
 
-Read the status, request id and credits of a call with `withResponse`.
+<Accordion title="Example: read response headers and credits">
 
 ```kotlin
 val r = client.withResponse { statutes.count(state = "wa") }
@@ -207,15 +148,21 @@ println("${r.statusCode} ${r.requestId} consumed=${r.creditsConsumed} replayed=$
 println(r.rateLimit.remaining)
 ```
 
-If the block makes several requests, the last response is reported.
+</Accordion>
 
-### Spend guard
+<Accordion title="Batch helpers">
 
-`maxCredits` caps what this client, and clients derived from it, will spend.
-When the cap is reached the call throws `SpendGuardExceededException` and nothing is sent.
-Free calls are never blocked. `client.creditsSpent` shows the running total. See [the spend guard](/api-guide/sdks/overview#spend-guard).
+These remove duplicates, split the input and join the results.
 
-### Webhooks
+| Helper | Items per request |
+| --- | --- |
+| `statutes.resolveBatchAll(citations)` | 500 |
+| `statutes.getSectionsAll(actIds)` | 50 |
+| `sessionLaws.getBatchAll(ids)` | 200 |
+
+</Accordion>
+
+<Accordion title="Example: verify a webhook">
 
 Verify the raw request body, never re-serialised JSON.
 
@@ -228,20 +175,15 @@ val event = Webhooks.unwrap(
 println("${event.event} ${event.firedAt} ${event.extra}")
 ```
 
-* Standard Webhooks signatures with a `whsec_` base64 secret (or a plain UTF-8 secret), and a timestamp tolerance of 300 s by default.
-* Pass several secrets (`secrets = listOf(new, old)`) to accept both during a rotation.
-* An empty secret, or a `whsec_` secret that is not valid base64, throws `IllegalArgumentException`.
-* `Webhooks.verify` checks the signature only. `unwrap` also parses the event.
-* The legacy `X-Vaquill-Signature` header is rejected unless you pass `allowLegacy = true`. It has no replay protection.
+- Pass `secrets = listOf(new, old)` to accept both during a rotation.
+- Timestamp tolerance is 300 seconds by default.
+- The legacy `X-Vaquill-Signature` header is rejected unless you pass `allowLegacy = true`. It has no replay protection.
 
 See [Alerts](/api-guide/alerts) for the payload and delivery behavior.
 
-### Versioning
+</Accordion>
 
-<ChargedCallRule />
-
-Read the live prices with `client.pricing.get()`, which is free.
-A [Java SDK](/api-guide/sdks/java) also exists. For an endpoint newer than the SDK, use `client.rawRequest(method, path, query, body, charged)`.
+</AccordionGroup>
 
 ## Next steps
 
@@ -250,10 +192,7 @@ A [Java SDK](/api-guide/sdks/java) also exists. For an endpoint newer than the S
     The blocking and async client for the same JVM
   </Card>
   <Card title="SDKs overview" icon="book" href="/api-guide/sdks/overview">
-    Options, credit rules and spend guard shared by every client
-  </Card>
-  <Card title="Python SDK" icon="python" href="/api-guide/sdks/python">
-    The reference client, published on PyPI
+    Credit rules, retries and errors
   </Card>
   <Card title="Alerts" icon="bell" href="/api-guide/alerts">
     Verify webhook deliveries in your handler

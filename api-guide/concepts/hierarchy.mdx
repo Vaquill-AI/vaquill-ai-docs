@@ -4,25 +4,18 @@ description: "What a title, chapter, part or article is, which fields carry its 
 ---
 
 A law is organized like a book.
-A section sits in a chapter, the chapter in a title, and some codes add subtitles, divisions, parts or articles between them.
-Each of these levels is a container, with a number or letter and usually a heading.
-This page says what each container is called and which fields carry its name.
+A section sits inside containers such as a chapter and a title, each with a number and usually a heading.
+For example, 42 U.S.C. § 1983 sits in Chapter 21 (Civil Rights) of Title 42.
 
-For example, 42 U.S.C. § 1983 sits in Chapter 21 (Civil Rights) of Title 42 (The Public Health and Welfare).
-The rules in short:
+## The rules
 
-- The levels are the publisher's own, so no two codes have the same ladder.
-- The same word can sit at different levels in different codes.
+- Each code uses its publisher's own levels, so no two ladders are the same.
+- The same word can sit at different levels. A California title sits below a division, while a U.S. Code title is at the top.
 - Read the names from the response rather than building them yourself.
 
 ## For developers
 
-### What a container is
-
-A container is any level of a code between the code itself and a section.
-The levels are the publisher's own, so no two codes have the same ladder.
-
-<Accordion title="Example: three codes, three ladders">
+<Accordion title="Example: two codes, two ladders">
 
 <CodeGroup>
 
@@ -42,147 +35,84 @@ Code civ: Civil Code
           Section 1950.5
 ```
 
-```text 17 C.F.R. § 240.10b-5
-Title 17 CFR: Commodity and Securities Exchanges
-  Chapter II: SECURITIES AND EXCHANGE COMMISSION
-    Part 240: GENERAL RULES AND REGULATIONS, SECURITIES EXCHANGE ACT OF 1934
-      Subpart A: Rules and Regulations Under the Securities Exchange Act of 1934
-        (subject group) Manipulative and Deceptive Devices and Contrivances
-          § 240.10b-5
-```
-
 </CodeGroup>
 
 </Accordion>
 
-The same word sits at different levels in different codes.
-In California a title sits below a division and a part.
-In the U.S. Code it sits at the top.
-New York has no titles, only articles.
-Read the response rather than assuming a level.
+### Container types and filters
 
-Sixteen container types exist across all codes. Open the table for the `kind`, the request filter and an example of each.
+Each node in `GET /us/statutes/divisions` has a `kind` and an `identifier`.
+Pass the `identifier` back as the filter its `kind` names to list what is inside it.
+[Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy) walks a whole title that way.
 
 <Accordion title="All container types">
 
-| Container | `kind` in `/divisions`, `type` in `breadcrumb` | Request filter that lists inside it | Example |
-|---|---|---|---|
-| Title | `title` | `titleNumber` (U.S. Code, CFR), `title` (state codes) | 42 U.S.C. Title 42. Texas Penal Code Title 7, OFFENSES AGAINST PROPERTY |
-| Subtitle | `subtitle` | `subtitle` | 6 Del. C. Subtitle I, Uniform Commercial Code |
-| Division | `division` | `division` | Cal. Civ. Code Division 3, OBLIGATIONS |
-| Subdivision | `subdivision` | `subdivision` | 54 U.S.C. only |
-| Chapter | `chapter` | `chapter` | 42 U.S.C. Chapter 21, CIVIL RIGHTS |
-| Subchapter | `subchapter` | `subchapter` | 42 U.S.C. Subchapter I, GENERALLY |
-| Part | `part` | `part` | 17 C.F.R. Part 240. Cal. Civ. Code Part 4 |
-| Subpart | `subpart` | `subpart` | 17 C.F.R. Subpart A. Louisiana and Mississippi regulation codes (needs `code` and the `part` it sits in) |
-| Umbrella | `umbrella` | `umbrella` | State regulations only. Maine groups agencies under a department, such as `10`, Health and Human Services |
-| Agency | `agency` | `agency` | State regulations only. Maine agency `144`, a Virginia agency, a Wyoming agency |
-| Program | `program` | `program` | State regulations only. Wyoming prints a program between an agency and its chapters |
-| Subject group | `subject_group` in `breadcrumb`, `subjectGroup` in `/divisions` | `subjectGroup` | CFR only. A heading with no number |
-| Article | `article` | `article` | N.Y. Gen. Bus. Law Article 22-A. 6 Del. C. Article 2, Sales. A constitution's Article III |
-| Act | `act` | `act` | Illinois 225 ILCS acts. New York's `Act GBS` |
-| Code | `code` | `code` | Tex. Penal Code. New York's General Business Law |
-| Rule set | `code` under `STATE_RULES` or `FEDERAL_RULES` | `code` | `frcp`. A county's local rules |
+| `kind` | Request filter | Example or note |
+|---|---|---|
+| `title` | `titleNumber` (U.S. Code, CFR), `title` (state codes) | 42 U.S.C. Title 42 |
+| `subtitle` | `subtitle` | 6 Del. C. Subtitle I |
+| `division` | `division` | Cal. Civ. Code Division 3 |
+| `subdivision` | `subdivision` | 54 U.S.C. only |
+| `chapter` | `chapter` | 42 U.S.C. Chapter 21 |
+| `subchapter` | `subchapter` | 42 U.S.C. Subchapter I |
+| `part` | `part` | 17 C.F.R. Part 240 |
+| `subpart` | `subpart` | 17 C.F.R. Subpart A. Louisiana and Mississippi regulations also need `code` and `part` |
+| `umbrella` | `umbrella` | State regulations only, such as Maine departments |
+| `agency` | `agency` | State regulations only: Maine, Virginia and Wyoming |
+| `program` | `program` | State regulations only: Wyoming |
+| `subjectGroup` (`subject_group` in `breadcrumb`) | `subjectGroup` | CFR only. A heading with no number |
+| `article` | `article` | N.Y. Gen. Bus. Law Article 22-A, a constitution's Article III |
+| `act` | `act` | Illinois 225 ILCS acts |
+| `code` | `code` | Tex. Penal Code. Rule sets such as `frcp` use this kind too |
 
 </Accordion>
-
-Titles, subtitles, chapters, subchapters, parts, subparts and articles have flat name fields on a section.
-Every other level (division, subdivision, umbrella, agency, program, subject group, act) lives only in `breadcrumb`.
-The flat fields are listed under [Where the names are](#where-the-names-are).
-
-`kind` is also the request filter that drills into the node, with the one spelling difference in the table: a subject group is `subject_group` on a section and `subjectGroup` in a request.
-Pass a node's `identifier` back as the filter its `kind` names and you list what is inside it.
-[Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy) walks a whole title that way.
 
 ### Where the names are
 
-These fields carry a container's name.
+| Where | What it gives |
+|---|---|
+| Flat fields such as `chapter` and `chapterName` | The number and the heading, ready to print beside a citation |
+| `breadcrumb` | Every level, broadest first, as `{type, num, label, name}` |
+| `displayPath` | One readable string, such as `Title 42: THE PUBLIC HEALTH AND WELFARE / Chapter 21: CIVIL RIGHTS / ...` |
+| `name` on each `/divisions` node | The heading of each entry in a listing |
 
-| Where | Shape | What it is for |
-|---|---|---|
-| Flat fields on a section: `titleNumber` and `titleName`, `subtitle` and `subtitleName`, `chapter` and `chapterName`, `subchapter` and `subchapterName`, `part` and `partName`, `subpart` and `subpartName`, `articleNumber` and `articleName` | One string each | The common case: you want the chapter's name next to the citation |
-| `titleName` on a code with no title level, `ruleSet` and `ruleSetCode` | One string each | `titleName` carries the code's name where a code has no title level. `ruleSet` and `ruleSetCode` identify a rule set under `STATE_RULES` or `FEDERAL_RULES` |
-| `breadcrumb` | An array, broadest container first, ending with the section. Each entry is `{type, num, label, name}` | Every level, including those with no flat field: division, subdivision, subject group, act, code |
-| `displayPath` | One string, `Title 42: THE PUBLIC HEALTH AND WELFARE / Chapter 21: CIVIL RIGHTS / ...` | Showing a reader where a section sits |
-| `name` on each node of `GET /us/statutes/divisions` | One string | The listing of a level, before you hold a section |
-
-Delaware divides a title into subtitles, articles and parts:
-
-<Accordion title="Example: a Delaware section with its container fields">
-
-```json
-{
-  "actId": "STATE_DE_T6_A2_P2_S2-201",
-  "citation": "6 Del. C. § 2-201",
-  "titleNumber": "6",
-  "titleName": "Commerce and Trade",
-  "subtitle": "I",
-  "subtitleName": "Uniform Commercial Code",
-  "articleNumber": "2",
-  "articleName": "Sales",
-  "part": "2",
-  "partName": "Form, Formation and Readjustment of Contract",
-  "displayPath": "Delaware Code / Title 6: Commerce and Trade / Subtitle I: Uniform Commercial Code / Article 2: Sales / Part 2: Form, Formation and Readjustment of Contract / Section 2-201",
-  "breadcrumb": [
-    { "type": "title", "num": "6", "label": "Title 6", "name": "Commerce and Trade" },
-    { "type": "subtitle", "num": "I", "label": "Subtitle I", "name": "Uniform Commercial Code" },
-    { "type": "article", "num": "2", "label": "Article 2", "name": "Sales" },
-    { "type": "part", "num": "2", "label": "Part 2", "name": "Form, Formation and Readjustment of Contract" },
-    { "type": "section", "num": "2-201", "label": "Section 2-201" }
-  ]
-}
-```
-
-</Accordion>
-
-- `breadcrumb` is in the publisher's order, which is not always the order of the flat fields. Do not rebuild a path from the flat fields.
-- `label` is the level and its number (`Article 2`), and `name` is the heading (`Sales`). `displayPath` joins them as `Article 2: Sales`.
-- `chapter: "21"` is the number, and `chapterName: "CIVIL RIGHTS"` is the heading. Pass numbers and identifiers to filters, never names.
-
-A container with no name prints only its label in `displayPath`, and its breadcrumb entry has no `name` key.
-Names are printed the way the publisher prints them, and are never recased.
-The code itself is a level: Texas has a `code` entry (`Code pe`, name `Penal Code`) at the top of its breadcrumb, and the `code` identifier (`tx_pe`) is the filter that lists inside it.
-
-For this Delaware section, `GET /us/statutes/divisions?corpusType=STATE&state=de&code=de_6` has the node `{ "identifier": "2", "name": "Sales", "kind": "article", ... }`, and adding `&article=2` lists its parts.
-
-### A null name
-
-`name` is `null` on a listing node, and absent on a breadcrumb entry, when no heading is served for that container.
-The container still exists, and its `sectionCount` and sections are unaffected.
-Some publishers print a level as a number alone.
+- Flat fields cover titles, subtitles, chapters, subchapters, parts, subparts and articles (`articleNumber`, `articleName`). Other levels are only in `breadcrumb`.
+- On a code with no title level, `titleName` carries the code's name. Rule sets use `ruleSet` and `ruleSetCode`.
+- `breadcrumb` follows the publisher's order. Do not rebuild a path from flat fields.
+- Pass numbers and identifiers to filters, never names.
+- `name` is `null` or absent when no heading is served. The container and its sections still exist.
 
 ### Jurisdiction notes
 
-| Jurisdiction | Notes |
+| Jurisdiction | Note |
 |---|---|
-| Maryland | The code is divided into articles, and only the article has a name. `titleName` carries the article's name (`Md. Code, Commercial Law`), and titles and subtitles are numbers alone. |
-| New Jersey | Chapters print a number alone, so `chapterName` is `null`. Titles are named. |
-| Pennsylvania | Some titles, chapters and acts have no name. |
-| Texas | The `code` level is a citation label plus the code's name (`Code pe`, `Penal Code`). The `/divisions` name of a code is its citation form (`Tex. Penal Code`), and the `breadcrumb` name is `Penal Code`. |
-| California | The ladder is code, division, part, title, chapter, article, and any of them can be absent. `titleNumber` and `titleName` read the level called title (`5`, `HIRING` for Civil Code § 1950.5), not the code. Chapter numbers repeat inside one code: see [Pooled numbers](#pooled-numbers). |
-| New York | Laws are divided into articles, not chapters or titles, so there is no `chapterName`. `titleName` carries the law's name (`N.Y. General Business Law`), and `articleNumber` and `articleName` carry the article (`22-A`). |
-| Arkansas, Georgia, Tennessee | `sourceUrl` is `null`. A few repealed chapters have `chapterName: null`. |
+| Maryland | Only the article has a name, carried in `titleName`. Titles and subtitles are numbers alone. |
+| New Jersey | Chapters print a number alone, so `chapterName` is `null`. |
+| New York | Laws are divided into articles, so there is no `chapterName`. `titleName` carries the law's name. |
+| California | The ladder is code, division, part, title, chapter, article, and any level can be absent. `titleName` is the title level, not the code. |
 
 ### Pooled numbers
 
-Some codes reuse a number at the same level: California's Civil Code has dozens of chapters numbered `2`.
-A listing asked only for `chapter=2` returns `kind: section` nodes for every chapter with that number, flat, with a `note` saying so.
-Pass each ancestor the listing returned (`code`, `division`, `part`, `title`, `chapter`) to list one of them.
+Some codes reuse a number at the same level.
+California's Civil Code has dozens of chapters numbered `2`.
 
-State regulations that print the agency above their chapters do not pool: Maine, Virginia and Wyoming list `umbrella`, `agency` and `program` nodes, and naming the agency (and the program in Wyoming) opens the right chapter.
-See [Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy#state-regulations-umbrella-agency-and-program) for a worked Maine example.
+Asking only for `chapter=2` returns the sections of all of them, flat, with a `note`.
+Pass each ancestor (`code`, `division`, `part`, `title`, `chapter`) to list just one.
+
+State regulations in Maine, Virginia and Wyoming do not pool.
+Name the [agency](/api-guide/recipes/browse-hierarchy#state-regulations-umbrella-agency-and-program) to open the right chapter.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Browse the statute hierarchy" href="/api-guide/recipes/browse-hierarchy">
-    List a code level by level with GET /us/statutes/divisions.
+    List a code level by level.
   </Card>
   <Card title="Response fields" href="/api-guide/concepts/response-fields">
-    Which fields each corpus carries, and which nulls to ignore.
+    Which fields each corpus carries.
   </Card>
   <Card title="Section identifiers" href="/api-guide/concepts/section-ids">
-    The actId, and the hierarchy fields on every section.
+    The actId and the hierarchy fields on every section.
   </Card>
   <Card title="Corpus types" href="/api-guide/concepts/corpus-types">
     The bodies of law these codes belong to.

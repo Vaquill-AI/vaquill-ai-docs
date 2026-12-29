@@ -1,25 +1,25 @@
 ---
 title: "Status and currency"
-description: "Tell whether a section is still good law: what actStatus and goodLawStatus mean, how to filter on them, and move pointers."
+description: "Tell whether a section is still good law: what actStatus and goodLawStatus mean, and how to filter on them."
 ---
 
 import GoodLawUnknown from '/snippets/good-law-unknown.mdx';
 
-Before you rely on a statute or rule, you need to know whether it is still law.
-Every section carries two answers: the publisher's own status, and our verdict built from it.
-For example, a section the code marks "Repealed" is dead, while a section that reads "Reserved" has a number but no text.
+Before you rely on a statute or rule, check that it is still law.
+Every section carries the publisher's own status and our verdict built from it.
+For example, a section marked "Repealed" is dead, while a "Reserved" section has a number but no text.
 
 ## What each verdict means
 
 `goodLawStatus` is our verdict.
-It is conservative: we only say a section is good law when the jurisdiction publishes a repeal signal we trust.
+We only say a section is good law when the jurisdiction publishes a repeal signal we trust.
 
 | Verdict (`goodLawStatus`) | What it means for you |
 |---|---|
 | Good law (`good_law`) | In force and current. The jurisdiction records repeals, so a repeal would show. |
-| Not good law (`not_good_law`) | Repealed, held unconstitutional, or otherwise no longer operative. Do not cite it as current. |
+| Not good law (`not_good_law`) | Repealed, held unconstitutional or otherwise no longer operative. Do not cite it as current. |
 | Not operative (`not_operative`) | The number exists but has no operative text (reserved, vacant, omitted). |
-| Unknown (`unknown`) | The jurisdiction gives no reliable repeal signal. We make no claim either way. Check the official source. |
+| Unknown (`unknown`) | No reliable repeal signal. Check the official source. |
 
 <Warning>
   <GoodLawUnknown />
@@ -27,48 +27,29 @@ It is conservative: we only say a section is good law when the jurisdiction publ
   The field is `null` when currency checking is disabled.
 </Warning>
 
-`actStatus` is the publisher's own status.
-Where the publisher dates the text, we read that status against today.
-A section that starts later is `not_yet_effective`, and one whose printed end has passed is `unknown`.
-`goodLawStatus` is derived from it.
-Both appear on `POST /us/statutes/search`, `GET /us/statutes/section/{actId}` and `POST /us/statutes/sections`.
-
 ## Status values
 
-The raw status falls into three groups.
+`actStatus` is the publisher's own status.
+Where the publisher dates the text, we read it against today.
+A section that starts later is `not_yet_effective`, and one past its printed end is `unknown`.
 
-- **Operative:** `in_force`.
-- **Dormant:** the section exists but does not apply today, such as `reserved`, `vacant`, `inactive`, `not_funded` and `not_yet_effective`.
-- **Dead:** the law ended or moved, such as `repealed`, `unconstitutional`, `expired`, `superseded`, `renumbered`, `transferred` and `vetoed`.
-
-We keep the publisher's own word instead of merging values, so a section whose whole body reads "Recompiled." is not served as live law.
+Both fields appear on `POST /us/statutes/search`, `GET /us/statutes/section/{actId}` and `POST /us/statutes/sections`.
 
 <Accordion title="All actStatus values">
 
-| Value | Group | Meaning |
-|-------|-------|---------|
-| `in_force` | Operative | The section is currently operative. |
-| `reserved` | Dormant | A reserved placeholder with no current text. |
-| `vacant` | Dormant | A vacant number with no content. |
-| `inactive` | Dormant | Present and revivable, marked inactive by the publisher. |
-| `not_funded` | Dormant | Enacted subject to appropriation, and not yet funded. |
-| `not_yet_effective` | Dormant | Enacted with a later commencement date. |
-| `repealed` | Dead | Repealed. |
-| `unconstitutional` | Dead | Held unconstitutional. |
-| `expired` | Dead | Reached its own sunset date. |
-| `omitted` | Dead | Omitted from the code, often editorially, without repeal. |
-| `deleted` | Dead | Deleted by the publisher. |
-| `superseded` | Dead | Replaced by a later version of the same instrument. |
-| `renumbered` | Dead | Moved to a new number. See `renumberedTo`. |
-| `transferred` | Dead | Moved to a different code or title. See `transferredTo`. |
-| `recodified` / `recompiled` / `relocated` | Dead | The provision exists, but not at this citation. |
-| `rescinded` / `revoked` / `withdrawn` | Dead | An agency retired its own rule or guidance. |
-| `terminated` / `abolished` / `removed` | Dead | The body or provision was ended by the publisher's own word. |
-| `vetoed` | Dead | Passed by the legislature and vetoed. |
-| `rejected` | Dead | A proposed constitutional article or amendment the voters turned down. |
-| `proposed` | Dead | A draft published for comment. It has no legal force. |
-| `vacated` | Dead | Set aside on review. |
-| `non_precedential` | Filterable only | A document the law forbids citing as precedent, such as an IRS private letter ruling. `excludeRepealed` never drops it. |
+| Group | Values |
+|---|---|
+| Operative | `in_force` |
+| Exists, but does not apply today | `reserved`, `vacant`, `inactive`, `not_funded`, `not_yet_effective` |
+| Ended | `repealed`, `unconstitutional`, `expired`, `superseded`, `vetoed`, `vacated`, `omitted`, `deleted`, `terminated`, `abolished`, `removed` |
+| Moved | `renumbered`, `transferred`, `recodified`, `recompiled`, `relocated` |
+| Withdrawn by an agency | `rescinded`, `revoked`, `withdrawn` |
+| Never law | `proposed`, `rejected` |
+| Cannot be cited as precedent | `non_precedential`, such as IRS private letter rulings |
+
+- `omitted` often means removed editorially, without repeal.
+- `rejected` is a constitutional proposal the voters turned down.
+- `excludeRepealed` never drops `non_precedential`.
 
 </Accordion>
 
@@ -76,38 +57,34 @@ We keep the publisher's own word instead of merging values, so a section whose w
 
 `POST /us/statutes/search` has two filters, and they are not opposites.
 
-- `excludeRepealed: true` drops every section whose own status is dead or dormant, and every federal regulation a court vacated as a whole. The rest are not all good law: read `goodLawStatus` on each result, where `good_law` is checked and `unknown` is unchecked.
-- `actStatus` keeps only the statuses you name, as a string or a list. Use it for a compliance diff that asks what was lost, for example `{ "query": "security deposit", "state": "tx", "actStatus": ["repealed", "expired"] }`.
+- `excludeRepealed: true` drops dead and dormant sections, and federal regulations a court vacated as a whole. What remains is not all good law, so read `goodLawStatus` on each result.
+- `actStatus` keeps only the statuses you name. Use `["repealed", "expired"]` to ask what was lost.
 
-Any value from the table above is accepted. An unrecognized value returns a 422. Combining a dead status with `excludeRepealed: true` also returns a 422.
-
+An unknown value returns `422`, and so does a dead status combined with `excludeRepealed: true`.
 Both filters read the status as recorded, before the date check above.
-Read `actStatus` and `goodLawStatus` on each result.
 
 ## Court decisions on federal regulations
 
-A federal regulation can stay printed in the C.F.R. after a court vacates or enjoins it.
+A regulation can stay printed in the C.F.R. after a court vacates or enjoins it.
 `courtActions` lists the decisions on our reviewed list that reach the section.
 
 | What the court did | `goodLawStatus` | `goodLawBasis` |
-| --- | --- | --- |
+|---|---|---|
 | Vacated the whole section | `not_good_law` | `vacated_by_court` |
 | Vacated part of it, or vacated it to a stated extent | `unknown` | `partly_vacated_by_court` |
 | Enjoined or stayed enforcement, or gave relief to named parties | `unknown` | `court_order_limits_enforcement` |
 
-Each entry has `caseName`, `court`, `docket`, `decided`, `action`, `scope`, `geographicScope`, `paragraphs`, `note`, `appealStatus`, `sourceUrl` and `reviewedOn`.
-`action` is `vacated`, `vacated_to_extent`, `enforcement_enjoined` or `stayed`.
-`scope` is `whole` or `part`, and `geographicScope` is `nationwide`, `parties`, `states` or `not_determined`.
-A `null` `appealStatus` means the appeal status was not checked, not that there is no appeal.
+Each entry names the case, court, docket, action, scope, geographic reach, appeal status and source link.
+A `null` `appealStatus` means we did not check it, not that there is no appeal.
 
-The list does not cover every court decision.
-`courtActions: null` does not show that no court has acted, so check for litigation before you rely on a contested rule.
+<Warning>
+  The list does not cover every court decision. `courtActions: null` does not show that no court has acted, so check for litigation before you rely on a contested rule.
+</Warning>
 
 ## Adopted changes not yet in the text
 
-An act or a state register notice can change a section before the publisher's code prints the change.
+An act or a state register notice can change a section before the publisher prints the change.
 Where we can tie one to a section, the result has `adoptedAfterCurrentThrough: true` and a `pendingAdoptions` list.
-The text still reads as `currentThrough` or `currencyNote` says.
 Only adopted changes that are in effect are listed, never proposals.
 
 These fields are filled on some sections of:
@@ -115,40 +92,29 @@ These fields are filled on some sections of:
 - Regulations of Colorado, New York, Oregon, Texas and Washington.
 - Statutes of Connecticut and Oregon.
 
-For any other state the fields can be empty, and empty does not mean no change is pending.
-In the states above, an empty field does not show that the section is current either.
+An empty field does not mean no change is pending, in these states or any other.
 
-| `pendingAdoptions` entry field | Meaning |
-| --- | --- |
-| `idNo` | On a statute, a `sessionLawId` you can read at `GET /us/session-laws/{sessionLawId}`. On a regulation, the notice number in that state's register. |
-| `scope` | `section` when the change names this section. `part` when it names the Part containing it (New York only). |
-| `action` | `amended`, `repealed`, `replaced` or `added`. Absent when not known. |
-| `effectiveDate` | The date of the change, as `YYYY-MM-DD`. `null` when the notice states none. |
-| `agency`, `issueDate` | Who adopted it, and the date of the register issue or of approval. |
-| `noticeUrl` | The notice on the register's own site. Absent where we may not link to that site. |
+Each entry has `action`, `effectiveDate`, `scope` and `noticeUrl`.
+`idNo` is a [session law](/api-guide/session-laws) ID on a statute, or a register notice number on a regulation.
+`scope: "part"` means the change names the whole Part, not this section (New York only).
 
-## Currency and move pointers
+## Currency and moved sections
 
-When a section has moved, a pointer tells you where.
+- `currencyNote`: the publisher's "current through" line, when given.
+- `renumberedTo`: the new location of a `renumbered` section.
+- `transferredTo`: the new code or title of a `transferred` section.
 
-- `currencyNote`: the source's own "current through ..." line, when the publisher gives one.
-- `renumberedTo`: when `actStatus` is `renumbered`, the new location.
-- `transferredTo`: when `actStatus` is `transferred`, the new code or title.
-
-The cross-reference fields and the Federal Register tracking fields (`frEffectiveOn`, `frCommentsCloseOn` and the rest) are on [Response fields](/api-guide/concepts/response-fields).
+Other fields are on [Response fields](/api-guide/concepts/response-fields).
 
 <Accordion title="Example: warn on dead law and follow a renumbered section">
 
-Gate your product on `goodLawStatus`, show `currencyNote`, and follow a move pointer.
-
-<CodeGroup>
-```python Python
+```python
 import requests
 
 BASE_URL = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {"Authorization": "Bearer vq_key_..."}
 
-def section(act_id: str) -> dict:
+def section(act_id):
     resp = requests.get(f"{BASE_URL}/statutes/section/{act_id}", headers=HEADERS)
     resp.raise_for_status()
     return resp.json()["section"]
@@ -157,107 +123,63 @@ sec = section("USC_T42_C21_S1983")
 
 if sec.get("goodLawStatus") == "not_good_law":
     print(f"Do not rely on {sec['citation']}: {sec.get('actStatus')}")
-elif sec.get("goodLawStatus") == "unknown":
-    print(f"Verify {sec['citation']} against the official source before relying on it.")
+elif sec.get("goodLawStatus") != "good_law":
+    print(f"Check {sec['citation']} against the official source.")
 
-# Follow a section that moved.
 if sec.get("actStatus") == "renumbered" and sec.get("renumberedTo"):
     sec = section(sec["renumberedTo"])
-
-print(sec.get("citation"), "-", sec.get("currencyNote") or "no currency note")
 ```
-
-```javascript JavaScript
-const BASE_URL = "https://api.vaquill.ai/api/v1/us";
-const HEADERS = { Authorization: "Bearer vq_key_..." };
-
-async function section(actId) {
-  const r = await fetch(`${BASE_URL}/statutes/section/${actId}`, { headers: HEADERS });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return (await r.json()).section;
-}
-
-let sec = await section("USC_T42_C21_S1983");
-if (sec.goodLawStatus === "not_good_law") {
-  console.warn(`Do not rely on ${sec.citation}: ${sec.actStatus}`);
-} else if (sec.goodLawStatus === "unknown") {
-  console.warn(`Verify ${sec.citation} against the official source before relying on it.`);
-}
-
-// Follow a section that moved.
-if (sec.actStatus === "renumbered" && sec.renumberedTo) {
-  sec = await section(sec.renumberedTo);
-}
-
-console.log(sec.citation, "-", sec.currencyNote ?? "no currency note");
-```
-</CodeGroup>
 
 </Accordion>
 
-## Verdict by corpus
+## Verdict by body of law
 
-The verdict depends on the publisher, because only a publisher that records a retirement lets us detect one.
-Filter on `source` if you need one behavior or the other.
+A verdict needs a publisher that records retirements.
+Where none does, you get `unknown`.
 
-| Source | `goodLawStatus` served |
+| Source | `goodLawStatus` |
 |---|---|
-| `STATE_AGENCY_GUIDANCE`, `state_insurance_bulletin` | `good_law` |
-| `STATE_AGENCY_GUIDANCE`, `state_financial_bulletin` | `unknown` |
-| `STATE_AG_OPINION` | `unknown` |
+| State insurance bulletins (`state_insurance_bulletin`) | `good_law` |
+| State financial bulletins (`state_financial_bulletin`), `STATE_AG_OPINION` | `unknown` |
 | `JURY_INSTRUCTION`, `ETHICS_OPINION`, `STATE_EXECUTIVE_ORDER`, `MUNICIPAL_CODE` | `unknown` |
-| `AGENCY_ADJUDICATION`, every source except CFPB | `unknown` |
+| `AGENCY_ADJUDICATION`, except CFPB | `unknown` |
 | `ftc_administrative_decision`, `ftc_hsr_interpretation`, `ftc_advocacy_filing` | `unknown` |
-| CFPB enforcement actions | A real verdict. `actStatus` is `in_force` or `terminated`. |
+| CFPB enforcement actions | A real verdict |
 
 <AccordionGroup>
 
-<Accordion title="Jury instructions, ethics opinions, executive orders and municipal codes">
-These four state corpora are served as `unknown`, because no publisher of them records a retirement in a way we can read.
-A pattern jury instruction is model text that a court may or may not adopt, so it is not law on its own.
-An ethics opinion is persuasive authority, not binding law.
-A governor's order can be rescinded by a later order without the earlier text changing.
-A city or county posts its code online, and the posted copy can trail an amendment the council has already adopted.
-Check the issuing body for the current text before you rely on any of them.
+<Accordion title="Before you rely on opinions, orders and local codes">
+
+- A pattern jury instruction is model text. It is not law on its own.
+- An ethics or attorney general opinion is persuasive authority, not binding law.
+- A later order can rescind a governor's order without changing the earlier text.
+- A posted city or county code can trail an amendment already adopted.
+
 </Accordion>
 
-<Accordion title="State AG opinions and agency adjudications">
-An AG opinion or an adjudication is superseded by a later decision, not amended. Almost no publisher records that, so we serve the text as issued and make no claim that it is still good law.
-If your use depends on currency, check the issuing body's later output.
-An AG opinion is also persuasive authority, not binding law. See [Corpus types](/api-guide/concepts/corpus-types).
-</Accordion>
+<Accordion title="Agency decisions and guidance">
 
-<Accordion title="FTC decisions, HSR interpretations and advocacy filings">
-- `ftc_administrative_decision`: consent orders usually end after 20 years, but the sunset is in the order's text. We do not compute an expiry, so read the order's own terms.
-- `ftc_hsr_interpretation`: supersession is served as `supersedes` and `supersededBy` (act ids), so you can walk from one interpretation to its replacement. Every member of those chains keeps `actStatus: "in_force"`.
-- `ftc_advocacy_filing`: it binds nobody, so currency does not apply. Scope it in or out with `source` or `forum` (`ftc_advocacy`). Each document carries a `coverageNote`.
-</Accordion>
+- Attorney general opinions and agency decisions are superseded by later ones, which publishers rarely record.
+- FTC consent orders usually end after 20 years. We do not compute expiry, so read the order's terms.
+- FTC HSR interpretations keep `actStatus: "in_force"` even when replaced. Follow `supersededBy` to the replacement.
+- `ftc_advocacy_filing` documents bind nobody.
+- On BIA and Attorney General decisions, a `supersedes` or `supersededBy` link alone does not mean a decision is dead. Read `actStatus`.
+- Only an unqualified overruling, vacatur, supersession or withdrawal marks a decision dead. Treatments such as `distinguished` or `modified` do not.
+- On agency guidance, `supersessionActions` records what a document does to earlier ones, such as `modifies` or `rescinds`.
 
-<Accordion title="BIA and Attorney General decisions: reading a supersession link">
-`supersedes` and `supersededBy` carry act ids. The link points at the cited decision, not the one you are reading.
-A headnote under `Matter of Diji, 30 I&N Dec. 1 (BIA 2026)` reading "*Matter of G-Y-R-*, 23 I&N Dec. 181 (BIA 2001), overruled" means G-Y-R- is dead and Diji is in force.
-
-A link alone does not mean a decision is dead. Read `actStatus`.
-Partial dispositions such as `followed`, `modified`, `clarified`, `distinguished` and `reaffirmed` do not set a dead `actStatus`. Only an unqualified overruling, vacatur, supersession or withdrawal does.
 </Accordion>
 
 <Accordion title="CFPB enforcement actions">
-The Bureau publishes a lifecycle status for every action, and [defines it](https://www.consumerfinance.gov/enforcement/actions/enforcement-action-definitions/):
 
 | CFPB status | What we serve |
 |---|---|
 | `Post-order/Post-judgment` | `actStatus: "in_force"` |
-| `Expired/Terminated/Dismissed` | `actStatus: "terminated"` |
 | `Pending Litigation` | `actStatus: "in_force"` |
+| `Expired/Terminated/Dismissed` | `actStatus: "terminated"` |
 
-Terminated actions are excluded from ordinary search. Query them with `actStatus: "terminated"` for the historical record.
-The terminated status covers several kinds of ending. Read the Bureau's raw status string in `history` for the outcome.
-</Accordion>
+Terminated actions are left out of ordinary search.
+Ask for them with `actStatus: "terminated"`, and read the Bureau's status in `history` for the outcome.
 
-<Accordion title="Agency guidance: what a document does to earlier documents">
-`supersessionActions` records what a document does to earlier documents, keyed by the issuer's own verb: `modifies`, `obsoletes`, `amplifies`, `clarifies`, `rescinds`. Each maps to the documents affected.
-`supersedes` and `supersededBy` cover only the strongest of those verbs.
-`rescindedOn` carries the date, where the issuer states one.
 </Accordion>
 
 </AccordionGroup>
@@ -272,9 +194,9 @@ The terminated status covers several kinds of ending. Read the Bureau's raw stat
     When a section changed.
   </Card>
   <Card title="Grounding LLMs" href="/api-guide/recipes/rag-grounding">
-    Cite only good-law sections and link back to the official source.
+    Cite only good-law sections and link to the official source.
   </Card>
   <Card title="Coverage" href="/api-guide/coverage">
-    Which corpora are held and how often each refreshes.
+    What is held and how often it refreshes.
   </Card>
 </CardGroup>

@@ -7,33 +7,29 @@ import LivePricing from '/snippets/live-pricing.mdx';
 import CreditsConsumed from '/snippets/credits-consumed.mdx';
 import FreeCredits from '/snippets/free-credits.mdx';
 
-This guide is for developers. At the end you will have searched US statutes and read the full text of one section.
+Search US statutes and read the full text of one section, in two calls.
 
 <Tip>
-  Not a developer? Skip the code and use Vaquill inside Claude, ChatGPT or Gemini through an [MCP connector](/integrations/mcp/vaquill). For court decisions, use the [case law quickstart](/api-guide/case-law).
+  Not a developer? Use Vaquill AI inside Claude, ChatGPT or Gemini through an [MCP connector](/integrations/mcp/vaquill).
+  For court decisions, see [Case law](/api-guide/case-law).
 </Tip>
 
-Every path is prefixed with `/api/v1`.
-Every request needs an `Authorization: Bearer vq_key_...` header.
+[Create a key in the dashboard](https://app.vaquill.ai/developer) and set it as `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)).
+The base URL is `https://api.vaquill.ai/api/v1`.
+
+<FreeCredits />
+
+A `401` means the key is missing or invalid.
+A `402` means you are out of credits.
+See [Errors](/errors/codes).
 
 <Steps>
-  <Step title="Get an API key">
-    Create a key in your [dashboard](https://app.vaquill.ai/settings) under **API Keys**. See [Authentication](/api-guide/authentication).
-
-    <FreeCredits />
-    A `401` means the key is missing or invalid. A `402` means the balance is used up. See [Errors](/errors/codes).
-
-    Keep the key in an environment variable. Requests use the base URL `https://api.vaquill.ai/api/v1`.
-
-    ```bash
-    export VAQUILL_API_KEY="vq_key_..."
-    ```
-  </Step>
-
-  <Step title="Make your first search">
-    Send a natural language query to `POST /us/statutes/search`. Scope it with [`corpusType`](/api-guide/concepts/corpus-types) and `state` for tighter results.
+  <Step title="Search">
+    Send a plain question to `POST /us/statutes/search`.
+    Narrow it with [`corpusType`](/api-guide/concepts/corpus-types) and `state`.
 
     <CodeGroup>
+
     ```bash cURL
     curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
       -H "Authorization: Bearer $VAQUILL_API_KEY" \
@@ -79,11 +75,12 @@ Every request needs an `Authorization: Bearer vq_key_...` header.
     const first = data.results[0];
     console.log(first.citation, first.actId);
     ```
+
     </CodeGroup>
 
-    Each `results` entry has a citation, an excerpt, and links to the official source.
+    Each result has a citation, an excerpt and links to the official source.
 
-    <Accordion title="Example response (trimmed to the first of five results)">
+    <Accordion title="Example response (one result, trimmed)">
 
     ```json
     {
@@ -91,20 +88,11 @@ Every request needs an `Authorization: Bearer vq_key_...` header.
         {
           "actId": "USC_T42_C21_S1983",
           "citation": "42 U.S.C. § 1983 (2026)",
-          "citationShort": "42 U.S.C. § 1983",
           "title": "Civil action for deprivation of rights",
           "corpusType": "USC",
           "state": "federal",
-          "year": 2026,
           "relevanceScore": 0.863,
-          "excerpt": "Every person who, under color of any statute, ordinance, regulation, custom, or usage, of any State or Territory or the District of Columbia, subjects, or causes to be subjected, any citizen of the United States or other person within the jurisdiction thereof to the deprivation of any rights...",
-          "titleNumber": "42",
-          "titleName": "THE PUBLIC HEALTH AND WELFARE",
-          "sectionNumber": "1983",
-          "breadcrumb": [
-            { "type": "title", "num": "42", "label": "Title 42", "name": "THE PUBLIC HEALTH AND WELFARE" },
-            { "type": "section", "num": "1983", "label": "Section 1983", "name": "Civil action for deprivation of rights" }
-          ],
+          "excerpt": "Every person who, under color of any statute, ordinance, regulation, custom, or usage, of any State or Territory or the District of Columbia, subjects...",
           "actStatus": "in_force",
           "currentThrough": "2026-09-18",
           "textUrl": "https://statutes-us.vaquill.ai/usc/olrc/119-111/sections/USC_T42_C21_S1983.txt",
@@ -112,34 +100,32 @@ Every request needs an `Authorization: Bearer vq_key_...` header.
         }
       ],
       "count": 5,
-      "offset": 0,
       "hasMore": true,
-      "query": "civil rights deprivation under color of law",
-      "processingTimeMs": 2339.7,
       "creditsConsumed": 2
     }
     ```
 
     </Accordion>
 
-    <Accordion title="Reading count, total and creditsConsumed">
-      `count` is the number of results on this page. It is not a corpus-wide match count. Use `hasMore` to decide whether to fetch the next page. See [Pagination](/api-guide/pagination).
+    `count` is the number of results on this page, not the total number of matches.
+    Use `hasMore` to [fetch the next page](/api-guide/pagination).
 
-      The live response also carries `total`, a deprecated alias for `count`, and lists null fields as `null`. The sample omits both.
-
-      <CreditsConsumed />
-      `includeBody: true` bills each row that returns text on top of the search.
+    <Accordion title="What the search costs">
+      `includeBody: true` bills each row that returns text, on top of the search.
 
       <LivePricing />
+
+      <CreditsConsumed />
     </Accordion>
   </Step>
 
-  <Step title="Fetch the section body">
-    Take an `actId` from the results (for example `USC_T42_C21_S1983`) and call `GET /us/statutes/section/{actId}/body` for the full text.
-    `GET /us/statutes/section/{actId}` returns metadata only.
-    To get text in the first call, send `includeBody: true` in step 2.
+  <Step title="Read the full text">
+    Take an `actId` from the results and call `GET /us/statutes/section/{actId}/body`.
+    `GET /us/statutes/section/{actId}` returns details only.
+    To get text in the first call, send `includeBody: true` in step 1.
 
     <CodeGroup>
+
     ```bash cURL
     curl https://api.vaquill.ai/api/v1/us/statutes/section/USC_T42_C21_S1983/body \
       -H "Authorization: Bearer $VAQUILL_API_KEY"
@@ -174,18 +160,17 @@ Every request needs an `Authorization: Bearer vq_key_...` header.
 
     if (body.available) console.log(body.plain);
     ```
+
     </CodeGroup>
 
-    <Tip>
-      The body endpoint returns `html` and `plain` text plus an `available` flag and a `source`.
-    </Tip>
+    The response has `plain` and `html` text, an `available` flag and a `source`.
   </Step>
-
 </Steps>
 
-## Optional: discover coverage
+## Optional: check coverage
 
-Call `GET /us/statutes/coverage` to see which `corpusType` tokens have data for each jurisdiction (read `data.jurisdictions[].hasData` and `data.jurisdictions[].corpora`). Pass one of those tokens to `/us/statutes/search`.
+`GET /us/statutes/coverage` shows which `corpusType` values have data for each jurisdiction.
+Read `data.jurisdictions[].corpora`.
 
 ```bash
 curl https://api.vaquill.ai/api/v1/us/statutes/coverage \
@@ -196,15 +181,15 @@ curl https://api.vaquill.ai/api/v1/us/statutes/coverage \
 
 <CardGroup cols={2}>
   <Card title="Pagination" href="/api-guide/pagination">
-    Page through search results with `limit`, `offset`, and `hasMore`.
+    Fetch more than one page of results.
   </Card>
   <Card title="Best practices" href="/api-guide/best-practices">
-    Scope queries, cache coverage, and handle errors well.
+    Narrow searches, cache coverage and handle errors.
   </Card>
   <Card title="Postman collection" href="https://www.postman.com/priyansh-57bdb803-2033693/vaquill-ai/collection/52997016-b3a325eb-3545-42be-8f37-3282708a12dd" icon="paper-plane">
-    Prefer a GUI? Every endpoint is a ready-to-run request. Fork it, set your API key as the bearer token, and send.
+    Every endpoint as a ready-to-run request.
   </Card>
   <Card title="SDKs" href="/api-guide/sdks/overview">
-    Prefer a client library? The official Python and TypeScript SDKs wrap these calls with retries, typed errors and a spend guard.
+    Official Python and TypeScript clients with retries and a spend guard.
   </Card>
 </CardGroup>

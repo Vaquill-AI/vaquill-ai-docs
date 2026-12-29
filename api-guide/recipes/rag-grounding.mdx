@@ -4,50 +4,22 @@ sidebarTitle: "Ground an LLM"
 description: "Retrieve US statutes and regulations, then make an LLM answer only from that text, with links to the official source"
 ---
 
-import CreditsConsumed from '/snippets/credits-consumed.mdx';
-
 ## What you will build
 
-You will build an answer flow where a model replies only from retrieved statute text, with a citation and an official link on every claim. A researcher can check each statement against the law itself.
-
-## What grounding is
-
-Grounding means an AI model answers from the actual text of the law instead of from memory.
-You fetch the relevant sections first, hand the model their exact wording, and require it to cite what it uses.
-Each section comes with a citation, its full text and a link to the official source, so a reader can check every claim.
+An answer flow where an AI model replies only from retrieved statute text, not from memory (this is called grounding).
+Every claim carries a citation and an official link, so a reader can check it.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- Python 3 with `requests`, or JavaScript (Node 18+).
-- An LLM API key of your own for the answering step.
-
-Retrieve the governing sections and get their full text. Pass it to your LLM with strict rules: answer only from the sources, cite every claim, and link to the official source.
-
-**Endpoints:** `POST /us/statutes/search` (retrieve), `GET /us/statutes/section/{actId}/body` (full text).
-
-Vaquill AI supplies the text and links. Your LLM does the reasoning. Vaquill AI does not replace a lawyer, so carry the official link on every answer.
-
-## The pattern in four steps
-
-1. **Retrieve.**
-   Call `POST /us/statutes/search` with the user question.
-   Set [`corpusType`](/api-guide/concepts/corpus-types) and `state` when you know them (`USC` for federal statutes, or `STATE` with `state: "ca"`).
-   Take the top few results.
-2. **Fetch full text.**
-   Search returns a short `excerpt` (500 characters by default, up to 600 with `excerptChars`). That ranks results but is too short to ground on.
-   Call `GET /us/statutes/section/{actId}/body` for each result you cite and use the `plain` text.
-3. **Build a grounded prompt.**
-   Label each section with its `citation` and official source URL.
-   Tell the model to answer only from those sources, cite each claim, and say so when the sources do not answer.
-4. **Answer with links.**
-   Return the answer and the cited sources, each linked through `sourceUrl`.
-
-`includeBody` combines steps 1 and 2 in one call. See the one-call tab below.
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)), Python 3 with `requests`, and your own LLM.
 
 <Steps>
 
-<Step title="Retrieve the sections and fetch full text">
+<Step title="Retrieve sections and get their full text">
+
+Search with `POST /us/statutes/search`, then fetch each section with `GET /us/statutes/section/{actId}/body`.
+The search `excerpt` is too short to ground on.
+Set [`corpusType`](/api-guide/concepts/corpus-types) (`USC`, `CFR`, or `STATE` with `state`) when you know the jurisdiction.
 
 <CodeGroup>
 
@@ -91,6 +63,7 @@ def fetch_body(act_id):
 ```
 
 ```python Python (one call)
+# Reuses BASE and HEADERS from the Python tab.
 # includeBody returns each hit's full text on `body` (null when unavailable).
 def search_with_body(query, corpus_type=None, limit=3):
     body = {"query": query, "limit": limit, "includeBody": True}
@@ -134,11 +107,10 @@ async function fetchBody(actId) {
 
 </CodeGroup>
 
-The one-call version saves latency, not credits. It costs the search plus the body price for each row that returns text, so cost grows with `limit`.
-Use the two-call version when you rank more candidates than you ground on.
-See [What a search costs](/api-guide/concepts/search#what-a-search-costs) for `includeBody` billing.
+The one-call version saves a round trip, not credits.
+`includeBody` bills the search plus the body price for each row that returns text ([what a search costs](/api-guide/concepts/search#what-a-search-costs)).
 
-A trimmed search result for that query:
+<Accordion title="Example: a trimmed search result">
 
 ```json
 {
@@ -161,13 +133,13 @@ A trimmed search result for that query:
 }
 ```
 
-`results` is cut to its first entry.
+</Accordion>
 
 </Step>
 
 <Step title="Build the grounded prompt and answer">
 
-Give the model the retrieved text and a label per source. Set three rules: answer only from the sources, cite by citation and link, and refuse when the text does not answer.
+`best_source_url()` here is a short form of the [full preference order](/api-guide/concepts/formats#picking-the-best-available-format).
 
 ```python Python
 def build_grounded_prompt(question, sources):
@@ -221,7 +193,6 @@ def answer_question(question, corpus_type=None, state=None):
 
 def best_source_url(result):
     # First non-null link in the order sourceUrl, htmlUrl, textUrl, externalUrl.
-    # The full order is under Next steps, "Pick the best source URL".
     for field in ("sourceUrl", "htmlUrl", "textUrl", "externalUrl"):
         if result.get(field):
             return result[field]
@@ -238,69 +209,25 @@ if __name__ == "__main__":
 
 </Steps>
 
-## Practical guidance
+## Before you show an answer
 
-[Best practices](/api-guide/best-practices) covers scoping, `excerpt`, `relevanceScore` and cost per body.
-
-<AccordionGroup>
-  <Accordion title="Keep the retrieved text verbatim">
-    Pass the `body` text through untouched.
-    Paraphrasing can shift the meaning.
-  </Accordion>
-
-  <Accordion title="Carry the citation and source URL with every passage">
-    Keep each passage next to its `citation` and its source URL (for example `htmlUrl`, `stateHtmlUrl`, or `govInfoHtmlUrl`).
-    The model can then attribute claims, and your UI can show clickable citations.
-  </Accordion>
-
-  <Accordion title="Gate the context block on noGoodMatch">
-    Check `noGoodMatch` on the search response before you build the context.
-    When it is `true`, nothing in the corpus looks on point.
-    Tell the user, and do not give the model weak passages.
-    When it is `null`, retry the query.
-
-    Do not drop results below a fixed `relevanceScore` cutoff.
-    Use the score only to order what you show.
-  </Accordion>
-
-  <Accordion title="Verify the model's citations before showing the answer">
-    Check that every `actId` or citation in the model's answer appears in the set you passed in.
-    Drop or flag anything that does not.
-  </Accordion>
-
-  <Accordion title="Watch what retrieval costs">
-    A grounded turn is one search plus one body per section you cite.
-    Cost grows with the sections you cite, not the sections you retrieve.
-    Cache on `actId`.
-
-    <CreditsConsumed />
-  </Accordion>
-</AccordionGroup>
-
-## Scope
-
-<Accordion title="Narrow the scope for better retrieval">
-  For a federal question, pass `corpusType: "USC"` or `"CFR"`.
-  For one state, pass `corpusType: "STATE"` with the two-letter `state` code.
-  Omit both to search everything.
-</Accordion>
+- Pass the section text through untouched. Paraphrasing can shift the meaning.
+- Check `noGoodMatch` on the search response. When it is `true`, tell the user and do not pass weak passages. When it is `null`, retry.
+- Do not drop results below a fixed `relevanceScore` cutoff. Use the score only for ordering.
+- Check that every citation in the model's answer appears in the sources you passed in.
+- Check that each section is still [good law](/api-guide/concepts/status-and-currency).
+- Keep the official link on every answer. Vaquill AI supplies the text, and it does not replace a lawyer.
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Best practices" href="/api-guide/best-practices">
-    Scope queries, choose a `matchType`, cache coverage and handle errors
-  </Card>
-  <Card title="Status and currency" href="/api-guide/concepts/status-and-currency">
-    Check that a section is still good law before the model cites it
-  </Card>
-  <Card title="Pick the best source URL" href="/api-guide/concepts/formats#picking-the-best-available-format">
-    The full preference order
-  </Card>
   <Card title="Statute chatbot" href="/api-guide/recipes/statute-chatbot">
     The same loop as a chatbot
   </Card>
+  <Card title="Best practices" href="/api-guide/best-practices">
+    Scope queries, control cost and handle errors
+  </Card>
   <Card title="Citation formats" href="/api-guide/concepts/citation-formats">
-    Verify the citations a model writes by resolving them
+    Verify the citations a model writes
   </Card>
 </CardGroup>

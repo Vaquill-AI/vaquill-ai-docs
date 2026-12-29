@@ -1,38 +1,35 @@
 ---
 title: "Best practices"
-description: "Scoping, matching, caching and retry habits for production use of the API"
+description: "Narrow searches, quote the right text, cache coverage and handle errors in production"
 ---
 
 import CreditsConsumed from '/snippets/credits-consumed.mdx';
 
-Habits that keep answers accurate, cheap and reliable once you move from a trial to real use.
-Most are about asking narrower questions and handling a few expected errors.
+These habits keep answers accurate, cheap and reliable.
+Most come down to asking narrower questions and planning for a few errors.
 
 ## Ask narrower questions
 
-Pass `corpusType` (and `state` for state-scoped corpora) on `POST /us/statutes/search`. Scoping removes off-target jurisdictions and makes your [pages](/api-guide/pagination) more predictable. An unscoped search ranks across the whole corpus, so federal or other-state matches can crowd out a state answer.
+Send [`corpusType`](/api-guide/concepts/corpus-types) on `POST /us/statutes/search`, plus `state` for state law.
+Without them, federal or other-state matches can crowd out the answer you need.
 
-<Accordion title="Example: search one state's statutes">
+You can narrow further:
+
+| Parameter | Applies to | Meaning |
+|---|---|---|
+| `code` | State | One code, for example `tx_pe` |
+| `titleNumber` | USC, CFR | One title |
+| `chapter` | USC, state | One chapter |
+| `part` | CFR | One part |
+
+Chapter numbers repeat across titles, so pair `chapter` or `part` with `titleNumber` or `code`.
+Each result has a `parent` object with these values, so you can search its neighbors.
+
+<Accordion title="Example: search one state, then one federal chapter">
 
 ```json
 { "query": "security deposit return deadline", "corpusType": "STATE", "state": "ca" }
 ```
-
-</Accordion>
-
-You can scope tighter still:
-
-| Parameter | Applies to | Meaning |
-|---|---|---|
-| `code` | State | Narrows a search to one code, for example `tx_pe`. Get a state's `code` values from `GET /us/statutes/divisions?corpusType=STATE&state=XX` |
-| `titleNumber` | USC, CFR | Narrows a search to one title |
-| `chapter` | USC, state | Confines a search to a single subtree |
-| `part` | CFR | Confines a search to a single subtree |
-| `chapter` and `part` | Both | Pair them with `titleNumber` or `code` (which `parent` always carries), since a chapter number repeats across titles |
-
-These match the `parent` object on every result. Pass a hit's `parent` back to search that section's neighbors.
-
-<Accordion title="Example: search one chapter of one federal title">
 
 ```json
 { "query": "damages for intentional discrimination", "corpusType": "USC", "titleNumber": 42, "chapter": "21" }
@@ -42,135 +39,99 @@ These match the `parent` object on every result. Pass a hit's `parent` back to s
 
 ## Pick how strictly words must match (`matchType`)
 
-Use `matchType` when hybrid ranking is too loose.
-[How search works](/api-guide/concepts/search#matchtype) describes each mode.
-
 | Value | Behavior | Use it for |
 |---|---|---|
-| `any` (default) | Hybrid semantic plus keyword ranking | Natural-language questions |
-| `all` | Every query term must appear in the text | Multi-term lookups where recall is low |
+| `any` (default) | Ranks by meaning and keywords | Plain questions |
+| `all` | Every term must appear | Multi-term lookups |
 | `phrase` | The exact phrase must appear | Defined terms and statutory phrases |
-| `boolean` | A terms-and-connectors expression that every result satisfies | Alternatives, exclusions, proximity and wildcards: `"trust fund" AND penalty NOT 6672`. See [Boolean search](/api-guide/concepts/boolean-search) |
+| `boolean` | Terms and connectors, such as `"trust fund" AND penalty NOT 6672` | Exclusions, proximity and wildcards ([Boolean search](/api-guide/concepts/boolean-search)) |
 
-<Accordion title="When to use each mode, with examples">
-  `any` ranks on intent, so a result can share no wording with the query. That suits "how long does a landlord have to return a deposit". It does not suit "material adverse effect", where a section that only discusses the idea is noise.
-
-  `all` and `phrase` trade recall for precision and can return nothing. An empty result does not mean a coverage gap. Fall back to `any` and scope the query more tightly.
-
-  ```json
-  { "query": "material adverse effect", "corpusType": "STATE", "state": "de", "matchType": "phrase" }
-  ```
-
-
-  Use `boolean` when the logic matters: one term or another, a term excluded, two terms in the same sentence.
-
-  ```json
-  { "query": "(employer OR employee) /s (retaliat* OR discharg*)", "corpusType": "STATE", "state": "ca", "matchType": "boolean" }
-  ```
-
-</Accordion>
+An empty result from `all` or `phrase` does not mean the law is missing.
+Try again with `any`.
+[How search works](/api-guide/concepts/search#matchtype) describes each mode.
 
 <Tip>
-  To find one section, pass its citation as the query (for example `42 U.S.C. § 1983`) and leave `matchType` at `any`. It resolves to that section at rank 1. If you already hold a well-formed citation, `GET /us/statutes/resolve` is cheaper.
+  To find one section, send its citation as the query, for example `42 U.S.C. § 1983`.
+  If the citation is well formed, `GET /us/statutes/resolve` is cheaper.
 </Tip>
 
 ## Choose what each result contains
 
-Sections with tables or figures carry images too (see [Tables and images](/api-guide/concepts/tables-and-images)).
+- `excerptChars`: length of the matching text (100 to 600, default 500). The excerpt can start mid-section, so do not quote it.
+- `includeBody`: adds the full text to each result. It is billed per row that returns text, so keep `limit` small.
+- `fields`: returns only the fields you name, plus `actId` and `citation`.
 
-- `excerptChars`: how much matching text each result carries (default 500, range 100 to 600, and a larger value is a 422). The excerpt can begin mid-section, so use it as a preview and do not quote it.
-- `includeBody`: attaches each hit's full text on `body` in the same call. It is billed per row that returns text, so use a small `limit`. See [what a search costs](/api-guide/concepts/search#what-a-search-costs).
-- `fields`: returns only the named fields. A result has 40+ fields and most are null on any row, so this cuts payload size.
-  `actId` and `citation` always come back.
-  An unknown field name returns `422`.
+To quote a law, use `body` or `GET /us/statutes/section/{actId}/body`.
 
 <CreditsConsumed />
 
-To quote text, use `body` or `GET /us/statutes/section/{actId}/body`. Do not raise `excerptChars`.
-
-Each result also carries a `parent` object: the `/us/statutes/divisions` query that lists the section's siblings. Section responses include amendment fields (`sourceCredit`, `amendmentYears`, `lastAmendedYear`, `publicLaws`, `federalRegisterCitations`).
-
 ## Treat a missing optional key as "not applicable"
 
-Core fields are always present and are `null` when the value is unknown, for example `citation`, `state` and `effectiveDate`.
-Conditional extras are omitted when they do not apply, such as an explanatory note or a block of fields that only one corpus carries.
-Each field's description in the API reference says which kind it is.
-Do not require a conditional key to be present. Read a missing key as "not applicable".
-A client generated from the OpenAPI document should mark conditional fields optional, and keep core fields required but nullable.
+Core fields, such as `citation`, `state` and `effectiveDate`, are always present and are `null` when unknown.
+Conditional fields are left out when they do not apply.
+
+In a generated client, make those optional, and keep core fields required but nullable.
+The API reference says which is which.
 
 ## Check coverage first, and cache it
 
-Two endpoints show what is queryable.
+- `GET /us/statutes/coverage` shows which [corpora each jurisdiction holds](/api-guide/coverage).
+- `GET /us/statutes/divisions` lists a state's codes and lets you [browse in statutory order](/api-guide/recipes/browse-hierarchy).
 
-- `GET /us/statutes/coverage` is the corpus matrix (see [Coverage](/api-guide/coverage)). Read a jurisdiction's `corpora` keys and pass one back as `corpusType`. This avoids a wasted call on a corpus with no data for that state.
-- `GET /us/statutes/divisions` is the hierarchy. Pass `corpusType=STATE&state=XX` to list a state's codes and their `code` values, or drill in with `titleNumber`, `code`, `chapter` and `part`.
-
-Cache both for hours or a day. They count against your rate limits.
+Cache both for hours or a day, because they count against your rate limits.
 
 ## Save the section IDs you rely on (`actId`)
 
-The `actId` (for example `USC_T42_C21_S1983`) is the handle for a section.
-Store the `actId` of every section your product depends on, with its citation, and call `GET /us/statutes/section/{actId}` or `.../body` on later runs.
-If a stored id stops resolving, re-resolve by citation. See [Section identifiers](/api-guide/concepts/section-ids).
+Store the `actId` and citation of every section your product depends on.
+If an ID stops resolving, look it up again by citation.
+See [Section identifiers](/api-guide/concepts/section-ids).
 
 ## Plan for "too fast" and "out of credits" (429 and 402)
 
-Both are expected in production.
-
-- On `429`, wait and retry as [Errors and rate limits](/errors/codes#rate-limiting) describes. Every code is in the [error code reference](/errors/codes). The official SDKs do this for you.
-- On `402`, stop, show a clear message, resolve it in your account dashboard, then retry. The body carries `creditsRequired` and `creditsAvailable` when known.
-- A refund reverses one specific charge. Refunded credits return to the bucket they came from. If that bucket has expired, they return as a new bucket that lasts 30 days.
+- On `429`, wait and retry as [rate limiting](/errors/codes#rate-limiting) describes. The official SDKs do this for you.
+- On `402`, stop, top up, then send the request again.
 
 ## Read the relevance score as a rank, not a grade
 
-`relevanceScore` (0 to 1) orders results within one response. It is a relative rank, not a confidence score.
+`relevanceScore` only orders results within one response.
+Do not compare it across searches or set a cutoff such as 0.7.
 
-Do not compare scores across queries or use a fixed threshold such as 0.7. To narrow results, tighten `query`, `corpusType`, and `state`.
+Check `noGoodMatch` to see whether anything fits:
 
-To tell whether the corpus has anything on point, read `noGoodMatch` on the search response:
-
-- `true`: nothing looks on point for this query, or no rows came back. Say so instead of presenting the rows as an answer.
-- `false`: something on point was found, or the top row is an exact citation match.
-- `null`: the ranking was degraded (`rankingDegraded: true`). Retry the query.
-
-To judge how likely the top result is correct, read `matchQuality`. Every page of one search carries the same value.
+- `true`: nothing looks on point. Say so instead of showing the rows as an answer.
+- `false`: something relevant was found.
+- `null`: ranking was degraded (`rankingDegraded: true`). Retry.
 
 <Accordion title="How reliable is the top result (`matchQuality`)">
 
-  | Value | Meaning |
-  | --- | --- |
-  | `exact` | The top result is a citation or section-number match. |
-  | `strong` | The top result is correct about 92% of the time (about 90% for a statute or regulation). |
-  | `moderate` | Correct about 54% of the time. Show the top few results, not just the first. |
-  | `weak` | Correct about 30% of the time. Treat the results as leads to verify. |
-  | `none` | Same as `noGoodMatch: true`. |
-  | `null` | The ranking was degraded. Retry. |
+| Value | What to do |
+| --- | --- |
+| `exact` | The top result matches your citation or section number. |
+| `strong` | The top result is usually right. |
+| `moderate` | It is right about half the time, so show the top few. |
+| `weak` | It is usually wrong. Treat results as leads to verify. |
+| `none` | Same as `noGoodMatch: true`. |
+| `null` | Ranking was degraded. Retry. |
 
-  Treat a value you do not recognize as `moderate`.
+Treat an unknown value as `moderate`.
+A section from the wrong jurisdiction or type of law can rank first, so check `citation` and `state`.
 
-  A same-topic section from the wrong jurisdiction or layer (a state statute for a federal question, a regulation for a statute) can rank first. Check `citation` and `state` before you rely on it.
 </Accordion>
-
-For browse order, which is statutory and not by relevance, see [Browse the statute hierarchy](/api-guide/recipes/browse-hierarchy).
 
 ## Link people to official sources
 
-Each result carries source links, and any of them may be null.
-For user-facing links, prefer the official government link (state legislature or govinfo.gov).
+Show readers the official government link when a result has one. Source links can be `null`.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Pagination" href="/api-guide/pagination">
-    Page predictably with `limit`, `offset`, and `hasMore`.
+    Page through results with `limit`, `offset` and `hasMore`.
+  </Card>
+  <Card title="Errors and rate limits" href="/errors/codes">
+    Every error code, with its retry rule.
   </Card>
   <Card title="SDKs" href="/api-guide/sdks/overview">
-    The official Python and TypeScript SDKs handle retries, idempotency and a spend guard for you.
-  </Card>
-  <Card title="Error code reference" href="/errors/codes">
-    Every machine-readable code, with its retry rule.
-  </Card>
-  <Card title="Errors" href="/errors/codes">
-    Status codes, retries and rate limits.
+    Official clients that handle retries, idempotency and a spend limit.
   </Card>
 </CardGroup>

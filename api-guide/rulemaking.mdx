@@ -1,78 +1,78 @@
 ---
 title: "US rulemaking"
-description: "Regulations.gov dockets and documents, Unified Agenda history, OIRA review and CRA links, tied together by the RIN"
+description: "Follow a federal rule from the agency's plan to final text, with dockets, comment periods and White House review"
 ---
 
 Follow a federal rule from the agency's plan to the final text.
-The Rulemaking API ties together the Unified Agenda, White House review, public comment dockets, the Federal Register and the CFR.
-It joins them by the rule's Regulation Identifier Number (RIN, for example `2060-AV13`).
-For rules made by states, use the [state administrative registers](/api-guide/registers) instead: federal rulemaking covers federal agencies only.
+Vaquill AI ties the plan, White House review, public comment file and Federal Register notices to one rule number.
+For rules made by states, see [state administrative registers](/api-guide/registers).
 
 <Columns cols={3}>
-  <Card title="9 routes" icon="route">dockets, RINs, agenda history and committee records</Card>
-  <Card title="Fall 1995 onward" icon="calendar">Unified Agenda entries that carried a RIN</Card>
-  <Card title="One RIN" icon="link">ties plan, review, docket, Federal Register and CFR together</Card>
+  <Card title="Fall 1995 onward" icon="calendar">Unified Agenda, the agencies' published rule plans</Card>
+  <Card title="January 1997 onward" icon="clock-rotate-left">Changes to the Code of Federal Regulations (CFR)</Card>
+  <Card title="One rule number" icon="link">The Regulation Identifier Number (RIN) ties the records together</Card>
 </Columns>
 
 ## What you can do
 
-- See where a federal rule stands from one RIN: plan, review, proposal, final rule.
-- Read the public docket for a rule, with its comment periods and documents.
-- Trace a rule back to the agency's Unified Agenda entries over the years.
-- Find the OIRA review, Congressional Review Act resolution or public law connected to a rule.
-- Read the records of the federal rules committees behind the Federal Rules of Procedure.
+- See where a rule stands: planned, under review, proposed or final.
+- Read its docket (the public file for the rule), with comment periods and documents.
+- Find the White House review, disapproval resolution or public law tied to it.
+- See what has changed in one part of the CFR.
+- Read the records of the committees that draft the Federal Rules of Procedure.
 
 ## Coverage
 
 | Source | What you get |
 |---|---|
-| Regulations.gov | Dockets and document metadata: agency, type, title, RIN, comment periods, Federal Register document numbers |
-| Unified Agenda | One entry per edition that carried a RIN, from Fall 1995 onward, with the stage, priority and timetable the agency printed |
-| OIRA regulatory review | Each review (Executive Order 12291 until 1993, 12866 since) with its dates, decision, and the Federal Register document it cleared |
+| Regulations.gov | Dockets and document details: agency, type, title, comment periods and Federal Register numbers |
+| Unified Agenda | Each edition's stage, priority and timetable for a rule, from Fall 1995 |
+| OIRA (White House) regulatory review | Review dates, decision and the Federal Register document it cleared |
 | Congress.gov | Congressional Review Act disapproval resolutions and rule submissions |
-| GAO | Major rule reports, a partial listing |
-| Federal Register, CFR, USC | Cross-links to documents, CFR parts and public laws, each with the basis and quality of the link |
+| GAO | Major rule reports |
+| List of Sections Affected | Every change to CFR text, from January 1997 |
+| uscourts.gov | Records of the federal Rules Committees |
+| Federal Register, CFR, US Code | Links to documents, CFR parts and public laws |
 
-Comment texts, attachments and commenter data are not included.
+Not covered yet:
 
-### Known gaps
-
-- A docket with no RIN cannot be found by RIN. A docket missing from a RIN page does not mean none exists.
-- `commentCount` is `null` for most dockets and documents. `null` means not measured, never zero.
-- The GAO major rule report listing is partial.
-- Not every rule goes through OIRA review.
+- Comment texts, attachments and commenter data.
+- A docket with no RIN cannot be found by RIN, so a missing docket does not prove none exists.
+- Most dockets and documents have no comment count. A blank count means not measured, never zero.
+- The GAO major rule report list is partial.
 
 ## How fresh it is
 
-Dockets and documents show the current state, with the time we last saw them in `asOf`.
-The free coverage route reports `lastRefreshAt` and a `status` (`ok`, `stale` or `unmeasured`) for each source.
-See [Check coverage](#check-coverage).
+Dockets and documents show their current state, with the time we last saw them.
+A free coverage check shows when each source was last refreshed.
 
 ## For developers
 
+Use an API key with the `research:read` scope: see [Authentication](/api-guide/authentication).
+Every parameter and response field is in the [US API reference](/api-reference/us-rulemaking/everything-we-hold-for-one-rin).
+
 ### Endpoints
 
-
-Nine `GET` routes serve rulemaking.
-Use an API key with the `research:read` scope, as in [Authentication](/api-guide/authentication).
-Prices are in [credits](/api-guide/authentication).
-
-| Endpoint | What it does | Source |
+| Endpoint | What it does | Credits |
 | --- | --- | --- |
-| `GET /us/rulemaking/dockets/{docketId}` | One docket, with document counts by type and the comment count when measured | Regulations.gov |
-| `GET /us/rulemaking/dockets/list` | Dockets, most recently modified first, filtered. Charged per page. | Regulations.gov |
-| `GET /us/rulemaking/dockets/{docketId}/documents` | The documents of one docket in posting order. Charged per page. | Regulations.gov |
-| `GET /us/rulemaking/rins/{rin}` | Everything held for one RIN, with the quality of every link | All sources |
-| `GET /us/rulemaking/rins/{rin}/agenda` | Unified Agenda history of one RIN, newest edition first. Charged per page. | Unified Agenda |
-| `GET /us/rulemaking/coverage` | What is held, per source, and how fresh it is. Free. | All sources |
-| `GET /us/rulemaking/committee-records/list` | Rules Committee records, most recent first, filtered. Charged per page. | uscourts.gov |
-| `GET /us/rulemaking/committee-records/{recordId}` | One committee record, its dockets and rule links, and a window of page text | uscourts.gov |
-| `GET /us/rulemaking/lsa` | Every change the List of Sections Affected records for one CFR part or section, from January 1997, oldest first. Charged per page. | GPO List of Sections Affected |
+| `GET /us/rulemaking/rins/{rin}` | Everything held for one RIN | Per call |
+| `GET /us/rulemaking/rins/{rin}/agenda` | Unified Agenda history of one RIN | Per page |
+| `GET /us/rulemaking/dockets/list` | Find dockets | Per page |
+| `GET /us/rulemaking/dockets/{docketId}` | One docket | Per call |
+| `GET /us/rulemaking/dockets/{docketId}/documents` | Documents of one docket, oldest first | Per page |
+| `GET /us/rulemaking/committee-records/list` | Find Rules Committee records | Per page |
+| `GET /us/rulemaking/committee-records/{recordId}` | One committee record with page text | Per call |
+| `GET /us/rulemaking/lsa` | Changes to one CFR part or section | Per page |
+| `GET /us/statutes/section/{actId}/rulemaking` | Federal Register documents behind a CFR section | Per call |
+| `GET /us/statutes/part/{title}/{part}/rulemaking` | Federal Register documents for a CFR part | Per page |
+| `GET /us/rulemaking/coverage` | What is held and how fresh | Free |
+
+A cursor works only with the filters that produced it: see [Pagination](/api-guide/pagination).
 
 ### Look up a RIN
 
-The RIN is `NNNN-AANN`, and lower case is accepted.
-The abridged response in the second example uses placeholder values.
+A RIN looks like `2060-AV13`.
+The answer holds the latest agenda entry, reviews, dockets, Federal Register documents, CFR parts and public laws.
 
 <Accordion title="Example: look up one RIN">
 
@@ -83,86 +83,22 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/rins/2060-AV13" \
 
 </Accordion>
 
-<Accordion title="Example: abridged response for one RIN">
+- `status` shows how proposal and final rule pair up. `linked` means a proposed and a final rule are paired.
+- `isUmbrella` marks a RIN that covers many unrelated documents, so no pairing is claimed.
+- `docketsTruncated` and `linksTruncated` warn you that a long list was cut.
+- `legalDeadlines` lists the statutory and judicial deadlines the agency printed.
+- `federalRegister[].actId` points to the Federal Register document: see [Federal coverage](/api-guide/coverage/federal).
 
-```json
-{
-  "rin": "2060-AV13",
-  "title": "...",
-  "status": "linked",
-  "stage": "Completed Actions",
-  "isUmbrella": false,
-  "agenda": {
-    "editions": 12,
-    "firstEdition": "201710",
-    "lastEdition": "202510",
-    "latest": { "editionId": "202204", "stage": "...", "priority": "...", "agencyAcronym": "EPA" }
-  },
-  "reviews": [
-    {
-      "reviewKey": "...",
-      "dateReceived": "...",
-      "dateCompleted": "...",
-      "decision": "...",
-      "economicallySignificant": true,
-      "status": "concluded",
-      "linkStatus": "linked",
-      "frCitation": "..."
-    }
-  ],
-  "dockets": [
-    {
-      "docketId": "EPA-HQ-OAR-2021-0208",
-      "documentCount": 0,
-      "openDocumentCount": 0,
-      "commentCount": null,
-      "sourceUrl": "https://www.regulations.gov/docket/EPA-HQ-OAR-2021-0208"
-    }
-  ],
-  "federalRegister": [
-    { "documentNumber": "2021-03456", "role": "proposed", "basis": "...", "quality": "verified" }
-  ],
-  "cfrParts": [{ "cfrTitle": 40, "cfrPart": "60", "basis": "...", "quality": "verified" }],
-  "publicLaws": [],
-  "craDisapprovals": [],
-  "relatedRins": [],
-  "coverage": [{ "source": "...", "held": true, "note": null }],
-  "asOf": "2026-11-03T05:00:00Z",
-  "creditsConsumed": 3,
-  "processingTimeMs": 41.2
-}
-```
-
-</Accordion>
-
-| Field | Meaning |
-|---|---|
-| `status` | How the RIN's Federal Register documents pair up: `linked` (a proposed and a final rule are paired), `final_only`, `pending`, `corrections_only`, `partial`, `ambiguous`, or `null` when no pairing is held |
-| `isUmbrella` | An umbrella RIN covers many unrelated documents. No proposal-to-final pairing is claimed for it |
-| `agenda` | Edition count, first and last edition, and the newest entry (`latest`) |
-| `reviews[].decision` | OIRA's decision as printed |
-| `reviews[].linkStatus` | `linked`, `ambiguous`, `umbrella_rin`, `no_candidate`, `no_fr_for_rin`, `pending` or `not_applicable`. `frActId` and `frCitation` are set only when it is `linked` |
-| `legalAuthorities` | The authority lines (`text`, `kind`) the newest Unified Agenda edition printed, for example `42 USC 7401 et seq.`. Empty when none was printed |
-| `legalDeadlines` | Statutory and judicial deadlines the newest edition printed: `type`, `actionStage`, `dateRaw` (as printed, which may be a month or a year only) and `description` |
-| `dockets[].linkedVia` | How the docket was tied to the RIN: `agency_rin` (the agency entered the RIN on the docket in Regulations.gov), `spine_link` (a verified cross-link no other RIN claims) or `federal_register` (a Federal Register document that carries only this RIN names the docket). When several apply, the first in that order is served |
-| `dockets[].openDocumentCount` | Documents of that docket currently open for comment |
-| `docketsTotal`, `docketsTruncated` | `dockets` holds the 50 most recently modified. `docketsTotal` counts them all, and `docketsTruncated` is `true` when some were left out |
-| `linksTotal`, `linksTruncated` | The link lists hold at most 300 links in all. `linksTruncated` is `true` when an umbrella RIN holds more, so the lists are a partial view |
-| `federalRegister[].role` | `proposed`, `final`, `correction`, `extension` or `other` |
-| `coverage` | Per source, whether we hold anything for this RIN and why not |
-| `freshness` | How current each source behind the answer is: `spineBuiltAt` (when the cross-links were last built), `federalRegisterCheckedAt` (newest check of a linked Federal Register document, `null` when none is linked), `agendaEdition` and `agendaRunDate` (newest Unified Agenda edition carrying the RIN) |
-
-#### Confidence labels
-
-Every cross-link carries a `basis`, which says how the link was made, and a `quality`:
+Each link to another source carries a `quality`:
 
 | `quality` | Meaning |
 |---|---|
-| `verified` | The link rests on an identifier the sources share |
-| `candidate` | A plausible link that is not confirmed. Check it before you rely on it |
-| `ambiguous` | No confident link, so no pick is named. It carries no `actId` |
+| `verified` | The sources share an identifier |
+| `candidate` | Plausible but not confirmed. Check it before you rely on it |
+| `ambiguous` | No confident match, so none is picked |
 
-### Unified Agenda history
+For the rule's plan over the years, call the agenda route.
+`from` and `to` are editions written as `YYYYMM`, such as `202510`.
 
 <Accordion title="Example: Unified Agenda history from April 2021">
 
@@ -173,65 +109,17 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/rins/2060-AV13/agenda?from=202
 
 </Accordion>
 
-`from` and `to` are edition ids (`YYYYMM`, for example `202510`), and `from` must not be after `to`.
-`limit` is 1 to 100, default 25.
-Each entry in `editions` carries these fields:
-
-| Field | Meaning |
-|---|---|
-| `editionId`, `season`, `year`, `runDate` | The Unified Agenda edition the entry comes from |
-| `title`, `abstract` | The agency's title and abstract |
-| `stage`, `rinStatus`, `priority`, `major` | Stage, status, priority and major-rule flag as the agency printed them |
-| `stageChanged` | `true` when `stage` differs from the previous edition in time order. `false` for the oldest edition and when either stage is missing |
-| `agencyCode`, `agencyName`, `agencyAcronym`, `parentAgencyName` | The agency that carried the entry, and its parent agency when the edition printed one (otherwise `null`) |
-| `cfrParts` | CFR locations the edition names, as `40 CFR 60`, or `40 CFR` when only a title was printed. Empty when none was parsed |
-| `furtherInfoUrl` | Served only when it is an official `.gov` or `.mil` link |
-| `publicCommentUrl` | The agency's public comment link |
-| `sourceUrl` | The entry on reginfo.gov |
-| `timetable` | The agency's actions. Each has `action`, `dateRaw`, `dateValue`, `datePrecision` and, when the agency printed one, `frCitation`, `frVolume` and `frPage` |
-
 ### Dockets and documents
 
-<Accordion title="Example: fetch one docket">
+You can filter dockets by `agencyId`, `hasRin` or `modifiedSince`.
+You can filter documents by `documentType` or `openForComment`.
 
-```bash
-curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/EPA-HQ-OAR-2021-0208" \
-  -H "Authorization: Bearer vq_key_..."
-```
+- `rin` is the number the agency entered on the docket.
+- If it entered none, `rin` is the one verified number we hold, and `rinSource` is `spine`.
+- `spineRin` appears when our verified number differs from the agency's.
+- A `null` `openDocumentCount` means not measured, never zero.
 
-</Accordion>
-
-A docket carries these fields:
-
-| Field | Meaning |
-|---|---|
-| `docketId`, `agencyId`, `title`, `abstract` | Identity and description from Regulations.gov |
-| `docketType` | `Rulemaking` or `Nonrulemaking` |
-| `rin`, `rinSource`, `spineRin` | The docket's RIN, where it came from, and a differing verified RIN from the spine (see below) |
-| `lastModifiedAt` | The field the `modifiedSince` and `modifiedUntil` window reads |
-| `modifyDate` | A second modification date from the docket's detail record, as `YYYY-MM-DD`. The full timestamp is in `lastModifiedAt`. `null` until that record is fetched |
-| `abstract` | The docket abstract. `null` means not fetched yet or none printed, never an empty abstract |
-| `documentCount`, `documentTypeCounts` | Documents held, in total and by type |
-| `openDocumentCount` | Documents whose comment period is open now. `null` means not measured, never zero |
-| `firstPostedAt`, `latestPostedAt` | Posting date of the oldest and the newest document held. `null` when no document has one |
-| `commentStartAt`, `commentEndAt` | The earliest comment period start and the latest comment period end across the documents. `null` when none carries one |
-| `proposedRule` | The first `Proposed Rule` document posted in the docket, as `documentId`, `frDocNum` and `postedAt`. `null` when none is held |
-| `finalRule` | The last `Rule` document posted in the docket, with the same three fields. `null` when none is held |
-| `agendaEditionCount`, `agendaLatestStage` | Unified Agenda editions that carry the docket's RIN, and the stage of the newest entry as printed. Both `null` when the docket has no RIN, and `agendaLatestStage` is `null` when the agenda holds none |
-| `commentCount`, `commentCountAsOf` | The comment count when measured, and when it was taken |
-| `sourceUrl`, `asOf` | The docket on Regulations.gov, and when we last saw it there |
-
-The list route returns the shorter summary: identity, `rin`, `rinSource`, `spineRin`, `lastModifiedAt`, `commentCount`, `commentCountAsOf`, `sourceUrl` and `asOf`.
-Fetch one docket for the fields above.
-
-<Accordion title="How rin, rinSource and spineRin relate">
-`rin` is the RIN the agency entered on the docket.
-When the agency entered none, it is the single verified RIN we hold for the docket. `rinSource` says which: `regulations_gov` or `spine`.
-`rin` and `rinSource` are null when neither exists, or when several RINs match.
-`spineRin` is set only when our verified RIN differs from the agency's. `rin` then stays the agency's value.
-</Accordion>
-
-List dockets with filters:
+<AccordionGroup>
 
 <Accordion title="Example: list EPA dockets that carry a RIN">
 
@@ -242,16 +130,14 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/list?agencyId=EPA&hasR
 
 </Accordion>
 
-| Parameter | Meaning |
-|---|---|
-| `agencyId` | Regulations.gov agency id, for example `EPA` |
-| `docketType` | `Rulemaking` or `Nonrulemaking`. Case is ignored |
-| `rin` | One normalized RIN, for example `2060-AV13` |
-| `hasRin` | `true` for dockets that carry a RIN, whether the agency entered it or the spine supplies it (see `rinSource`), `false` for those that do not |
-| `modifiedSince`, `modifiedUntil` | Window on the publisher's last modified time. `modifiedSince` must be before `modifiedUntil` |
-| `limit`, `cursor` | Page size 1 to 100 (default 50) and the cursor of the previous page |
+<Accordion title="Example: fetch one docket">
 
-The documents of one docket:
+```bash
+curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/EPA-HQ-OAR-2021-0208" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+</Accordion>
 
 <Accordion title="Example: the final rules in one docket">
 
@@ -262,31 +148,12 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/dockets/EPA-HQ-OAR-2021-0208/d
 
 </Accordion>
 
-Filters are `documentType`, `openForComment`, `postedFrom` and `postedTo`.
-Each document carries these fields:
-
-| Field | Meaning |
-|---|---|
-| `documentId`, `documentType`, `subtype`, `title` | Identity and kind |
-| `docketId`, `agencyId` | The docket the document belongs to and its Regulations.gov agency id |
-| `postedAt` | When the document was posted |
-| `commentStartAt`, `commentEndAt`, `openForComment`, `withinCommentPeriod`, `allowLateComments` | The comment period and whether it is open |
-| `withdrawn` | Whether the document was withdrawn |
-| `lastModifiedAt` | Regulations.gov's last modified time for the document |
-| `cfrPart`, `frPages` | The CFR part and Federal Register start and end page the document prints. `null` until the detail record is fetched, which is done in batches for rules and proposed rules |
-| `frDocNum` | The Federal Register document number as Regulations.gov prints it |
-| `frDocNumNorm` | The same number in the form used to join to the Federal Register (`2021-03456`) |
-| `commentCount`, `commentCountAsOf` | The comment count when measured, and when it was taken. `null` means not measured, never zero |
-| `sourceUrl`, `asOf` | The document on Regulations.gov, and when we last saw it |
-
-### Paging
-
-The list routes return `nextCursor`, which is `null` on the last page.
-Pass it back as `cursor` with the same filters.
-A cursor is bound to the filters that produced it, and a cursor used with other filters answers `422` without a charge.
-See [Pagination](/api-guide/pagination).
+</AccordionGroup>
 
 ### Check coverage
+
+`GET /us/rulemaking/coverage` is free.
+Each source has a `lastRefreshAt` date and a `status`: `ok`, `stale` or `unmeasured`.
 
 <Accordion title="Example: free coverage check">
 
@@ -297,15 +164,22 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/coverage" \
 
 </Accordion>
 
-This call is free.
-Each entry in `sources` has `name`, `rowCounts`, `latestChange`, `lastRefreshAt`, `measuredAt`, `status` and `limitations`.
-`status` is `ok`, `stale` or `unmeasured`.
-`agendaEditions` lists the Unified Agenda editions held.
-
 ### Rules Committee records
 
-The last two routes in the [endpoint table](#endpoints) serve records of the Judicial Conference Rules Committees (Standing, Appellate, Bankruptcy, Civil, Criminal and Evidence) from uscourts.gov.
-Records include meeting minutes, agenda books, committee reports, rules packages, preliminary drafts, public comments and rules suggestions.
+The Judicial Conference Rules Committees draft the Federal Rules of Procedure and Evidence.
+Their records include minutes, agenda books, reports, drafts, public comments and suggestions.
+
+- Filter the list by `committee`, `docType`, `year`, `docketId` or `ruleSet`, and narrow a rule set by `rule`.
+- `rule` needs `ruleSet`, or the call returns 422 and is not charged.
+- Docket and rule links carry a `confidence`. Treat `candidate` links as leads to check.
+- One record returns 50 pages of text by default, up to 200 with `pageLimit`. Pass `nextPage` as `pageFrom` to continue.
+- Scanned pages may have no text yet (`textAvailable: false`).
+
+Public comments and rules suggestions name private people.
+Their title, file name, source links and page text are withheld (`textWithheld: true`).
+The record, its date, dockets and rule links are still served.
+
+<AccordionGroup>
 
 <Accordion title="Example: Civil Rules Committee records on Rule 26">
 
@@ -316,34 +190,6 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/committee-records/list?committ
 
 </Accordion>
 
-| Parameter | Meaning |
-|---|---|
-| `committee` | `Standing`, `Appellate`, `Bankruptcy`, `Civil`, `Criminal`, `Evidence` or `General` |
-| `docType` | One document type; see the values below |
-| `year` | Year of the record |
-| `ruleSet` | `FRCP`, `FRAP`, `FRBP`, `FRCRP` or `FRE`: records that discuss a rule of this set |
-| `rule` | A rule number such as `26`. Needs `ruleSet`, because five rule sets each have a Rule 5. Without it the call answers `422` before any charge |
-| `docketId` | A comment docket, for example one from [Dockets and documents](#dockets-and-documents). On its own it also returns `candidate` links (a title, or a rule set and year, match), which are leads to check |
-| `minConfidence` | `verified`, `probable` or `candidate`: keep only docket and rule links of that confidence or stronger, in `docketId` and `ruleSet` matches |
-| `limit`, `cursor` | Page size 1 to 100 (default 50) and the `nextCursor` of the previous page. A cursor is bound to the filters that produced it |
-
-<Expandable title="docType values">
-`meeting_minutes`, `agenda_books`, `committee_reports`, `rules_packages`, `preliminary_drafts`, `superseded_pamphlets`, `rules_comments`, `rules_suggestions`, `fjc_studies`, `past_members`, `special_projects`, `style_resources`, `transcripts_testimony`, `rules_comments_archive`.
-</Expandable>
-
-A list entry carries these fields. Page text is not in the list.
-
-| Field | Meaning |
-|---|---|
-| `recordId` | `rcr_` and 24 hex characters |
-| `committee`, `docType`, `title`, `year` | Which committee, what kind of record, and its title and year |
-| `meetingDate`, `meetingDatePrecision` | The meeting, for minutes and agenda books, and how exact the date is |
-| `publishedDate`, `publishedDatePrecision` | The publisher's date (release, or submission for a comment or suggestion), and how exact it is |
-| `sourceUrl`, `itemUrl`, `filename` | Where the original sits on uscourts.gov, and its file name |
-| `textWithheld`, `textStatus`, `textQuality` | Whether the text is served and how good it is (see [Withheld text](#withheld-text)) |
-| `sha256`, `bytes`, `pageCount` | Fingerprint, size and pages of the source file |
-| `withdrawn`, `asOf` | Whether the record was withdrawn, and when we last saw it |
-
 <Accordion title="Example: read the first 50 pages of one record">
 
 ```bash
@@ -353,29 +199,16 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/committee-records/rcr_01234567
 
 </Accordion>
 
-The single record adds `dockets` (the comment dockets it is linked to), `rules` (the Federal Rules it discusses, with `actId` and `mentionCount`) and `pages`.
-Every docket and rule link carries the `method` and `confidence` of the link. Treat a low-confidence link as a candidate.
-`pageFrom` starts the window at a page and `pageLimit` is 1 to 200 pages (default 50).
-`pagesReturned` is the number of pages in this window.
-`nextPage` continues the window (pass it as `pageFrom`) and is `null` on the last one.
-One call is one charge whatever the window.
-A `pageFrom` past the last page returns the metadata with no pages and sets `textNotice`.
-An unknown record answers `404` and is refunded.
-
-A page with no text has `quality: blank`.
-A scanned page not yet read has `quality: needs_ocr`, `textAvailable: false` and `text: null`.
-`textStatus` and `textNotice` describe the record as a whole.
-
-#### Withheld text
-
-Public comments (`rules_comments`, `rules_comments_archive`) and rules suggestions (`rules_suggestions`) name private individuals.
-For these types `title`, `filename`, `sourceUrl`, `itemUrl` and all page text are `null`, `textWithheld` is `true`, and `textNotice` says why.
-The record, its date, its dockets and its rule links are still served.
+</AccordionGroup>
 
 ### List of Sections Affected
 
-`GET /us/rulemaking/lsa` returns every change the Government Publishing Office's List of Sections Affected (LSA) records for one CFR part, or one section of it, from January 1997.
-Monthly issues are cumulative within a year, so each change is returned once, with `firstListedMonth`, `lastListedMonth` and `monthsListed`.
+The Government Publishing Office's List of Sections Affected (LSA) records changes to the CFR.
+`cfrTitle` and `cfrPart` are required.
+Narrow with `section`, `fromMonth`, `toMonth` or `changeType`.
+
+Each change is returned once, oldest first.
+Entries for a whole part are returned only when you leave out `section`.
 
 <Accordion title="Example: changes to 21 CFR 314.50 since 2020">
 
@@ -386,94 +219,31 @@ curl "https://api.vaquill.ai/api/v1/us/rulemaking/lsa?cfrTitle=21&cfrPart=314&se
 
 </Accordion>
 
-| Parameter | Meaning |
-|---|---|
-| `cfrTitle`, `cfrPart` | Required. CFR title 1 to 50 and part number |
-| `section` | One section. It also matches a range entry that spans it. Part-level entries are returned only without `section` |
-| `fromMonth`, `toMonth` | Window of LSA issues read, `YYYY-MM` |
-| `changeType` | One of `added`, `amended`, `confirmed`, `corrected`, `delayed`, `designated`, `effective_date_change`, `proposed`, `redesignated`, `removed`, `reserved`, `revised`, `stayed`, `suspended`, `transferred`, `withdrawn`. Case is ignored |
-| `limit`, `cursor` | Page size and the cursor of the previous page |
-
-Entries are oldest first.
-`coverage.firstMonth` and `coverage.lastMonth` give the LSA issues held.
-A part with no LSA entries answers an empty list and is not charged.
-
 ### CFR section and part routes
 
-Two routes in the statutes family list the Federal Register documents behind CFR text.
-Each is charged per call.
+These two routes list the Federal Register documents behind CFR text.
 
-| Endpoint | What it does |
-|---|---|
-| `GET /us/statutes/section/{actId}/rulemaking` | Documents linked to one CFR section. `actId` is an act id such as `CFR_T21_P314_S314_50`, or a citation such as `21 CFR 314.50`, which adds the citation resolve charge |
-| `GET /us/statutes/part/{title}/{part}/rulemaking` | Rules, proposed rules and held notices that reference one CFR part, newest first |
-
-A lookup that finds nothing, a part or section that does not exist, and a failure are not charged.
-Both routes take an optional `Idempotency-Key`.
-
-Each entry in `federalRegisterDocuments` carries these fields:
-
-| Field | Meaning |
-|---|---|
-| `documentNumber`, `citation`, `title` | The Federal Register document number, its `91 FR 59988` citation, and a card title that starts with the citation |
-| `docType` | The kind of document, for example `rule` or `proposed_rule` |
-| `publicationDate`, `effectiveOn` | When it was published and when it takes effect |
-| `docketIds`, `rins` | The dockets and RINs the document names |
-| `rulemakingUrl` | An API path for `GET /us/rulemaking/rins/{rin}` when the document has a single RIN. It is metered and is not a link to the document |
-| `htmlUrl`, `pdfUrl` | The document on federalregister.gov, and the govinfo PDF (`null` when the publication date is unknown) |
-| `matchBasis`, `quality`, `tier`, `matchReason` | How the document was linked to the section (section route only; `null` on the part route). `matchBasis` is `printed_note` (the section's source note cites the page) or `date_join` (a rule for the same title and part dated the same day as an eCFR amendment). `quality` is `verified` only when both agree, and `candidate` is a lead, not a finding. `matchReason` explains a weak candidate that matched on title, part and date only |
-| `corrections` | Corrections of the document, nested under it |
-
-The part route also takes these parameters:
-
-| Parameter | Meaning |
-|---|---|
-| `years` | Calendar years read, this one included: 1 to 12, default 5. Early in a year, `years=1` covers only the days elapsed so far. The years read are echoed in `years` |
-| `limit`, `cursor` | `limit` is 1 to 2000. Without it the response holds every row, which can be thousands for a busy part over many years. With it, `nextCursor` goes back as `cursor`, and is `null` on the last page. Each page is charged. |
-
-The part response adds `cfrTitle`, `cfrPart`, `totalDocuments` (rows found across the years read, before any `limit` cut), `years` and `coverage`.
-Notices are held in part: withdrawals, comment period extensions and reopenings, significant guidance and negotiated rulemaking announcements.
-Other notice types are not, so a count is not a count of Federal Register notices.
-`coverage` says so.
-
-The section response adds these fields:
-
-| Field | Meaning |
-|---|---|
-| `actId`, `cfrTitle`, `cfrPart` | The section served |
-| `resolvedFrom` | Present when the identifier you sent was not the act id served, with the `input`, the matched `actId` and `via` |
-| `versions` | One row per amendment: `amendmentDate`, `issueDate`, `substantive`, `documentNumbers` and a `tier`: `confirmed`, `candidate`, `ambiguous` (several documents), `unmatched` or `not_searched` (too old to search) |
-| `legacyPrintedCitations` | Citations before 1994 kept as text, with `volume`, `page`, `printedOn` and `text` |
-| `printedNoteCitations` | Citations as the section's source note prints them |
-| `unresolvedCitations` | Printed citations missing from our corpus. This is not proof they are wrong |
-| `noteIsStale` | `true` when the section was amended after the newest citation its note prints |
-| `coverage` | What is and is not covered |
-
-### Connect to the rest of the API
-
-- **Federal Register.** `federalRegister[].actId` and `reviews[].frActId` point at the Federal Register document in the corpus. The document number is `frDocNumNorm` on a docket document. See [Federal coverage](/api-guide/coverage/federal) for what the Federal Register corpus holds.
-- **CFR.** `cfrParts` gives the CFR title and part a rulemaking amends. Browse the part with the [statute hierarchy](/api-guide/concepts/hierarchy) and read the section text from `/us/statutes`.
-- **US Code.** `publicLaws` and `craDisapprovals` link a rule to the public law behind it or to a Congressional Review Act resolution against it. Resolve a public law or section with [citation formats](/api-guide/concepts/citation-formats).
-- **CFR section and part.** See [CFR section and part routes](#cfr-section-and-part-routes). A lookup that finds nothing is not charged.
-- **Law change alerts.** To be told when the CFR text changes, use [alerts](/api-guide/alerts).
-- **Legislative history.** To read why a federal law says what it says, see [legislative history](/api-guide/legislative-history).
+- The section route takes an act id (`CFR_T21_P314_S314_50`) or a citation (`21 CFR 314.50`). A citation adds the resolve charge.
+- There, only `quality: verified` matches are confirmed. A `candidate` is a lead, not a finding.
+- `noteIsStale` means the section changed after the newest citation its source note prints.
+- `unresolvedCitations` are missing from our corpus, which does not prove they are wrong.
+- The part route reads 5 calendar years by default, including this one. Set `years` for up to 12.
+- The part route returns every row at once unless you set `limit`. Each `cursor` page is charged.
+- It holds only some types of Federal Register notice, so do not use it to count notices.
 
 ### Charges
 
-A page is one charge.
-An empty list page is refunded (`creditsConsumed` 0), and its `note` names the filters applied.
-A `503` is refunded.
-Read `creditsConsumed` on each response for what a call cost.
+Prices are in [credits](/api-guide/authentication), and each response reports `creditsConsumed`.
+Empty list pages, failed calls and lookups that find nothing are not charged.
+Send an `Idempotency-Key` header to make a retry safe: see [Errors](/errors/codes).
 
 ### Errors
 
 | Status | Meaning |
 |---|---|
 | 404 | A docket, RIN or committee record we hold nothing for. Refunded |
-| 422 | A malformed or placeholder RIN (such as `0000-AA00`), an unknown filter value, a bad cursor, or a cursor used with other filters. Not charged |
+| 422 | A malformed or placeholder RIN, an unknown filter value or a bad cursor. Not charged |
 | 503 | A failure on our side. Refunded |
-
-Codes and retry rules are in [Errors](/errors/codes).
 
 ## Related
 

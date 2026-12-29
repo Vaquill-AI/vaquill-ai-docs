@@ -1,120 +1,85 @@
 ---
 title: "Data and privacy"
-description: "What the Vaquill API stores about your requests, who processes them, and how to use it with sensitive client matters."
+description: "What the Vaquill AI API stores about your requests, who processes them, and how to use it with sensitive client matters."
 ---
 
-This page covers the developer API (`api.vaquill.ai`) and the MCP server, not the Vaquill AI chat product. They are separate systems with separate data handling.
+This page says what the Vaquill AI developer API and MCP server store about your requests.
+The Vaquill AI chat product is a separate system with its own data handling.
 
-The API returns US case law, statutes, regulations, court rules and related government sources. It keeps as little of your traffic as possible.
-
-- **Not logged.** We do not write your search text or request bodies to our logs.
-- **Short-term caches.** Retry responses and search caches are kept for up to 24 hours. See the table below.
-- **Not used for training.** We do not train models on your requests or build datasets from them. The [Data Processing Agreement](https://vaquill.ai/dpa) commits Vaquill AI and its sub-processors to the same.
-- **No LLM provider.** Statute search sends query text to Voyage AI for embeddings and re-ranking. Case law search does not.
+- **Not logged:** we do not write your search text or request bodies to our logs.
+- **Short-term caches:** retry responses and search caches are kept for up to 24 hours.
+- **Not used for training:** we do not train models on your requests or build datasets from them. Our [Data Processing Agreement](https://vaquill.ai/dpa) commits Vaquill AI and its sub-processors to the same.
+- **No LLM provider:** statute search sends query text to Voyage AI for embeddings and re-ranking. Case law search does not.
 
 ## What's stored
 
 | Data | Contains | Retention |
 |---|---|---|
-| API key | A SHA-256 hash for authentication, an encrypted copy so the dashboard can show the key again, and a short display prefix like `vq_key_ab12...` | Until you revoke the key |
+| API key | A SHA-256 hash, an encrypted copy so the dashboard can show the key, and a short prefix like `vq_key_ab12...` | Until you revoke the key |
 | API call log | One row per call: endpoint, HTTP status, response time, credits charged, API key and user agent. No query text, bodies or headers. | Used to report usage per key |
 | Usage counters | Call counts per key, per day, per endpoint | 48 hours |
-| Retry responses | The response to a charged call sent with an `Idempotency-Key` (see [Errors](/errors/codes)). It can repeat part of your request, such as citations from a brief. The SDKs send this header by default. | 24 hours |
-| Search caches | Query embeddings, ranked results, and recent case law answers held as a fallback if the database is down. No query text. | Rankings 5 minutes; case law answers 6 hours; embeddings up to 24 hours |
-| Billing ledger | User ID, credit amount, endpoint label (for example `statutes.search`) and timestamp | Permanent billing record |
-| Law Change Alerts watch | Webhook URL, an encrypted webhook secret used to sign deliveries with `X-Vaquill-Signature`, email address and the board you watch. The secret is never returned by any endpoint. | Until you delete the watch |
-| Webhook delivery attempts | Status code, success or failure, a short error string and attempt number. Not the payload. Shown by `GET /watches/{watchId}/deliveries`. | 90 days |
+| Retry responses | Responses to charged calls sent with an [`Idempotency-Key`](/errors/codes). They can repeat part of your request, such as citations from a brief. The SDKs send this header by default. | 24 hours |
+| Search caches | Query embeddings, ranked results and recent case law answers. No query text. | Rankings 5 minutes; case law answers 6 hours; embeddings up to 24 hours |
+| Billing ledger | User ID, credit amount, endpoint label (such as `statutes.search`) and timestamp | Permanent billing record |
+| [Law Change Alerts](/api-guide/alerts) watch | Webhook URL, encrypted signing secret (never returned), email address and watched board | Until you delete the watch |
+| Webhook delivery attempts (`GET /watches/{watchId}/deliveries`) | Status code, success or failure, short error string and attempt number. Not the payload. | 90 days |
 | Request observability | Route template, status code and response time. No bodies. | Sampled |
 
 Error monitoring runs with personally identifiable information (PII) collection disabled.
 
-## Processors and regions
+## Pasted text and briefs
 
-| Processor | What it sees | Where |
-|---|---|---|
-| Voyage AI | Statute search text, to create an embedding and re-rank results | See the register |
-| Our application servers | Requests and responses | See the register |
-| Case law database | Search words and citations | See the register |
-| Cloudflare | Edge traffic, served from the location nearest the caller | Edge locations worldwide |
-| Account database, payments, email, error monitoring | No query text | See the register |
-
-The full sub-processor register is available to customers and their counsel at [contact@vaquill.ai](mailto:contact@vaquill.ai).
-We give at least 7 days' notice before adding a sub-processor.
-
-## Citation extraction
-
-`POST /us/statutes/extract-citations` takes up to 200,000 characters of your text, finds the statute citations in it and looks each one up.
-We do not log the text or send it to an LLM.
-With an `Idempotency-Key`, the response is kept for 24 hours and can contain the citations found in your text.
-
-## Brief checks
-
-`POST /us/cases/resolve` also takes up to 200,000 characters of your text.
+Citation extraction (`POST /us/statutes/extract-citations`) and brief checks (`POST /us/cases/resolve`) read text you send.
 
 - We do not log the text or send it to an LLM.
-- Citations found in it are looked up in the case law database.
-- With an `Idempotency-Key`, the response is kept for 24 hours and can contain those citations.
-
-Remove client names and facts before you send a brief.
+- Citations found in a brief are looked up in the case law database.
+- With an `Idempotency-Key`, the response is kept for 24 hours and can contain citations from your text.
+- Remove client names and facts before you send a brief.
 
 The API has no document upload or document storage.
 
-## Sensitive and regulated matters (HIPAA, client confidences)
+## Processors and regions
+
+| Processor | What it sees |
+|---|---|
+| Voyage AI | Statute search text, to create an embedding and re-rank results |
+| Our application servers | Requests and responses |
+| Case law database | Search words and citations |
+| Cloudflare | Edge traffic, served worldwide from the location nearest the caller |
+| Account database, payments, email, error monitoring | No query text |
+
+Regions are listed in the full sub-processor register.
+Customers and their counsel can ask for it at [contact@vaquill.ai](mailto:contact@vaquill.ai).
+We give at least 7 days' notice before adding a sub-processor.
+
+## HIPAA and client confidences
 
 We do not sign Business Associate Agreements today.
-The API does not need protected health information or client facts. A request is a legal research question, such as "Florida statute of limitations for medical malpractice".
+The API does not need protected health information or client facts.
 
-<Accordion title="Using this with HIPAA or client-confidential work">
-  Keep the sensitive part of the request inside your environment:
+Keep those details inside your own system.
+Send only the legal question, such as "Florida statute of limitations for medical malpractice".
 
-  <Steps>
-    <Step title="Your user asks a question">
-      The question may contain patient or client details. That stays inside your platform.
-    </Step>
-    <Step title="Your system decomposes it">
-      Your application or agent works out the legal question and strips identifiers.
-    </Step>
-    <Step title="Only the legal question reaches Vaquill AI">
-      You call the API or MCP server to search for the relevant section or resolve a citation.
-    </Step>
-    <Step title="We return the law">
-      No client data reaches our systems.
-    </Step>
-  </Steps>
-
-  If that does not work for you, a [bulk license](/api-guide/bulk-and-sql) takes Vaquill AI out of the query path.
-  We deliver the corpus under contract, and you run search in your own environment under your own BAAs and controls.
-</Accordion>
+If that does not work for you, a [bulk license](/api-guide/bulk-and-sql) takes Vaquill AI out of the query path.
+You then run search in your own environment, under your own BAAs and controls.
 
 ## Security and contracts
 
-- **Certifications.** We do not hold a SOC 2 Type II, HITRUST or ISO 27001 report today. We complete security questionnaires and walk your engineers through the architecture.
-- **Breach notification.** We notify the account administrator within 72 hours of learning of a breach that affects your data. See section 2.9 of the [DPA](https://vaquill.ai/dpa) and section 7 of [vaquill.ai/security](https://vaquill.ai/security).
-- **DPA.** Available at [vaquill.ai/dpa](https://vaquill.ai/dpa).
-- **Encryption.** AES-256 at rest for the database, TLS in transit.
-
-## Multiple clients on one account
-
-Several API keys per account, one key or organization per client, and building a product on the API are covered in [Rights and licensing](/api-guide/rights-and-licensing#multiple-clients-and-end-users).
-
-## What we don't do (yet)
-
-There is no self-serve control to set a custom retention window or request early deletion of your account's records.
-If you need that, or a signed data processing agreement, email [support](mailto:contact@vaquill.ai).
+- **Certifications:** we do not hold a SOC 2 Type II, HITRUST or ISO 27001 report today. We complete security questionnaires and walk your engineers through the architecture.
+- **Breach notice:** we notify the account administrator within 72 hours of learning of a breach that affects your data. See section 2.9 of the [DPA](https://vaquill.ai/dpa) and section 7 of [vaquill.ai/security](https://vaquill.ai/security).
+- **Encryption:** AES-256 at rest for the database, TLS in transit.
+- **Retention and deletion:** there is no self-serve control to set a retention window or request early deletion. For that, or a signed data processing agreement, email [contact@vaquill.ai](mailto:contact@vaquill.ai).
 
 ## Related
 
 <CardGroup cols={2}>
-  <Card title="Authentication" href="/api-guide/authentication">
-    How API keys work and how to rotate them.
+  <Card title="Rights and licensing" href="/api-guide/rights-and-licensing">
+    What you may build with the data, including for multiple clients.
   </Card>
   <Card title="Law Change Alerts" href="/api-guide/alerts">
-    Webhook signing, delivery history, and what a subscription stores.
+    Webhook signing and delivery history.
   </Card>
-  <Card title="Bulk data and SQL" href="/api-guide/bulk-and-sql">
-    Run search in your own environment, outside the query path.
-  </Card>
-  <Card title="Rights and licensing" href="/api-guide/rights-and-licensing">
-    What you may build and redistribute with the data.
+  <Card title="Bulk and SQL access" href="/api-guide/bulk-and-sql">
+    Run search in your own environment.
   </Card>
 </CardGroup>

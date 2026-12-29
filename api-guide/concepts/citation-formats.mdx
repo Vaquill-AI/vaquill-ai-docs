@@ -1,30 +1,22 @@
 ---
 title: "Citation formats"
-description: "Which citation strings resolve, why the form your state prints is the safest to send, and which forms are refused on purpose."
+description: "Which citation strings resolve, which are refused, and how to read an answer that is not exact."
 ---
 
-Citation resolution turns a citation such as `42 U.S.C. § 1983` or `Ga. Code Ann. § 51-1-6` into the one section it names.
+Citation resolution turns a citation such as `42 U.S.C. § 1983` into the one section it names.
 It covers statutes, regulations, constitutions and court rules.
-It does not resolve case citations. Use [case citation lookup](/api-guide/case-law-search#look-up-citations) for those.
+For cases, use [case citation lookup](/api-guide/case-law-search#look-up-citations).
 
-The single lookup is `GET /us/statutes/resolve`.
-The batch lookup (`POST /us/statutes/resolve`) takes up to 50 citations at a time.
+Developers use `GET /us/statutes/resolve` for one citation, or `POST /us/statutes/resolve` for up to 50.
 
 ## The rules
 
-- Bluebook form and the form a state's own courts use resolve to the same section.
-- Some acronyms belong to two or more states (`G.S.`, `CR`, `RAP`). Pass `state` or the lookup is refused.
+- The safest string to send is the `citation` value we returned for that section, such as `O.C.G.A. § 51-1-6`.
+- Some acronyms belong to two or more states. Pass `state` or the lookup is refused.
 - `state` and [`corpusType`](/api-guide/concepts/corpus-types) narrow a lookup. They never redirect one.
-- A flagged answer (`matchLevel` present) is not an exact match. For strict verification, accept only responses with none.
-- The safest string to send is the `citation` we returned for that section.
+- An answer with `matchLevel` is not an exact match. For strict checking, accept only answers without it.
 
-## Send back the citation we gave you
-
-Every section we return has a `citation` field, such as `O.C.G.A. § 51-1-6`.
-Sending that string back always resolves to the same section.
-Store the `citation` value we return rather than a form you build.
-
-<Accordion title="Example: resolve a citation from a search result">
+<Accordion title="Example: resolve one citation">
 
 ```bash
 curl -G https://api.vaquill.ai/api/v1/us/statutes/resolve \
@@ -36,49 +28,42 @@ curl -G https://api.vaquill.ai/api/v1/us/statutes/resolve \
 
 ## Accepted variants
 
-Bluebook and the form a state's own courts use resolve to the same section.
+Bluebook form and the form a state's own courts use resolve to the same section.
 
-| Variant | Example | Note |
-|---|---|---|
-| State form | `Ga. Code Ann. § 51-1-6` and `O.C.G.A. § 51-1-6` | The same Georgia section |
-| State form | `Wash. Rev. Code § 59.18.060` and `RCW 59.18.060` | The same Washington section |
-| Code name after the section | `§ 292.290, RSMo`, `§ 162.41, Fla. Stat.` | Same as the name-first form |
-| Edition year in the code name | `Ala. Code 1975, § 17-14-2` | The year is ignored |
-| Doubled section symbol | `Cal. Civ. Code §§ 1950.5` | |
-| Trailing period | `42 U.S.C. § 1983.` | |
-| Typographic dashes | Non-breaking hyphens, figure dashes | Normalized for you |
-| Pinpoint subsection | `18 U.S.C. § 924(c)(1)` | Resolves to its section. A `pinpoint` object carries the unit. See [Subsections and pinpoints](/api-guide/concepts/pinpoints) |
+| Variant | Example |
+|---|---|
+| State form | `Ga. Code Ann. § 51-1-6` and `O.C.G.A. § 51-1-6` |
+| State form | `Wash. Rev. Code § 59.18.060` and `RCW 59.18.060` |
+| Code name after the section | `§ 292.290, RSMo`, `§ 162.41, Fla. Stat.` |
+| Edition year in the code name (ignored) | `Ala. Code 1975, § 17-14-2` |
+| Doubled section symbol | `Cal. Civ. Code §§ 1950.5` |
+| Trailing period or typographic dashes | `42 U.S.C. § 1983.` |
+| [Pinpoint subsection](/api-guide/concepts/pinpoints) | `18 U.S.C. § 924(c)(1)` |
 
 ## Forms that are refused
 
-Some acronyms belong to two or more jurisdictions.
-When the number after the acronym fits more than one, the lookup returns `resolved: false`.
-Pass `state` and it resolves.
+When an acronym and number fit more than one jurisdiction, the lookup returns `resolved: false`.
+Pass `state` and it resolves, for example `cite=G.S. 52-577&state=ct`.
 
-| Acronym | Kind | Claimed by | Resolves without `state` when the number settles it |
+| Acronym | Kind | Claimed by | Resolves without `state` |
 |---|---|---|---|
 | `MCA` | Statute | Montana and Mississippi Code Annotated | `MCA § 27-2-204` is Montana's three-part number |
-| `IC` | Statute | Indiana and Idaho Code | `IC 34-11-2-1` is Indiana's four-part number, `IC 18-4001` Idaho's two-part one |
-| `G.S.` | Statute | North Carolina and Connecticut General Statutes | `G.S. 1-52` is North Carolina's. `G.S. 52-577` fits both and is refused |
-| `G.L.` | Statute | Massachusetts and Rhode Island General Laws | `G.L. c. 93A, § 2` can only be Massachusetts, and `G.L. 1956 § 9-1-13` Rhode Island |
-| Bare `R.S.` | Statute | Louisiana and New Jersey Revised Statutes | `R.S. 2C:12-1` is New Jersey's. `R.S. 14:30` fits both and is refused |
-| `CR` | Court rule | Kentucky Civil Rules and Washington Superior Court Civil Rules | Never. Pass `state` |
-| `RAP` | Court rule | Washington, Kentucky and West Virginia | Never. Pass `state` |
-| `TCR` | Court rule | Oregon and West Virginia | Never. Pass `state` |
-| `M. R. Civ. P.` | Court rule | Montana and Maine | Never. Pass `state` |
+| `IC` | Statute | Indiana and Idaho Code | `IC 34-11-2-1` is Indiana's, `IC 18-4001` Idaho's |
+| `G.S.` | Statute | North Carolina and Connecticut General Statutes | `G.S. 1-52` is North Carolina's. `G.S. 52-577` is refused |
+| `G.L.` | Statute | Massachusetts and Rhode Island General Laws | `G.L. c. 93A, § 2` is Massachusetts, `G.L. 1956 § 9-1-13` Rhode Island |
+| Bare `R.S.` | Statute | Louisiana and New Jersey Revised Statutes | `R.S. 2C:12-1` is New Jersey's. `R.S. 14:30` is refused |
+| `CR` | Court rule | Kentucky Civil Rules and Washington Superior Court Civil Rules | Never |
+| `RAP` | Court rule | Washington, Kentucky and West Virginia | Never |
+| `TCR` | Court rule | Oregon and West Virginia | Never |
+| `M. R. Civ. P.` | Court rule | Montana and Maine | Never |
 
-For example, `G.S. 52-577` fits North Carolina and Connecticut, so it is refused until you add `state=ct`.
-`CR 56` is Kentucky or Washington, so add `state=wa` for Washington Superior Court Civil Rule 56.
-
-<Accordion title="Forms that name no jurisdiction">
-  Virginia's in-state form is the bare word `Code`, so `cite=Code § 8.01-243&state=va` resolves.
-  Connecticut and North Carolina both print `General Statutes § ...`. Pass `state`, as in `cite=General Statutes § 42a-1-101&state=ct`.
-</Accordion>
+Virginia's bare `Code § 8.01-243` also needs `state=va`.
+So does `General Statutes § ...`, which Connecticut and North Carolina both print.
 
 ## Court rules
 
-Most court rules resolve on the set acronym alone. Punctuation and case do not matter: `I.I.R. 4`, `IIR 4` and `iir 4` are the same citation.
-Acronyms shared between states are in the [refused forms table](#forms-that-are-refused).
+Most court rules resolve on the set acronym alone.
+Punctuation and case do not matter: `I.I.R. 4` and `iir 4` are the same citation.
 
 | You send | Resolves to |
 |---|---|
@@ -88,211 +73,89 @@ Acronyms shared between states are in the [refused forms table](#forms-that-are-
 | `Rule 901, SCRE` | South Carolina Rules of Evidence |
 
 <Accordion title="More accepted forms: local rules, conduct rules, territories">
-  Trial-court local rules must name the court. A bare rule number is never guessed.
 
-  | Group | Example cite |
-  |---|---|
-  | Trial-court local rules | `Cook Cnty. Cir. Ct. R. 2.1`, `LRSF 16.15`, `Phila. R.J.A. 4008`, `Cal. Super. Ct. Alpine Cnty. Local R. 1.1` |
-  | Professional conduct | `Cal. R. Prof. Conduct 1.1`, `Or. RPC 1.1`, `Fla. R. Regulating Fla. Bar 4-1.1` |
-  | Nevada ADR rules | `Nev. R. ADR 1`, `Nev. Arb. R. 14`, `Nev. Med. R. 9` |
-  | Territory codes | `9 Guam Code Ann. § 16.10`, `Am. Samoa Code Ann. § 46.4810`, `14 V.I.C. § 1` |
-  | Territory court rules | `Guam R. Civ. P. 71`, `V.I. R. Civ. P. 6-3` |
-  | Vermont court rules | `Vt. R. Civ. P. 26` or `V.R.C.P. 26` |
+Trial-court local rules must name the court.
+A bare rule number is never guessed.
+
+| Group | Example cite |
+|---|---|
+| Trial-court local rules | `Cook Cnty. Cir. Ct. R. 2.1`, `LRSF 16.15`, `Phila. R.J.A. 4008`, `Cal. Super. Ct. Alpine Cnty. Local R. 1.1` |
+| Professional conduct | `Cal. R. Prof. Conduct 1.1`, `Or. RPC 1.1`, `Fla. R. Regulating Fla. Bar 4-1.1` |
+| Nevada ADR rules | `Nev. R. ADR 1`, `Nev. Arb. R. 14`, `Nev. Med. R. 9` |
+| Territory codes | `9 Guam Code Ann. § 16.10`, `Am. Samoa Code Ann. § 46.4810`, `14 V.I.C. § 1` |
+| Territory court rules | `Guam R. Civ. P. 71`, `V.I. R. Civ. P. 6-3` |
+| Vermont court rules | `Vt. R. Civ. P. 26` or `V.R.C.P. 26` |
+
 </Accordion>
 
-For trial courts held, see [State and territory coverage](/api-guide/coverage/states#court-rules-from-county-and-district-trial-courts).
+For which trial courts are held, see [State and territory coverage](/api-guide/coverage/states#court-rules-from-county-and-district-trial-courts).
 
 ## Scoping with state and corpusType
 
-`state` and `corpusType` narrow a lookup. They never redirect one.
-A citation that disagrees with the scope returns `resolved: false`.
-For example, `cite=O.C.G.A. § 51-1-6&state=tx` does not find a Texas section with the same number.
-
-`corpusType` on `resolve` takes `STATE`, `REGULATION`, `STATE_RULES`, `CONSTITUTION` or `STATE_CONSTITUTION`.
-`STATE` covers statutes of every jurisdiction, federal ones included.
-Any other value, such as `USC`, or an unrecognized `state`, returns a `422` (code `invalid_citation_input`) before any charge.
-
-Scope only when a citation form is shared:
-
-- `8 CCR 1206-2` is Colorado and `22 CCR 76227` is California. Pass `state`.
-- If your citation names a court rule, pass `corpusType=STATE_RULES` so a same-numbered statute cannot answer.
-
-On `POST /us/statutes/search`, `state` and `corpusType` filter the candidates before ranking.
-A recognized citation passed as the `query` is pinned to rank 1. For one exact section, `/us/statutes/resolve` is cheaper.
+- A citation that disagrees with the scope returns `resolved: false`. `O.C.G.A. § 51-1-6` with `state=tx` does not find a Texas section.
+- `corpusType` here takes `STATE`, `REGULATION`, `STATE_RULES`, `CONSTITUTION` or `STATE_CONSTITUTION`.
+- `STATE` covers statutes of every jurisdiction, federal ones included.
+- Any other value, or an unknown `state`, returns `422` (`invalid_citation_input`) and is not charged.
+- `8 CCR 1206-2` is Colorado and `22 CCR 76227` is California, so pass `state`.
+- For a court rule, pass `corpusType=STATE_RULES` so a same-numbered statute cannot answer.
 
 ## When the answer is not the exact unit you cited: `matchLevel`
 
-An exact match carries none of the fields below.
-These optional fields appear on `GET` and `POST /us/statutes/resolve` only when `section` is not the exact unit you cited.
-`resolved` is `true` at every level, so read `matchLevel`.
+An exact match has no `matchLevel`.
+Every level below still returns `resolved: true`, so check the field.
 
-| `matchLevel` | You cite | `section` is | Companion field | Example |
+| `matchLevel` | You cite | `section` is | Also returned | Example |
 |---|---|---|---|---|
-| absent | One section | Exactly that section | None | `42 U.S.C. § 1983` gives `USC_T42_C21_S1983` |
-| `container` | A chapter, series, article, part or amendment | The first section in force inside it (the first of all when none is) | `container` | `Mo. Code Regs. Ann. tit. 10, § 40-6` gives `STATE_MO_CSR_T10_D40_C6_S010`, a chapter of 12 sections |
-| `multiple` | Several sections in one citation | The first of them | `citedSections` | `42 U.S.C. §§ 1983-1985` gives `USC_T42_C21_S1983` |
-| `repaired` | A recognized miscite, or a unit we hold only inside a larger document | The section the repair names, or the whole document | `repair` | `N.Y. Jud. Ct. Acts Law § 475` gives `STATE_NY_AJUD_A15_S475`, read as `N.Y. Judiciary Law § 475` |
-| `register_reference` | A state register page, issue or filing | The register item, or a rule whose history cites it | `registerReference` | `36 Pa. Bull. 510` gives `SREGISTER_PA_V36_P510` |
+| `container` | A chapter, series, article, part or amendment | The first section in force inside it (the first of all when none is) | `container` | `Mo. Code Regs. Ann. tit. 10, § 40-6` |
+| `multiple` | Several sections in one citation | The first of them | `citedSections` | `42 U.S.C. §§ 1983-1985` |
+| `repaired` | A recognized miscite, or a unit held only inside a larger document | The section the repair names, or the whole document | `repair` | `N.Y. Jud. Ct. Acts Law § 475`, read as `N.Y. Judiciary Law § 475` |
+| `register_reference` | A state register page, issue or filing | The register item, or a rule whose history cites it | `registerReference` | `36 Pa. Bull. 510` |
 
 <Warning>
   A flagged answer is the first of several sections, a correction of what you wrote, or a larger document that holds what you cited.
 </Warning>
 
-<AccordionGroup>
-  <Accordion title="container: chapters, series, articles and amendments">
-    `container` carries `kind` (`chapter`, `subchapter`, `series`, `article`, `section` or `amendment`), `label`, `childCount`, `children` (`actId`, `citation`, `status`, in document order) and `truncated`.
-    `truncated` is true when `children` lists fewer than `childCount`. At most 50 are listed.
-
-    For example, `Mo. Code Regs. Ann. tit. 10, § 40-6` is a chapter, not a section.
-    These fields come back beside `resolved` and `section`:
-
-    ```json
-    {
-      "matchLevel": "container",
-      "container": {
-        "kind": "chapter",
-        "label": "10 CSR 40-6",
-        "childCount": 12,
-        "children": [
-          { "actId": "STATE_MO_CSR_T10_D40_C6_S010", "citation": "10 CSR 40-6.010", "status": "in_force" },
-          { "actId": "STATE_MO_CSR_T10_D40_C6_S020", "citation": "10 CSR 40-6.020", "status": "in_force" }
-        ],
-        "truncated": false
-      }
-    }
-    ```
-
-    The real response lists all twelve children.
-  </Accordion>
-  <Accordion title="multiple: several sections in one citation">
-    `citedSections` lists the sections you named, as written. A range such as `1983-1985` is one entry.
-  </Accordion>
-  <Accordion title="repaired: a miscite we read through, or a unit inside a larger document">
-    `repair` has `kind`, `cited` (the part we corrected), `interpretedAs`, and `alternatives` (other sections the citation could mean, often empty).
-    `kind` is an open set of values, such as `code_name`, so do not treat it as a closed list. `interpretedAs` says in words what was read.
-
-    `kind: "inside_document"` means we hold the rule or section you cited only inside a larger document, such as a Code of Colorado Regulations file we do not split.
-    `section` is that whole document, not the text of the unit, and no `subsection` is echoed.
-
-    Example for `N.Y. Jud. Ct. Acts Law § 475`:
-
-    ```json
-    {
-      "matchLevel": "repaired",
-      "repair": {
-        "kind": "code_name",
-        "cited": "Jud. Ct. Acts Law",
-        "interpretedAs": "N.Y. Judiciary Law § 475",
-        "alternatives": [{ "actId": "STATE_NY_AFCT_A4_P7_S475", "citation": "N.Y. FCT Law § 475" }]
-      }
-    }
-    ```
-  </Accordion>
-</AccordionGroup>
+- `container.children` lists up to 50 sections inside. `container.truncated` is `true` when there are more.
+- `repair.interpretedAs` says in words what was read, and `repair.alternatives` lists other possible sections.
+- With `repair.kind: "inside_document"`, `section` is a whole larger document, such as a Colorado regulation file. It is not the text of the unit you cited.
 
 ### Register citations
 
 `36 Pa. Bull. 510` or `17 Ill. Reg. 10414` names a page of a state register.
-The answer depends on whether we hold that register:
 
-- **We hold the item** (`registerReference.registerItemHeld: true`). `section` is the register notice itself, `corpusType` `STATE_REGISTER`. It is a notice as printed, not codified law. See [State administrative registers](/api-guide/coverage/states#state-administrative-registers).
-- **We do not hold it** (`registerItemHeld: false`). `section` is a codified rule whose history note cites that page. It is the first of `ruleCount`, with the others in `rules`.
+- **We hold the item** (`registerReference.registerItemHeld: true`). `section` is the notice as printed, not codified law.
+- **We do not hold it** (`false`). `section` is the first codified rule whose history note cites that page. `registerReference.rules` lists up to 25 such rules.
+- **Neither** returns `resolved: false`.
 
-<Accordion title="registerReference fields and samples">
-  `registerReference` has `citation`, `state`, `kind`, `ruleCount`, `rules` (`actId`s, at most 25) and `registerItemHeld`.
-  `kind` is `page`, `range`, `issue` or `filing`.
+See [State administrative registers](/api-guide/coverage/states#state-administrative-registers) for what is held.
 
-  Item held (`36 Pa. Bull. 510`):
+## Check many citations at once
 
-  ```json
-  {
-    "matchLevel": "register_reference",
-    "registerReference": {
-      "citation": "36 Pa. Bull. 510",
-      "state": "pa",
-      "kind": "page",
-      "ruleCount": 1,
-      "rules": ["SREGISTER_PA_V36_P510"],
-      "registerItemHeld": true
-    }
-  }
-  ```
+The batch route (`POST /us/statutes/resolve`) takes up to 50 citations per call.
+Use it to check a brief, a memo or a model's output.
 
-  Item not held (`17 Ill. Reg. 10414`):
-
-  ```json
-  {
-    "matchLevel": "register_reference",
-    "registerReference": {
-      "citation": "17 Ill. Reg. 10414",
-      "state": "il",
-      "kind": "page",
-      "ruleCount": 18,
-      "rules": ["STATE_IL_IAC_T1_P100_S100_120", "STATE_IL_IAC_T1_P100_S100_210"],
-      "registerItemHeld": false
-    }
-  }
-  ```
-
-  A register citation that no held item and no rule's history note cites returns `resolved: false`.
-</Accordion>
-
-## Checking a whole document: `POST /us/statutes/resolve`
-
-The batch route takes up to 50 citations per call and returns the same verdict for each.
-Use it to check the citations in a brief, a memo or a model's output.
+- Every distinct citation gets an entry, so an unresolved one is never dropped.
+- A citation sent twice is billed once and returns one entry.
+- `state` and `corpusType` apply to every citation in the call.
+- Each one is billed like a single lookup, unresolved ones included.
+- Backend errors are refunded, so read `creditsConsumed`.
 
 <Accordion title="Example: check three citations in one call">
 
-<CodeGroup>
-
-```bash cURL
+```bash
 curl -X POST https://api.vaquill.ai/api/v1/us/statutes/resolve \
   -H "Authorization: Bearer vq_key_..." \
   -H "Content-Type: application/json" \
   -d '{"citations": ["42 U.S.C. 1983", "16 C.F.R. 444.1", "Cal. Civ. Code 1950.5"]}'
 ```
 
-```python Python
-import requests
-
-resp = requests.post(
-    "https://api.vaquill.ai/api/v1/us/statutes/resolve",
-    headers={"Authorization": "Bearer vq_key_..."},
-    json={
-        "citations": [
-            "42 U.S.C. 1983",
-            "16 C.F.R. 444.1",
-            "Cal. Civ. Code 1950.5",
-        ]
-    },
-).json()
-
-for item in resp["results"]:
-    if item["resolved"]:
-        print(item["inputCitation"], "->", item["section"]["actId"])
-    else:
-        print(item["inputCitation"], "-> unresolved")
-
-print(resp["resolvedCount"], "of", resp["count"], "resolved")
-```
-
-</CodeGroup>
-
 </Accordion>
-
-| Behavior | Rule |
-|---|---|
-| Every input gets an entry | An unresolved citation returns `resolved: false`, never an omission |
-| Duplicates | Collapsed before pricing. The same citation sent twice costs once and returns one entry |
-| Scoping | `state` and `corpusType` apply to every citation in the call. Omit them for a batch that spans jurisdictions |
-| Price | Billed per citation, the same as single calls. Unresolved citations are charged. Backend errors are refunded, so read `creditsConsumed` |
 
 ## State session law citations
 
-When a citation names a state session law (`CHAPTER 2025-12`, `S.F.No. 1552`) and no code section, the response has `matchedCorpus: "session_law"` and a `sessionLaw` block. `resolved` stays `false` because `section` is null.
-`sessionLaw.status` is `matched` or `ambiguous`. There is no extra charge.
-To read the law, send its `sessionLawId` or the citation to [`GET /us/session-laws/{sessionLawId}`](/api-guide/session-laws#finding-a-law).
+A citation such as `CHAPTER 2025-12` that names no code section returns `resolved: false`.
+The response has `matchedCorpus: "session_law"` and a `sessionLaw` block, at no extra charge.
+Its `status` is `matched` or `ambiguous`, and you can [read the law](/api-guide/session-laws#finding-a-law) from there.
 
 ## Treaty citations
 
@@ -312,37 +175,31 @@ A treaty citation is read as a treaty, never as a U.S. Code section or a Public 
 | United Nations Treaty Series | `658 U.N.T.S. 163` | `not_held` |
 | League of Nations Treaty Series | `137 L.N.T.S. 11` | `not_held` |
 
-Treaty text is served one section per article.
-A cite to the instrument itself, such as `20 U.S.T. 361`, returns `matchLevel: "container"`, with every article in `container.children`.
-An article pinpoint such as `Hague Service Convention art. 10, Nov. 15, 1965, 20 U.S.T. 361, T.I.A.S. No. 6638` resolves to that article.
+- Treaty text is served one section per article. A cite to the whole instrument returns `matchLevel: "container"`.
+- A cite that names an article, such as `art. 10`, resolves to that article.
+- On `not_held`, cite the instrument by its U.S.T., T.I.A.S. or Statutes at Large citation, where it has one.
 
-A `not_held` answer has `resolved: false`, `missReason: "not_held"` and a `missReasonHint`. Cite the instrument by its U.S.T., T.I.A.S. or Statutes at Large citation where it has one.
-
-To find an instrument by topic or party, search `corpusType=US_TREATY`, or `US_TAX_TREATY` for IRS income tax treaties.
-See [Treaty coverage](/api-guide/coverage/treaties).
+To find a treaty by topic or party, see [Treaty coverage](/api-guide/coverage/treaties).
 
 ## When something does not resolve
 
-1. If the acronym is in the [shared-acronym table](#forms-that-are-refused), add `state`.
-2. Retry without `state` and `corpusType`. A scope that disagrees with the citation returns `resolved: false`.
+1. If the acronym is [shared](#forms-that-are-refused), add `state`.
+2. Retry without `state` and `corpusType`.
 3. Search with `POST /us/statutes/search`, using the citation as the `query`.
-4. If a jurisdiction prints a form we cannot read, send it to [contact@vaquill.ai](mailto:contact@vaquill.ai).
+4. If we cannot read a form your jurisdiction prints, email [contact@vaquill.ai](mailto:contact@vaquill.ai).
 
 ### Miss reasons
 
-An unresolved answer can carry a `missReason`.
-
 | `missReason` | Meaning | Fix |
 |---|---|---|
-| `not_held` | The citation is valid but we do not hold that section | Read `missReasonHint` |
-| `ambiguous_jurisdiction` | Several jurisdictions print this form, or it names none, and no `state` was given | Pass `state`. `candidates` lists likely sections |
-| `former_law` | It names a repealed or renumbered compilation | Read `missReasonHint` for the successor |
-| `malformed` | No parser reads it, such as a case citation or a string with no section number | Fix the string, or search for it |
-| `out_of_scope_corpus` | It names a body of law this route does not serve | Read `missReasonHint` |
-| `container_not_supported` | It cites a chapter, article, title or part in a form this route does not answer | Cite a section inside it, or use `GET /us/statutes/divisions` |
-| `index_warming` | Batch only. No verdict yet. Not billed | Send it again in a few seconds |
-| `lookup_failed` | Batch only. We failed to load the section. Refunded | Retry it |
-| `miss_reason_unavailable` | The check that explains a miss failed. The unresolved verdict is unchanged | Resend it |
+| `not_held` | A valid citation to a section we do not hold | Read `missReasonHint` |
+| `ambiguous_jurisdiction` | Several jurisdictions print this form, or it names none | Pass `state`. `candidates` lists likely sections |
+| `former_law` | A repealed or renumbered compilation | Read `missReasonHint` for the successor |
+| `malformed` | Unreadable, such as a case citation or a missing section number | Fix the string, or search for it |
+| `out_of_scope_corpus` | A body of law this route does not serve | Read `missReasonHint` |
+| `container_not_supported` | A chapter, title or part in a form this route does not answer | Cite a section inside it |
+| `index_warming`, `lookup_failed` | Batch only. No verdict yet, and not charged | Send it again |
+| `miss_reason_unavailable` | Unresolved, but the reason could not be checked | Resend it |
 
 ## Related
 

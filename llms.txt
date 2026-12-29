@@ -1,65 +1,65 @@
-# Vaquill
+# Vaquill AI
 
-> Vaquill is a legal data lab for AI agents, delivering US case law, statutes and regulations through a REST API, an MCP server and SQL over an object store. Every result carries a citation, full text and a link to the official government source.
+> Vaquill AI is a legal data lab for AI agents and models, delivering US case law, statutes and regulations through a REST API, an MCP server and SQL over an object store. Every result carries a citation, full text and a link to the official government source.
 
 Base URL: https://api.vaquill.ai. Authenticate every request with `Authorization: Bearer vq_key_...`. Coverage and counts live on the [Coverage](https://www.vaquill.ai/docs/api-guide/coverage) page.
 
 ## Get an API key
 
-New accounts get 2,000 free API credits ($20), valid for 90 days. No card required. Sign up at https://app.vaquill.ai/auth/signup, confirm your email, then create a key at https://app.vaquill.ai/developer?tab=api-key (keys start with `vq_key_`, sent as `Authorization: Bearer`). The MCP server at https://mcp.vaquill.ai/mcp supports OAuth sign-in from the Claude and ChatGPT connectors, so no key copy is needed. An agent can also self-sign up: POST https://api.vaquill.ai/api/v1/agent/signup with email, agentName, agentVendor and purpose. The 201 response returns a vq_key_ apiKey that works immediately, with 100 trial credits; the key stops working 7 days after signup unless the email is verified (an expired trial key answers 401 agent_trial_expired: sign up again). To verify, read the 6-digit code emailed to that address (valid 7 days, 5 tries per signup) and POST it with the claimToken to verifyUrl: the same key then moves onto the account for that email with no expiry. Unspent trial credits do not carry over; the account gets 2,000 free credits, once per person, and none if it already received its welcome credits or already holds credits. There is no resend route: to get a new code, sign up again (at most 3 signups per email per day, 20 per IP per day). Or the human approves the returned userCode at https://app.vaquill.ai/claim and the agent polls tokenUrl with the claimToken until it returns verified: true. Neither verify nor tokenUrl returns the key again. A trial key, or any key without an API plan, is limited to 30 requests per minute, 500 per hour and 1,000 per day. After verification, when credits run out the 402 tells the agent to ask its human to top up at https://www.vaquill.ai/developer; an agent cannot buy credits itself. If signup returns 503 agent_signup_disabled, ask the human to create a key at https://app.vaquill.ai/developer. Full steps for agents: https://www.vaquill.ai/agents.
+New accounts get 2,000 free API credits ($20), valid for 90 days. No card required. Sign up at https://app.vaquill.ai/auth/signup, confirm your email, then create a key at https://app.vaquill.ai/developer?tab=api-key (keys start with `vq_key_`, sent as `Authorization: Bearer`). The MCP server at https://mcp.vaquill.ai/mcp supports OAuth sign-in from the Claude and ChatGPT connectors, so no key copy is needed. An agent can also self-sign up: POST https://api.vaquill.ai/api/v1/agent/signup with email, agentName, agentVendor and purpose. The 201 response returns a vq_key_ apiKey that works immediately, with 100 trial credits; the key stops working 7 days after signup unless the email is verified (an expired trial key answers 401 agent_trial_expired: sign up again). To verify, read the 6-digit code emailed to that address (valid 7 days, 5 tries per signup) and POST it with the claimToken to verifyUrl: the same key then moves onto the account for that email with no expiry. Unspent trial credits do not carry over; the account gets 2,000 free credits, once per person, and none if it already received its welcome credits or already holds credits. There is no resend route: to get a new code, sign up again (at most 3 signups per email per day, 20 per IP per day). Or the human approves the returned userCode at https://app.vaquill.ai/claim and the agent polls tokenUrl with the claimToken until it returns verified: true. Neither verify nor tokenUrl returns the key again. A trial key, or any key without an API plan, is limited to 30 requests per minute, 500 per hour and 1,000 per day. After verification, when credits run out the 402 tells the agent to ask its human to top up at https://app.vaquill.ai/developer; an agent cannot buy credits itself. If signup returns 503 agent_signup_disabled, ask the human to create a key at https://app.vaquill.ai/developer. Full steps for agents: https://www.vaquill.ai/agents.
 
 ## Get started
 
-- [API overview](https://www.vaquill.ai/docs/api-guide/overview): What Vaquill is, what is in the data, and three ways to use it: the API, AI assistants and bulk files
+- [API overview](https://www.vaquill.ai/docs/api-guide/overview): Vaquill AI is a legal data lab for AI agents and models: what is in the data and three ways to use it
 - [Quickstart](https://www.vaquill.ai/docs/api-guide/quickstart): Search US statutes and fetch a section in a few minutes
 
 ## Data coverage
 
-- [Coverage](https://www.vaquill.ai/docs/api-guide/coverage): What US law Vaquill holds: case law, federal and state law, bills, registers, legislative history and local law, with counts
+- [Coverage](https://www.vaquill.ai/docs/api-guide/coverage): What US law Vaquill AI holds: case law, federal and state law, bills, registers, legislative history and local law, with counts
 - [Case law coverage](https://www.vaquill.ai/docs/api-guide/coverage/case-law): US case law totals, the courts covered with their court codes, the citation formats accepted, and what is not held yet
-- [Federal coverage](https://www.vaquill.ai/docs/api-guide/coverage/federal): Every federal corpus the statutes API serves, with refresh cadence, corpusType tokens and what each one holds
-- [State and territory coverage](https://www.vaquill.ai/docs/api-guide/coverage/states): Per-jurisdiction coverage of state and territory statutes, regulations, constitutions, court rules, registers and agency guidance
+- [Federal coverage](https://www.vaquill.ai/docs/api-guide/coverage/federal): What Vaquill AI holds from federal sources: statutes, regulations, rules, agency guidance, decisions and treaties
+- [State and territory coverage](https://www.vaquill.ai/docs/api-guide/coverage/states): What Vaquill AI holds for each state and territory: statutes, regulations, court rules, registers and agency guidance
 - [Federal agency guidance sources](https://www.vaquill.ai/docs/api-guide/coverage/agency-guidance): Federal agency guidance from 130+ sources: rulings, staff letters, manuals and policy statements
 - [Treaty coverage](https://www.vaquill.ai/docs/api-guide/coverage/treaties): US treaties: IRS income tax treaties, treaty text from 1776, and the Senate record of each treaty
 - [Long-tail source coverage](https://www.vaquill.ai/docs/api-guide/coverage/long-tail-sources): Governor executive orders, licensing board orders, ethics decisions, court forms, military justice and jury instructions
 
 ## Case law
 
-- [US case law](https://www.vaquill.ai/docs/api-guide/case-law): Make your first case law call, and see every endpoint for decisions, opinions, courts, judges and dockets
-- [Search and read cases](https://www.vaquill.ai/docs/api-guide/case-law-search): Search US case law, look up citations, check the citations in a brief and read opinion text
+- [US case law](https://www.vaquill.ai/docs/api-guide/case-law): Make your first case law call, and see the endpoints for decisions, opinions, courts, judges and dockets.
+- [Search and read cases](https://www.vaquill.ai/docs/api-guide/case-law-search): Search US case law, look up citations, check the citations in a brief and read opinion text.
 - [Case statutes and parentheticals](https://www.vaquill.ai/docs/api-guide/case-law-citator): See the statutes a case relies on and how later courts describe it.
 
 ## Legislation and rulemaking
 
 - [Legislative bills](https://www.vaquill.ai/docs/api-guide/bills): Federal and state bills: status, actions, sponsors, votes, versions and text. Bills are proposals, not law
 - [State session laws](https://www.vaquill.ai/docs/api-guide/session-laws): State session laws as enacted, with dates, veto outcome, sources, text and search
-- [US legislative history](https://www.vaquill.ai/docs/api-guide/legislative-history): The Congressional Record from 1789, committee reports, CRS reports, governor orders and more: what we hold and how to search it
-- [US rulemaking](https://www.vaquill.ai/docs/api-guide/rulemaking): Regulations.gov dockets and documents, Unified Agenda history, OIRA review and CRA links, tied together by the RIN
+- [US legislative history](https://www.vaquill.ai/docs/api-guide/legislative-history): Congressional debates from 1789, committee reports, CRS reports and more: what is held and how to search it
+- [US rulemaking](https://www.vaquill.ai/docs/api-guide/rulemaking): Follow a federal rule from the agency's plan to final text, with dockets, comment periods and White House review
 - [State administrative registers](https://www.vaquill.ai/docs/api-guide/registers): Search the notices in state registers by keyword, agency, rule action, comment deadline, affected rule and register citation
-- [US local law](https://www.vaquill.ai/docs/api-guide/local-law): City and county codes, charters and local rules: what we hold, where it comes from, and how to look it up
+- [US local law](https://www.vaquill.ai/docs/api-guide/local-law): City and county codes, charters and local rules: what is covered and how to look it up
 
 ## Core concepts
 
-- [How search works](https://www.vaquill.ai/docs/api-guide/concepts/search): How hybrid ranking, matchType and filters work, and why search ranks rather than enumerates
+- [How search works](https://www.vaquill.ai/docs/api-guide/concepts/search): Search finds sections of law by meaning and words, best first. It ranks matches, it does not list them all.
 - [Boolean search](https://www.vaquill.ai/docs/api-guide/concepts/boolean-search): Search with AND, OR, NOT, proximity and wildcards using matchType boolean.
 - [Corpus types](https://www.vaquill.ai/docs/api-guide/concepts/corpus-types): What each corpusType token covers, which tokens need a state, and how source narrows a token.
-- [Jurisdictions and state codes](https://www.vaquill.ai/docs/api-guide/concepts/jurisdictions): The jurisdictions the API accepts, how state codes work, and how to see what each one holds.
+- [Jurisdictions and state codes](https://www.vaquill.ai/docs/api-guide/concepts/jurisdictions): The jurisdictions you can search, their two-letter codes, and how to check what each one holds.
 - [Hierarchy and container names](https://www.vaquill.ai/docs/api-guide/concepts/hierarchy): What a title, chapter, part or article is, which fields carry its name, and how to read breadcrumb and displayPath.
-- [Section identifiers](https://www.vaquill.ai/docs/api-guide/concepts/section-ids): The actId section identifier, how it behaves over time, and how to go from search to metadata, full text and neighbors
-- [Response fields](https://www.vaquill.ai/docs/api-guide/concepts/response-fields): Which fields a section carries, which corpus each one belongs to, and how to tell 'not applicable' from 'we do not have it'
-- [Response formats](https://www.vaquill.ai/docs/api-guide/concepts/formats): The text formats the body endpoint returns, the tables and images inside them, and the source URL fields that link back to official text
-- [Tables and images](https://www.vaquill.ai/docs/api-guide/concepts/tables-and-images): How section bodies carry tables, figures, equations and forms: where they appear, the fields that describe them, and the hosted image files
-- [Citation formats](https://www.vaquill.ai/docs/api-guide/concepts/citation-formats): Which citation strings resolve, why the form your state prints is the safest to send, and which forms are refused on purpose.
+- [Section identifiers](https://www.vaquill.ai/docs/api-guide/concepts/section-ids): The permanent identifier for each section of law, and how to fetch a section with it.
+- [Response fields](https://www.vaquill.ai/docs/api-guide/concepts/response-fields): The fields you will use most on a section of law, and when an empty field matters.
+- [Response formats](https://www.vaquill.ai/docs/api-guide/concepts/formats): The text formats you can ask for, what happens when text is missing, and which link to cite.
+- [Tables and images](https://www.vaquill.ai/docs/api-guide/concepts/tables-and-images): How section text carries tables, figures, equations and forms, and where that is available.
+- [Citation formats](https://www.vaquill.ai/docs/api-guide/concepts/citation-formats): Which citation strings resolve, which are refused, and how to read an answer that is not exact.
 - [Subsections and pinpoints](https://www.vaquill.ai/docs/api-guide/concepts/pinpoints): Get the text of one subsection from a citation like 625 ILCS 5/11-601(c), and learn how far to trust it.
-- [Citation resolution quality](https://www.vaquill.ai/docs/api-guide/concepts/citation-quality): How reliably the citation resolver reads citations, and which citations it refuses on purpose.
-- [Section intelligence](https://www.vaquill.ai/docs/api-guide/concepts/section-intelligence): Four routes about a section you already hold: what cites it, what its terms mean, how other states word it, what changed.
+- [Citation resolution quality](https://www.vaquill.ai/docs/api-guide/concepts/citation-quality): When the statute citation resolver refuses a citation or flags its answer, and where coverage is thinner.
+- [Section intelligence](https://www.vaquill.ai/docs/api-guide/concepts/section-intelligence): What cites a section, what its terms mean, how other states word it, and whether it changed.
 - [Point-in-time law](https://www.vaquill.ai/docs/api-guide/point-in-time): Get the text of a US provision as it read on a past date, or as it reads from a printed future date.
-- [Status and currency](https://www.vaquill.ai/docs/api-guide/concepts/status-and-currency): Tell whether a section is still good law: what actStatus and goodLawStatus mean, how to filter on them, and move pointers.
-- [Amendment history](https://www.vaquill.ai/docs/api-guide/concepts/amendment-history): When a section changed, read from the publisher's credit line: amendmentYears, lastAmendedYear and amendmentsCount.
+- [Status and currency](https://www.vaquill.ai/docs/api-guide/concepts/status-and-currency): Tell whether a section is still good law: what actStatus and goodLawStatus mean, and how to filter on them.
+- [Amendment history](https://www.vaquill.ai/docs/api-guide/concepts/amendment-history): When a section of law was changed and how often, read from the publisher's credit line.
 
 ## Guides
 
-- [Law change alerts](https://www.vaquill.ai/docs/api-guide/alerts): Subscribe to a jurisdiction or corpus and get a webhook or email when it changes, with the exact sections that changed
+- [Law change alerts](https://www.vaquill.ai/docs/api-guide/alerts): Get an email or a webhook when a law you follow changes, naming what changed.
 
 ## Recipes
 
@@ -72,38 +72,38 @@ New accounts get 2,000 free API credits ($20), valid for 90 days. No card requir
 - [Compare a rule across states](https://www.vaquill.ai/docs/api-guide/recipes/multi-state-comparison): Find the comparable provision in other states from one section, or run one multi-state search, instead of a search per state
 - [Monitor corpus coverage and changes](https://www.vaquill.ai/docs/api-guide/recipes/coverage-monitoring): Poll changedSince for sections that moved since your last sync, and diff coverage snapshots to catch a new corpus in a jurisdiction
 - [Enrich a citation database with source text](https://www.vaquill.ai/docs/api-guide/recipes/citation-enrichment): Batch-resolve a column of citations, search the topic-only rows, and attach a canonical citation, excerpt and official source URL
-- [Add Vaquill as an AI agent tool (MCP)](https://www.vaquill.ai/docs/api-guide/recipes/mcp-tool): Give an AI agent authoritative statute search, either through the hosted Vaquill MCP server or by wrapping the REST API as your own tool
+- [Add Vaquill AI as an AI agent tool (MCP)](https://www.vaquill.ai/docs/api-guide/recipes/mcp-tool): Give an AI agent authoritative statute search, either through the hosted Vaquill AI MCP server or by wrapping the REST API as your own tool
 
 ## Build with the API
 
-- [Authentication](https://www.vaquill.ai/docs/api-guide/authentication): API key authentication for the Vaquill API
+- [Authentication](https://www.vaquill.ai/docs/api-guide/authentication): How to send your Vaquill AI API key, what free credits you get, and how an AI agent signs up
 - [Pagination](https://www.vaquill.ai/docs/api-guide/pagination): Offset paging and cursor paging, and which endpoints use which
-- [Best practices](https://www.vaquill.ai/docs/api-guide/best-practices): Scoping, matching, caching and retry habits for production use of the API
-- [Errors and rate limits](https://www.vaquill.ai/docs/errors/codes): What each API error means, what to do about it, the error body, status codes, rate limits and retry rules.
+- [Best practices](https://www.vaquill.ai/docs/api-guide/best-practices): Narrow searches, quote the right text, cache coverage and handle errors in production
+- [Errors and rate limits](https://www.vaquill.ai/docs/errors/codes): What each API error means, what to do about it, the error body, rate limits and retry rules.
 
 ## SDKs
 
-- [SDKs overview](https://www.vaquill.ai/docs/api-guide/sdks/overview): Official Python, TypeScript, Go, Java and Kotlin clients and framework integrations for the Vaquill Data API
-- [Python SDK](https://www.vaquill.ai/docs/api-guide/sdks/python): Install the Vaquill Python client, resolve citations, search statutes and handle errors
-- [TypeScript SDK](https://www.vaquill.ai/docs/api-guide/sdks/typescript): Install the Vaquill TypeScript client, resolve citations, search statutes and handle errors
-- [Go SDK](https://www.vaquill.ai/docs/api-guide/sdks/go): The Vaquill Go client for the US Data API: quickstart, errors, retries, spend guard, pagination and webhooks
-- [CLI](https://www.vaquill.ai/docs/api-guide/sdks/cli): Search statutes, resolve citations and check credits from the shell
-- [Framework integrations](https://www.vaquill.ai/docs/api-guide/sdks/integrations): Vaquill tools for LangChain, LlamaIndex and the Vercel AI SDK: install status, cost controls, errors and examples
+- [SDKs overview](https://www.vaquill.ai/docs/api-guide/sdks/overview): Official Vaquill AI clients for Python, TypeScript, Go, Java and Kotlin, plus tools for agent frameworks
+- [Python SDK](https://www.vaquill.ai/docs/api-guide/sdks/python): Install the Vaquill AI Python client, resolve citations, search statutes and handle errors
+- [TypeScript SDK](https://www.vaquill.ai/docs/api-guide/sdks/typescript): Install the Vaquill AI TypeScript client, resolve citations, search statutes and handle errors
+- [Go SDK](https://www.vaquill.ai/docs/api-guide/sdks/go): The Vaquill AI Go client for the US Data API: first call, paging, errors, spend limits and webhooks
+- [CLI](https://www.vaquill.ai/docs/api-guide/sdks/cli): Search statutes, check citations and see your credit balance from a terminal with the Vaquill AI CLI
+- [Framework integrations](https://www.vaquill.ai/docs/api-guide/sdks/integrations): Vaquill AI tools for LangChain, LlamaIndex and the Vercel AI SDK, with spend caps
 
 ## JVM (preview)
 
-- [Java SDK](https://www.vaquill.ai/docs/api-guide/sdks/java): The Vaquill Java client for the US Data API: quickstart, errors, retries, spend guard, pagination and webhooks
-- [Kotlin SDK](https://www.vaquill.ai/docs/api-guide/sdks/kotlin): The Vaquill Kotlin client for the US Data API: coroutines, Flow pagination, errors, retries, spend guard and webhooks
+- [Java SDK](https://www.vaquill.ai/docs/api-guide/sdks/java): The Vaquill AI Java client for the US Data API: first call, paging, errors, spend limits and webhooks
+- [Kotlin SDK](https://www.vaquill.ai/docs/api-guide/sdks/kotlin): The Vaquill AI Kotlin client for the US Data API: coroutines, paging, errors, spend limits and webhooks
 
 ## Bulk data and licensing
 
-- [Bulk and SQL access](https://www.vaquill.ai/docs/api-guide/bulk-and-sql): Get the US statute corpus as files you own and query yourself: free open snapshots, or paid bulk delivery and a vector index.
+- [Bulk and SQL access](https://www.vaquill.ai/docs/api-guide/bulk-and-sql): Get the US statute corpus as files you query yourself: free open snapshots, or paid bulk delivery and a vector index.
 - [Rights and licensing](https://www.vaquill.ai/docs/api-guide/rights-and-licensing): What you may do with the data: cache it, build indexes, show it to your users, redistribute it, and what you keep if you stop paying.
 
 ## Reference
 
-- [FAQ](https://www.vaquill.ai/docs/api-guide/faq): Short answers to common integration questions, with links to the page that covers each one.
-- [Data and privacy](https://www.vaquill.ai/docs/api-guide/data-privacy): What the Vaquill API stores about your requests, who processes them, and how to use it with sensitive client matters.
+- [FAQ](https://www.vaquill.ai/docs/api-guide/faq): Short answers to common questions, with links to the page that covers each one.
+- [Data and privacy](https://www.vaquill.ai/docs/api-guide/data-privacy): What the Vaquill AI API stores about your requests, who processes them, and how to use it with sensitive client matters.
 
 ## Legislation
 
@@ -128,22 +128,22 @@ New accounts get 2,000 free API credits ($20), valid for 90 days. No card requir
 
 ## Integrations
 
-- [Integrations](https://www.vaquill.ai/docs/integrations/index): MCP servers and automation templates that connect Vaquill AI to the tools you already use.
+- [Integrations](https://www.vaquill.ai/docs/integrations/index): Use Vaquill AI from your AI assistant, your editor or a Google Sheet.
 
 ## MCP servers
 
-- [MCP Servers](https://www.vaquill.ai/docs/integrations/mcp/index): Connect Vaquill AI's US legal corpus to Claude, Cursor, VS Code, Windsurf, and any other MCP client.
-- [Vaquill MCP Server](https://www.vaquill.ai/docs/integrations/mcp/vaquill): Read-only US legal data MCP server for Claude, Cursor, VS Code and Windsurf, set up with your Vaquill API key.
-- [Claude Connector](https://www.vaquill.ai/docs/integrations/mcp/claude-connector): Connect US legal data to Claude with a Connect button. OAuth sign-in, no API key, and the only path that works in Cowork.
-- [Claude Code Plugin](https://www.vaquill.ai/docs/integrations/mcp/claude-plugin): The Vaquill plugin for Claude Code: ten research commands, a US statute research skill and the Vaquill MCP server.
-- [ChatGPT and Codex](https://www.vaquill.ai/docs/integrations/mcp/chatgpt): Connect US legal data to ChatGPT and Codex over MCP. Use the search and fetch tools with OAuth sign-in and no API key.
+- [MCP Servers](https://www.vaquill.ai/docs/integrations/mcp/index): Connect Vaquill AI to Claude, ChatGPT, Gemini, Cursor and other AI assistants.
+- [Vaquill AI MCP Server](https://www.vaquill.ai/docs/integrations/mcp/vaquill): Read-only legal data MCP server for AI assistants and editors: server addresses, API key setup and the tool list.
+- [Claude Connector](https://www.vaquill.ai/docs/integrations/mcp/claude-connector): Add US law and case law to Claude with a Connect button. Sign in with your Vaquill AI account, no API key.
+- [Claude Code Plugin](https://www.vaquill.ai/docs/integrations/mcp/claude-plugin): Add US law, case law, ten research commands and a research skill to Claude Code. Sign in, no API key.
+- [ChatGPT and Codex](https://www.vaquill.ai/docs/integrations/mcp/chatgpt): Add US statutes, regulations and case law to ChatGPT or Codex. Sign in with your Vaquill AI account, no API key.
 - [Harvey](https://www.vaquill.ai/docs/integrations/mcp/harvey): Use Vaquill AI in Harvey to look up US statutes and regulations and check citations. In beta, read-only, no API key.
-- [Gemini Enterprise](https://www.vaquill.ai/docs/integrations/mcp/gemini): Steps for a Gemini Enterprise admin to connect Vaquill AI over MCP: US statutes, regulations and case law, with OAuth sign-in, read-only.
-- [Google Antigravity](https://www.vaquill.ai/docs/integrations/mcp/antigravity): Add Vaquill AI to Google Antigravity as a plugin or an MCP server: US statutes, regulations and case law, with OAuth sign-in, read-only.
+- [Gemini Enterprise](https://www.vaquill.ai/docs/integrations/mcp/gemini): Admin steps to add Vaquill AI to Gemini Enterprise: US statutes, regulations and case law, read-only, with OAuth sign-in.
+- [Google Antigravity](https://www.vaquill.ai/docs/integrations/mcp/antigravity): Add Vaquill AI to Google Antigravity: US statutes, regulations and case law, with OAuth sign-in, read-only.
 
 ## Automation
 
-- [n8n and Make.com](https://www.vaquill.ai/docs/integrations/automation/n8n): Pre-built n8n and Make.com templates that read statute queries from a Google Sheet and write matching sections back.
+- [n8n and Make.com](https://www.vaquill.ai/docs/integrations/automation/n8n): Ready-made n8n and Make.com templates that take questions from a Google Sheet and write back matching statute sections.
 
 ## API reference
 
@@ -161,5 +161,5 @@ New accounts get 2,000 free API credits ($20), valid for 90 days. No card requir
 
 ## Optional
 
-- [Changelog](https://www.vaquill.ai/docs/api-guide/changelog): New endpoints, corpora, fixes and behavior changes in the Vaquill Developer API
-- [Roadmap](https://www.vaquill.ai/docs/api-guide/roadmap): What Vaquill has not built yet, what is out of scope, and how to detect new coverage programmatically.
+- [Changelog](https://www.vaquill.ai/docs/api-guide/changelog): New endpoints, corpora, fixes and behavior changes in the Vaquill AI Developer API
+- [Roadmap](https://www.vaquill.ai/docs/api-guide/roadmap): What Vaquill AI has not built yet, what is out of scope, and how to detect new coverage programmatically.

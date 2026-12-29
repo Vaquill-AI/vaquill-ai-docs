@@ -5,36 +5,26 @@ description: "Batch-resolve a column of citations, search the topic-only rows, a
 
 ## What you will build
 
-You will build a script that takes a spreadsheet of topics and rough citations and returns each row with a canonical citation and an official source link. A paralegal can hand over a citation list and get back a checked one.
+A script that takes rows of citations or topics, and returns each with a standard citation and an official link.
 
 ## Before you start
 
-- A Vaquill API key (`vq_key_...`), saved as the environment variable `VAQUILL_API_KEY`. See [Authentication](/api-guide/authentication).
-- Python 3 with `requests`.
-
-Rows with a citation need resolving. `POST /us/statutes/resolve` handles 50 per call.
-Rows with only a topic need `POST /us/statutes/search`.
-
-**Endpoints:** `POST /us/statutes/resolve` (up to 50 citations per call), `POST /us/statutes/search` for topic-only rows, and optionally `GET /us/statutes/section/{actId}/body` for full text.
-
-<Warning>
-  Batching keeps you inside your plan's rate limits: 500 citations is 10 resolve calls.
-  Honor the `Retry-After` header on a `429`. See [Errors](/errors/codes).
-</Warning>
+You need a Vaquill AI API key in `VAQUILL_API_KEY` ([Authentication](/api-guide/authentication)) and Python 3 with `requests`.
 
 <Steps>
 
 <Step title="Resolve the rows that carry a citation">
 
-Split the citation column into batches of 50 and resolve them.
-Every input gets an entry back, in order, so unresolved rows are flagged.
+`POST /us/statutes/resolve` takes 50 citations per call and charges duplicates once.
 
 ```python Python
+import os
+
 import requests
 
 BASE_URL = "https://api.vaquill.ai/api/v1/us"
 HEADERS = {
-    "Authorization": "Bearer $VAQUILL_API_KEY",
+    "Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}",
     "Content-Type": "application/json",
 }
 
@@ -54,19 +44,13 @@ def resolve_citations(citations: list[str]) -> dict[str, dict | None]:
     return out
 ```
 
-Set `state` or [`corpusType`](/api-guide/concepts/corpus-types) when every row belongs to one jurisdiction or corpus. Omit both for mixed jurisdictions.
-
-<Note>
-  A resolved row has no `excerpt`, because resolving runs no query.
-  Take the excerpt from search, or fetch the body for quotable text.
-</Note>
+Set `state` or [`corpusType`](/api-guide/concepts/corpus-types) when every row shares one.
+A resolved row has no `excerpt`, so fetch the body if you need quotable text.
+On a `429`, wait for the `Retry-After` header ([errors](/errors/codes)).
 
 </Step>
 
 <Step title="Search the rows that are only a topic">
-
-Search the rows with no citation.
-Set `corpusType` and `state` where you know them. Use `fields` to return only what you write back.
 
 ```python Python
 INPUTS = [
@@ -92,18 +76,15 @@ def search_topic(item: dict) -> dict | None:
     return results[0] if results else None
 ```
 
-Use `matchType: "phrase"` when the topic column holds a defined term or statutory phrase. It matches the exact phrase instead of using hybrid semantic ranking.
+When the topic is a defined term or statutory phrase, add `"matchType": "phrase"` to match it exactly.
 
 </Step>
 
 <Step title="Attach the source link and write the row back">
 
-Source URL fields can be null. Pick the link with the `best_source_url()` order in [Text formats and source URLs](/api-guide/concepts/formats#picking-the-best-available-format).
+Copy `best_source_url()` from [Text formats and source URLs](/api-guide/concepts/formats#picking-the-best-available-format).
 
 ```python Python
-# best_source_url() is the shared helper from the page linked above.
-# Copy it once and reuse it; do not re-derive the field order per recipe.
-
 def enrich(rows: list[dict]) -> list[dict]:
     """rows: dicts with either a 'citation' or a 'topic' key."""
     cited = [r["citation"] for r in rows if r.get("citation")]
@@ -128,27 +109,11 @@ def enrich(rows: list[dict]) -> list[dict]:
     return enriched
 ```
 
-Example output:
-
-```text
-42 USC 1983
-  -> 42 U.S.C. § 1983  https://...
-
-security deposit return deadline
-  -> Cal. Civ. Code § 1950.5  https://...
-
-42 U.S.C. 19833
-  -> (unresolved, flag for review)
-```
-
-On an unresolved item, read `missReason` and `candidates` to see why it missed.
+For an unresolved citation, the resolve result's `missReason` and `candidates` say why it missed.
 
 </Step>
 
 <Step title="Optionally attach full text">
-
-For the whole section, take the `actId` from a match and call `GET /us/statutes/section/{actId}/body` (see the [body endpoint](/api-guide/concepts/formats#text-from-the-body-endpoint)).
-It returns text only when `available` is true, and is free otherwise.
 
 ```python Python
 def fetch_body(act_id: str) -> str | None:
@@ -161,13 +126,8 @@ def fetch_body(act_id: str) -> str | None:
     return data["plain"] if data.get("available") else None
 ```
 
-<Accordion title="Cost and bookkeeping notes">
-
-- Duplicates are collapsed before pricing. A citation on forty rows costs one resolution. Read `creditsConsumed` on the response.
-- Fetch bodies only for rows that need quotable text. For a topic row, `"includeBody": true` on the search returns the text inline, and each row returned with text adds a charge.
-- Store the returned `actId` on your record. A later job can use it to re-fetch the section without searching again.
-
-</Accordion>
+The body call is free when no text is available.
+Store each `actId`, so a later job can re-fetch the section without searching again.
 
 </Step>
 
@@ -177,12 +137,12 @@ def fetch_body(act_id: str) -> str | None:
 
 <CardGroup cols={2}>
   <Card title="Resolve a citation" href="/api-guide/recipes/citation-lookup">
-    The resolve routes in full
+    Accepted forms, limits and charges
   </Card>
   <Card title="Agent tool" href="/api-guide/recipes/mcp-tool">
-    Expose statute search to a tool-calling agent
+    Expose statute search to an AI agent
   </Card>
   <Card title="Monitor coverage" href="/api-guide/recipes/coverage-monitoring">
-    Detect when new corpora appear so you can re-enrich
+    Catch changes and new coverage, then re-enrich
   </Card>
 </CardGroup>

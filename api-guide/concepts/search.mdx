@@ -1,115 +1,70 @@
 ---
 title: "How search works"
-description: "How hybrid ranking, matchType and filters work, and why search ranks rather than enumerates"
+description: "Search finds sections of law by meaning and words, best first. It ranks matches, it does not list them all."
 ---
 
 import CreditsConsumed from '/snippets/credits-consumed.mdx';
 
-Search finds the sections of law that best answer your question and puts the most relevant first.
-It matches on meaning as well as exact words, so you can ask in plain language.
+Search finds the sections of law that best answer your question, best first.
+It matches meaning as well as exact words, so you can ask in plain language.
 It returns the best matches, not every section that mentions your words.
-The call is `POST /us/statutes/search`.
 
-For example, "can a landlord keep my deposit" can rank a deposit-return statute first, even if the statute never uses the word "keep".
+For example, "can a landlord keep my deposit" can find a deposit-return statute that never uses the word "keep".
+
+## For developers
+
+The call is `POST /us/statutes/search` (see [all parameters](/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions)).
 
 <Accordion title="Example: ask a question of California statutes">
 
-```json
-{ "query": "can a landlord keep my deposit", "corpusType": "STATE", "state": "ca", "matchType": "any" }
+```bash
+curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
+  -H "Authorization: Bearer vq_key_..." \
+  -H "Content-Type: application/json" \
+  -d '{"query": "can a landlord keep my deposit", "corpusType": "STATE", "state": "ca"}'
 ```
 
 </Accordion>
 
-## The rules in short
-
-- Ask in plain language by default.
-  Switch `matchType` when you need exact words, a phrase or Boolean operators.
-- Scope with filters such as [state](/api-guide/concepts/jurisdictions) and [corpus type](/api-guide/concepts/corpus-types).
-  Scoping improves results.
-- Search ranks and stops at a bounded depth.
-  To list everything in a body of law, browse the hierarchy.
-- A search costs credits even when nothing matches well.
-
-## For developers
-
-## Ranking
-
-Search is hybrid.
-Two retrieval legs run in parallel over the same corpus:
-
-- A semantic leg matches on meaning, so a section can rank for a question that shares none of its wording.
-- A keyword leg matches on the terms themselves.
-
-Results from both are fused, then reranked by a model that reads each candidate against your query.
-Sections with a dead `actStatus` are demoted, not dropped, so a repealed provision can still appear below live law.
-See [Status and currency](/api-guide/concepts/status-and-currency) to filter those out.
-
-A query shaped like a citation resolves directly to that section at rank 1.
-
-<Tip>
-  If you already hold a well-formed citation, `GET /us/statutes/resolve` does the same job for fewer credits.
-</Tip>
+- Narrow with [`state`](/api-guide/concepts/jurisdictions) and [`corpusType`](/api-guide/concepts/corpus-types). Scoping improves results.
+- Repealed and other dead sections rank lower but can still appear. Filter them with `actStatus` (see [status and currency](/api-guide/concepts/status-and-currency)).
+- A query written as a citation returns that section first. `GET /us/statutes/resolve` does the same for fewer credits.
+- `yearFrom` and `yearTo` have their own [matching rule](/api-guide/concepts/response-fields#filtering-by-year).
+- An unknown filter name or value returns `422`.
 
 ## matchType
 
-`matchType` controls how the query is read.
-Operators are plain words in every mode except `boolean`.
+`matchType` controls how your query is read.
 
 | Value | Behavior | Use it when |
-|---|---|---|
-| `any` (default) | Hybrid semantic and keyword ranking | The query is a natural-language question |
-| `all` | Every whitespace-separated term must appear in the text | A multi-term lookup returns loose matches |
-| `phrase` | The exact phrase must appear, case-insensitive | You want a defined term or a statutory phrase |
-| `boolean` | The query is a terms-and-connectors expression, and every result satisfies it | You need alternatives, exclusions, proximity, wildcards or counts. See [Boolean search](/api-guide/concepts/boolean-search) |
+| --- | --- | --- |
+| `any` (default) | Ranks by meaning and words | You ask a question in plain language |
+| `all` | Every word must appear | You get loose matches |
+| `phrase` | The exact phrase must appear, in any case | You want a defined term or statutory phrase |
+| `boolean` | Every result satisfies your expression | You need exclusions, proximity or wildcards. See [Boolean search](/api-guide/concepts/boolean-search) |
 
-In `any`, `all` and `phrase`, `AND`, `OR`, `NOT`, quotes, proximity, wildcards and `title:` syntax are ordinary text.
-A query that looks like a Boolean expression gets a `queryHint` in the response.
+Outside `boolean`, operators such as `AND`, `OR`, quotes and wildcards are ordinary text.
 
-<Note>
-  In `any` mode, several concepts in one string dilute the query.
-  Search each concept separately and union the `actId` values, or write one Boolean expression.
-</Note>
-
-- `all` and `phrase` only narrow results that ranking already retrieved. If either returns nothing, try `any` or tighter filters.
-- `boolean` applies the expression across the whole corpus. The other modes stop at 120 results. See [Pagination](/api-guide/pagination).
-
-[Best practices](/api-guide/best-practices) covers when to use each.
+- `all` and `phrase` only narrow the ranked results. If they return nothing, try `any` or tighter filters.
+- `boolean` checks the whole corpus. The other modes stop at 120 results (see [pagination](/api-guide/pagination)).
+- In `any` mode, search one concept at a time. Several in one query dilute it.
 
 ## Results
 
-The `excerpt` on a result is one passage, a ranking preview sized by `excerptChars` (100 to 600, anything else is a `422`).
+`excerpt` is one preview passage.
 For the authoritative text, call `GET /us/statutes/section/{actId}/body`.
 
-Headings and citations are searchable along with body text.
-
-Two labels say where in a federal rule the excerpt sits:
-
-- `matchSegment` is `rule_text`, `source_credit` or `note` (an Advisory Committee Note).
-- `matchNoteYear` is the year of the committee note, and is `null` unless `matchSegment` is `note`.
-
-Only the Federal Rules copies from the US Code appendices (`actId` beginning `USCAPP_`) are labeled.
-Every other row has `null` in both.
-The labels never change ranking.
-
-## Filters
-
-Every scoping filter (`state`, `corpusType`, `code`, `titleNumber`, `chapter`, `part`, `actStatus`, `yearFrom`, `yearTo`, `changedSince`, and the Federal Register filters) is applied before retrieval.
-A search scoped to one state and one corpus type gets full depth within that slice, so scoping improves recall.
-
-`yearFrom` and `yearTo` match on the credited amendment year, else the effective year, else the publication year.
-See [Response fields](/api-guide/concepts/response-fields#filtering-by-year).
-
-Every page of a query comes from one ranking. See [Pagination](/api-guide/pagination).
-An unrecognized filter name or value returns `422`.
+On Federal Rules rows from the US Code appendices (`actId` starts with `USCAPP_`), check `matchSegment`.
+An excerpt marked `note` is from an Advisory Committee Note, not the rule.
 
 ## What a search costs
 
-A search is charged once ranking runs, including a search that finds no good match (`noGoodMatch: true`).
+A search is charged once it runs, including one with no good match (`noGoodMatch: true`).
 
-Refunds:
+It is refunded when:
 
-- A filtered search whose filters match no rows. `notes` names the filters.
-- A page served with `rankingDegraded: true`. `notes` says so.
+- The filters match no rows. `notes` names the filters.
+- The page has `rankingDegraded: true`.
 
 `includeBody` adds the body price for each row that returns text.
 
@@ -117,29 +72,19 @@ Refunds:
 
 ## When search is the wrong tool
 
-If you need every section in a body of law, browse the hierarchy.
-`GET /us/statutes/divisions` walks codes to chapters to sections and returns every section in a container with its `actId`.
-
-<Card title="Browse the hierarchy" href="/api-guide/recipes/browse-hierarchy">
-  Enumerate a bounded body of law without relying on ranking.
-</Card>
-
-To size a body of law first, `POST /us/statutes/count` takes the same scoping filters and returns an exact section count.
-It accepts no `query`.
+To get every section in a body of law, [browse the hierarchy](/api-guide/recipes/browse-hierarchy) instead.
+To count them first, `POST /us/statutes/count` takes the same filters and no `query`.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Boolean search" href="/api-guide/concepts/boolean-search">
-    Terms and connectors with matchType boolean.
+    Terms and connectors.
   </Card>
   <Card title="Pagination" href="/api-guide/pagination">
-    How deep a result set goes, and how to page it.
+    How deep a result set goes.
   </Card>
   <Card title="Best practices" href="/api-guide/best-practices">
-    Scoping, matchType, and what to cache.
-  </Card>
-  <Card title="Jurisdictions and state codes" href="/api-guide/concepts/jurisdictions">
-    The state codes you can scope a search to.
+    Scoping and what to cache.
   </Card>
 </CardGroup>

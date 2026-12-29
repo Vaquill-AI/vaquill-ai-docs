@@ -1,13 +1,13 @@
 ---
 title: "Coverage"
-description: "What US law Vaquill holds: case law, federal and state law, bills, registers, legislative history and local law, with counts"
+description: "What US law Vaquill AI holds: case law, federal and state law, bills, registers, legislative history and local law, with counts"
 ---
 
 import GoodLawUnknown from '/snippets/good-law-unknown.mdx';
 
-Vaquill holds US law from every level of government: court decisions, federal and state statutes and regulations, bills, rulemaking notices, legislative history and city and county codes.
-All of it comes from official publishers and is searchable by meaning and by keyword.
-This page shows what is held and where to read more about each kind.
+Vaquill AI holds US law from every level of government.
+That covers court decisions, statutes, regulations, bills, legislative history and city and county codes.
+It comes from official publishers.
 
 <Columns cols={3}>
   <Card title="20M+ court cases" icon="scale-balanced" href="/api-guide/coverage/case-law">
@@ -23,15 +23,15 @@ This page shows what is held and where to read more about each kind.
     Proposed, adopted and emergency state rules from 55 official state registers.
   </Card>
   <Card title="1.1M+ legislative history documents" icon="landmark" href="/api-guide/legislative-history">
-    The Congressional Record back to 1789, committee reports and research reports.
+    Congressional debates from 1789, committee reports and research reports.
   </Card>
-  <Card title="800K+ local law sections" icon="city" href="/api-guide/local-law">
-    City and county codes and charters for 1,400+ places.
+  <Card title="1.2M+ local law sections" icon="city" href="/api-guide/local-law">
+    City and county codes and charters for 3,500+ places in 41 states.
   </Card>
 </Columns>
 
-Figures are as of December 7, 2026, and they grow every week.
-The live numbers are always available from the free coverage check described [below](#check-coverage-yourself).
+Figures are as of December 7, 2026.
+[Live numbers](#for-developers) are free to check.
 
 ## Find what you need
 
@@ -51,12 +51,11 @@ The live numbers are always available from the free coverage check described [be
 | Local law | Municipal and county codes, charters and ordinances | [Local law](/api-guide/local-law) |
 
 Case law, bills, session laws, legislative history, rulemaking, state registers and local law each have their own search.
-Everything else is in one statute search, where you pick the body of law with a filter ([`corpusType`](/api-guide/concepts/corpus-types)).
+Everything else is in one statute search, filtered by body of law ([`corpusType`](/api-guide/concepts/corpus-types)).
 
 ## Sections by corpus
 
-These are the bodies of law in the statute search, with the filter value developers pass to reach each one.
-Counts as of December 7, 2026.
+These are the bodies of law in the statute search, as of December 7, 2026.
 
 | Body of law | Jurisdictions | Sections | Filter (`corpusType`) | Updated |
 |---|---|---:|---|---|
@@ -68,52 +67,36 @@ Counts as of December 7, 2026.
 | State agency guidance | 51 | 13,847 | `STATE_AGENCY_GUIDANCE` | Monthly |
 | Federal law, all corpora | Federal | 2.2M+ | See [Federal coverage](/api-guide/coverage/federal) | Daily to weekly |
 
-The 56 jurisdictions are the 50 states, DC, Puerto Rico, Guam, the Northern Mariana Islands, the US Virgin Islands and American Samoa.
-Statutes, regulations and court rules cover all 56.
-Constitutions cover 53.
-
-Attorney general opinions explain how a state's top lawyer reads the law.
-They are persuasive, not binding.
+The 56 jurisdictions are the 50 states, DC and five territories.
+Attorney general opinions are persuasive, not binding.
 
 <GoodLawUnknown />
 
 ## Not covered yet
 
-- Earlier years for some state codes and registers. How far back each one goes is on its own page.
-- Hearing transcripts, presidential documents and state bill analyses in legislative history.
+- Earlier years for some state codes and registers. Each coverage page says how far back it goes.
+- In legislative history: floor debate from 1873 to 1993, hearing transcripts, presidential documents and state bill analyses.
 - Utility commission orders and uniform acts.
-
-The [roadmap](/api-guide/roadmap) lists what is coming next.
 
 ## How fresh is it
 
-Each source is checked on a schedule set by how often its publisher changes it.
-Federal sources update daily to weekly, state codes monthly, and bills every hour while legislatures are in session.
-Colorado publishes its code once a year, so its text changes only when a new edition appears.
+Federal sources update daily to weekly and state codes monthly.
+Bills update every hour while legislatures are in session.
+Colorado publishes its code once a year, so its text changes only with a new edition.
+
+## For developers
+
+These checks are free.
 
 <AccordionGroup>
 <Accordion title="Check how fresh one source is">
 
-`GET /boards` is free and returns `lastRetrievedAt` and `cadence` for every source.
-Compare the two to see how recently a source was read.
-`GET /us/statutes/coverage` reports what each corpus is current through, in the publisher's own words.
-
-Arkansas, Georgia, Tennessee and the US Virgin Islands report `cadence: "quarterly"`.
-Delaware, Hawaii, Mississippi, New Mexico and Utah do not appear on `GET /boards`; read their currency from `GET /us/statutes/coverage`.
-See [Law change alerts](/api-guide/alerts) for `GET /boards`.
+`GET /boards` returns `lastRetrievedAt` and `cadence` for each source (see [Law change alerts](/api-guide/alerts)).
+`GET /us/statutes/coverage` reports what each corpus is current through.
+Use it for Delaware, Hawaii, Mississippi, New Mexico and Utah, which are not on `GET /boards`.
 
 </Accordion>
-</AccordionGroup>
-
-## Check coverage yourself
-
-Three coverage checks are free and return the live numbers behind this page.
-The code behind the corpus is open source at [Vaquill-AI/open-us-law](https://github.com/Vaquill-AI/open-us-law).
-
-<AccordionGroup>
 <Accordion title="Example: sections by jurisdiction and corpus">
-
-Returns every jurisdiction with its section counts by `corpusType`, its session laws and, when bill figures can be read, a `bills` block.
 
 ```bash
 curl https://api.vaquill.ai/api/v1/us/statutes/coverage \

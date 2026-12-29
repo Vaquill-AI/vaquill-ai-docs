@@ -5,281 +5,125 @@ description: "Offset paging and cursor paging, and which endpoints use which"
 
 import FreeRateLimited from '/snippets/free-rate-limited.mdx';
 
-Some answers are too long for one response, so the API returns them a page at a time.
+Long lists arrive one page at a time.
 You ask for the next page until the API says there are no more.
-Two paging styles exist, and each endpoint uses one of them. Free list routes still count against your [rate limit](/errors/codes#rate-limiting).
 
-**Offset paging** (`limit` and `offset`) walks a fixed window and stops when `hasMore` is `false`.
-Use it for a ranked or ordered list that is not changing while you read it.
+- **Offset paging** (`limit` and `offset`) is for search results and lists. Stop when `hasMore` is `false`.
+- **Cursor paging** is for change logs, where new rows arrive while you read.
 
-**Cursor paging** walks a change log by change `id`, forwards with `sinceId` or backwards with `beforeId`.
-Use it for change history, where new rows land while you page and an offset would skip or repeat them.
+| Endpoint | How to page | `limit` default | `limit` max |
+|---|---|---:|---:|
+| `POST /us/statutes/search` | offset, see [Search paging](#search-paging) | 10 | 50 |
+| `GET /boards` | offset, returns `data.total` and `data.hasMore` | 500 | 500 |
+| `GET /watches` | offset, returns `total` and `hasMore` in `data` | 100 | 200 |
+| `GET /watches/{watchId}/changes` | cursor, in `meta.cursor` | 50 | 200 |
+| `GET /watches/{watchId}/deliveries` | cursor, `beforeId` from `meta.nextBeforeId` | 50 | 200 |
+| `GET /us/statutes/section/{actId}/changes` | cursor, top-level `cursor` | 50 | 200 |
+| `GET /us/statutes/section/{actId}/cited-by` | offset (0 to 5,000), resume with `nextOffset` | 25 | 100 |
+| `GET /us/statutes/section/{actId}/cross-state` | top results only, no next page | 5 | 25 |
+| `GET /us/statutes/section/{actId}/related` | top results only, no next page | 3 | 10 |
 
-| Endpoint | Paging style | Notes | `limit` default | `limit` max |
-|---|---|---|---:|---:|
-| `POST /us/statutes/search` | offset | See [Search paging](#search-paging) | 10 | 50 |
-| `GET /boards` | offset | Returns `data.total` and `data.hasMore` | 500 | 500 |
-| `GET /watches` | offset | Returns no total and no `hasMore` | 100 | 200 |
-| `GET /watches/{watchId}/changes` | cursor, in `meta.cursor` | `sinceId` and `beforeId` | 50 | 200 |
-| `GET /watches/{watchId}/deliveries` | cursor backwards, `beforeId` from `meta.nextBeforeId` | Newest first | 50 | 200 |
-| `GET /us/statutes/section/{actId}/changes` | cursor, top-level `cursor` | `sinceId` and `beforeId` | 50 | 200 |
-| `GET /us/statutes/section/{actId}/cited-by` | offset, resume with `nextOffset` | `offset` 0 to 5,000. A page past the end is empty and not charged | 25 | 100 |
-| `GET /us/statutes/section/{actId}/cross-state` | `limit` only | Top N by relevance, no page two | 5 | 25 |
-| `GET /us/statutes/section/{actId}/related` | `limit` only | Top N by relevance, no page two | 3 | 10 |
+Case law works this way:
 
-Case law pages this way:
+| Endpoint | How to page |
+|---|---|
+| `GET /us/cases/list`, `GET /us/cases/changes` | cursor: pass `nextCursor` as `cursor` while `hasMore` is `true` |
+| Other case law lists and search | offset: raise `offset` while `hasMore` is `true`, up to 10,000 |
 
-| Endpoint | Paging style | How to continue |
-|---|---|---|
-| `GET /us/cases/list`, `GET /us/cases/changes` | cursor | Pass `nextCursor` as `cursor` while `hasMore` is `true` |
-| Other case law lists and search | offset | Raise `offset` while `hasMore` is `true`, up to 10,000 |
-
-`cross-state` and `related` have no page two, so raise `limit` to its maximum if you want the whole set.
-
-<Accordion title="How cited-by pages">
-  `cited-by` pages on `offset`. Pass the previous response's `nextOffset` as `offset` while `hasMore` is true.
-  `total` is the count of citing sections across all pages (a lower bound when `totalCitersIsLowerBound` is true). `returned` is the number of rows on this page.
-</Accordion>
+On `cited-by`, `total` counts citing sections across all pages.
+It is a lower bound when `totalCitersIsLowerBound` is `true`.
+A page past the end is empty and not charged.
 
 ## Search paging
 
-Statute search is the call most integrations page (`POST /us/statutes/search`). Two request fields set the window, and one response flag tells you when to stop.
+`POST /us/statutes/search` takes two paging fields.
 
-| Parameter | Type | Default | Range | Meaning |
-|-------|------|---------|-------|---------|
-| `limit` | int | 10 | 1 to 50 | Page size, the number of results returned |
-| `offset` | int | 0 | 0 to 70 (0 to 10,000 with `matchType: "boolean"`) | Number of results to skip before this page |
+| Parameter | Default | Meaning |
+|---|---|---|
+| `limit` | 10 | Results per page, 1 to 50 |
+| `offset` | 0 | Results to skip: 0 to 70, or 0 to 10,000 with `matchType: "boolean"` |
 
-### Response fields
-
-Each search response includes these top-level fields:
-
-- `results`: the array of result objects for this page.
-- `count`: the number of results returned on this page, not the corpus-wide match count.
-- `total`: a deprecated alias for `count`. Read `count` in new code. It is never a corpus total.
-- `offset`: the offset that was applied.
-- `hasMore`: `true` when more results are reachable beyond this page.
-- `changedSectionCount`: only when `changedSince` is set. How many sections changed in that window, before ranking.
-- `creditsConsumed`: what this call cost.
-
-<Note>
-  `count` and `hasMore` describe the results this query can reach, not the corpus. No field reports the total number of matches.
-  Loop on `hasMore`, and narrow the query instead of paging deeper.
-</Note>
+`count` is the number of results on this page, not the number of matches.
+`total` is an old alias for `count`, never a corpus total.
+No field reports the total number of matches, so loop on `hasMore`.
 
 ### How deep you can page
 
-The deepest reachable result is `offset + limit`.
 Ranked modes (`any`, `all`, `phrase`) rank a pool of 120 results once per query, so every page is a free slice of that ranking.
-`hasMore` is `false` on the last reachable page. With the largest page size, `offset` 70 reaches the end of the pool:
+With `limit` 50, `offset` 70 reaches the end of the pool.
 
-<Accordion title="Example: the last reachable ranked page">
-
-```json
-{ "query": "data breach notification", "limit": 50, "offset": 70 }
-```
-
-
-</Accordion>
 `matchType: "boolean"` pages to the end of the matches.
-Keep `limit` at 50 or below and send each `nextOffset` back as `offset` until `hasMore` is `false`.
-To survey a jurisdiction more broadly, scope with `corpusType` and `state` and run several narrower queries, as [Best practices](/api-guide/best-practices) describes.
+Keep `limit` at 50 or below and send each `nextOffset` back as `offset`.
 
-### Page until there are no more results
+To see more of a jurisdiction, run several [narrower searches](/api-guide/best-practices).
 
-This loop walks every reachable page of a ranked search.
-
-<Note>
-  The last ranked page is clamped to `offset` 70, so with `page_size` 50 it overlaps the page before it. The loop drops repeats by `actId`.
-</Note>
+The last ranked page stops at `offset` 70, so it can overlap the page before it.
+Drop repeats by `actId`, as this example does.
 
 <Accordion title="Example: loop over every page of a search">
 
-<CodeGroup>
-```python Python
+```python
 import requests
 
-def search_all(query, corpus_type=None, state=None, page_size=50):
+def search_all(query, page_size=50, **filters):
     url = "https://api.vaquill.ai/api/v1/us/statutes/search"
-    headers = {
-        "Authorization": "Bearer vq_key_...",
-        "Content-Type": "application/json",
-    }
-    results, seen = [], set()
-    offset = 0
+    headers = {"Authorization": "Bearer vq_key_..."}
+    results, seen, offset = [], set(), 0
     while True:
-        body = {"query": query, "limit": page_size, "offset": offset}
-        if corpus_type:
-            body["corpusType"] = corpus_type
-        if state:
-            body["state"] = state
-
+        body = {"query": query, "limit": page_size, "offset": offset, **filters}
         data = requests.post(url, headers=headers, json=body).json()
         for row in data["results"]:
-            # The clamped last page overlaps the one before it.
             if row["actId"] not in seen:
                 seen.add(row["actId"])
                 results.append(row)
-
-        # Stop when the API says there is no more, or we hit the offset cap.
         if not data["hasMore"] or offset >= 70:
-            break
+            return results
         offset = min(offset + page_size, 70)
 
-    return results
-
-sections = search_all("data breach notification", corpus_type="STATE", state="ca")
-print(len(sections))
+sections = search_all("data breach notification", corpusType="STATE", state="ca")
 ```
-
-```javascript JavaScript
-async function searchAll(query, { corpusType, state, pageSize = 50 } = {}) {
-  const url = "https://api.vaquill.ai/api/v1/us/statutes/search";
-  const headers = {
-    Authorization: "Bearer vq_key_...",
-    "Content-Type": "application/json",
-  };
-  const results = [];
-  const seen = new Set();
-  let offset = 0;
-
-  while (true) {
-    const body = { query, limit: pageSize, offset };
-    if (corpusType) body.corpusType = corpusType;
-    if (state) body.state = state;
-
-    const data = await (
-      await fetch(url, { method: "POST", headers, body: JSON.stringify(body) })
-    ).json();
-    for (const row of data.results) {
-      // The clamped last page overlaps the one before it.
-      if (!seen.has(row.actId)) {
-        seen.add(row.actId);
-        results.push(row);
-      }
-    }
-
-    if (!data.hasMore || offset >= 70) break;
-    offset = Math.min(offset + pageSize, 70);
-  }
-  return results;
-}
-
-const sections = await searchAll("data breach notification", {
-  corpusType: "STATE",
-  state: "ca",
-});
-console.log(sections.length);
-```
-</CodeGroup>
 
 </Accordion>
 
 ## Paging the list endpoints
 
-`GET /boards` and `GET /watches` both take `limit` and `offset` and return their page inside `data`.
+`GET /boards` returns its page inside `data`.
+Its default `limit` of 500 is also the maximum, so keep raising `offset` while `data.hasMore` is `true`.
 
-`GET /boards` returns `data.total` and `data.hasMore`.
-`GET /watches` returns neither. Advance `offset` until a page comes back shorter than `limit`. One page is enough there, because the watch cap (see [Law change alerts](/api-guide/alerts)) never exceeds the default `limit` of 100.
-
-The `GET /boards` `limit` defaults to 500, which is also the maximum.
-Page on `offset` using `hasMore` instead of trusting one call.
-
-<Accordion title="Example: page through all boards">
-
-```python Python
-import requests
-
-def all_boards():
-    url = "https://api.vaquill.ai/api/v1/boards"
-    headers = {"Authorization": "Bearer vq_key_..."}
-    boards, offset = [], 0
-    while True:
-        data = requests.get(
-            url, headers=headers, params={"limit": 500, "offset": offset}
-        ).json()["data"]
-        boards.extend(data["boards"])
-        # Stop on the API's own flag, not on len(boards) == total.
-        if not data.get("hasMore"):
-            break
-        offset += 500
-    return boards
-
-print(len(all_boards()))
-```
-
-</Accordion>
+`GET /watches` pages the same way, with `data.total` and `data.hasMore`.
+A Business account can hold up to 500 watches (see [watch limits](/api-guide/alerts)), more than one page.
 
 <FreeRateLimited />
 
 ## Paging change history
 
-`GET /watches/{watchId}/changes` and `GET /us/statutes/section/{actId}/changes` page by change `id`, not by offset.
-`GET /watches/{watchId}/deliveries` uses the same backwards `beforeId` contract, with the next cursor in `meta.nextBeforeId`.
-Change ids only increase, so an id is a stable position in the log.
+Change logs page by change `id`, not by offset.
+This covers section changes, watch changes and watch deliveries.
 
-| Parameter | Direction | Meaning |
-|---|---|---|
-| `sinceId` | forwards | Return changes with an `id` **greater** than this. The polling cursor. |
-| `beforeId` | backwards | Return changes with an `id` **less** than this. How you walk into history. |
-| `order` | either | `desc` (default) newest first, `asc` when catching up from a cursor. |
-| `limit` | either | 1 to 200, default 50. |
-| `changeKind` | filter | `added`, `amended` or `removed`. Repeatable. |
+| Parameter | Meaning |
+|---|---|
+| `sinceId` | Changes with a higher `id`. Use it to check for new ones. |
+| `beforeId` | Changes with a lower `id`. Use it to walk back in time. |
+| `order` | `desc` (default, newest first) or `asc` |
 
-The two endpoints return the cursor in different places:
+The deliveries route only walks backwards, with `beforeId`.
 
-- `GET /watches/{watchId}/changes` returns it as `meta.cursor`, alongside `meta.hasMore`.
-- `GET /us/statutes/section/{actId}/changes` returns it as a top-level `cursor`, alongside a top-level `hasMore`.
+- **To check for new changes:** save the `cursor` and pass it as `sinceId` with `order=asc`. It is the highest `id` on the page, and `null` on an empty page, so keep the one you have.
+- **To read older changes:** pass the lowest `id` you have seen as `beforeId`.
 
-The cursor is the highest `id` on the page. It is `null` on an empty page, so an idle poll must keep the cursor it already holds.
-
-To poll forwards, save the cursor and pass it as `sinceId` with `order=asc` on the next call.
-
-To walk backwards, pass the lowest `id` you have seen as `beforeId`, with the default `order=desc`.
-Repeat until a page comes back short of `limit`.
-
-<Accordion title="Example: walk a section's change history backwards">
-
-```python Python
-import requests
-
-def backfill(act_id, headers):
-    """Walk a section's change history backwards, oldest page last."""
-    url = f"https://api.vaquill.ai/api/v1/us/statutes/section/{act_id}/changes"
-    before, out = None, []
-    while True:
-        params = {"limit": 200, "order": "desc"}
-        if before is not None:
-            params["beforeId"] = before
-        page = requests.get(url, headers=headers, params=params).json()
-        changes = page["changes"]
-        out.extend(changes)
-        if not page["hasMore"] or not changes:
-            break
-        # Lowest id on this page is where the next page starts.
-        before = min(c["id"] for c in changes)
-    return out
-```
-
-</Accordion>
-
-<Note>
-  On both change endpoints, `hasMore` means this page filled to `limit`. The next page can be empty. Treat an empty page as the end.
-</Note>
+On both change routes, `hasMore` means the page filled to `limit`.
+The next page can be empty, so treat an empty page as the end.
 
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Law change alerts" href="/api-guide/alerts">
-    Subscribe to a board, then poll its changes with a cursor.
+    Subscribe to a board, then poll its changes.
   </Card>
   <Card title="SDKs" href="/api-guide/sdks/overview">
-    The official Python and TypeScript SDKs hide these paging styles behind one iterator, with page and credit limits.
+    One iterator for every paging style, with page and credit limits.
   </Card>
-  <Card title="Section intelligence" href="/api-guide/concepts/section-intelligence">
-    The cited-by, cross-state and changes routes.
-  </Card>
-  <Card title="Errors" href="/errors/codes">
-    Status codes, retries and rate limits.
+  <Card title="Errors and rate limits" href="/errors/codes">
+    Status codes and retry rules.
   </Card>
 </CardGroup>

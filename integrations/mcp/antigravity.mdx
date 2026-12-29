@@ -1,90 +1,71 @@
 ---
 title: "Google Antigravity"
 sidebarTitle: "Antigravity"
-description: "Add Vaquill AI to Google Antigravity as a plugin or an MCP server: US statutes, regulations and case law, with OAuth sign-in, read-only."
+description: "Add Vaquill AI to Google Antigravity: US statutes, regulations and case law, with OAuth sign-in, read-only."
 keywords: ["antigravity mcp", "antigravity plugin legal", "agy plugin us law", "vaquill antigravity", "us statutes antigravity"]
 ---
 
-import FreeCredits from '/snippets/free-credits.mdx';
+Give your Antigravity agent US [statutes and regulations](/api-guide/coverage) and [case law](/api-guide/case-law), with links to official sources where available.
+You sign in with your Vaquill AI account, and every tool is read-only.
 
-Vaquill AI is a legal data lab for AI. In Google Antigravity it gives your agent US [statutes and regulations](/api-guide/coverage), each linked to its official government source where one can be published, and US [case law](/api-guide/case-law). It uses Streamable HTTP and OAuth, and every tool is read-only.
+**Server address (set by the plugin):** `https://mcp.vaquill.ai/mcp`
 
 ## Connect
 
 <Steps>
   <Step title="Install the plugin">
-    The plugin bundles the MCP server and three skills.
-
-    ```bash
-    agy plugin install https://github.com/Vaquill-AI/vaquill-antigravity-plugin
-    ```
+    Run `agy plugin install https://github.com/Vaquill-AI/vaquill-antigravity-plugin`.
+    It adds the server and skills for law research, citation checks and checking code against the law.
   </Step>
   <Step title="Sign in">
-    In the CLI, open `/plugin`, expand **vaquill** under **Installed** and choose **Sign in**. A browser window opens. Use your Vaquill AI account, or create one at [app.vaquill.ai](https://app.vaquill.ai/auth/signup).
+    Open `/plugin`, expand **vaquill** under **Installed** and choose **Sign in**.
+    A browser window opens.
+  </Step>
+  <Step title="Check it works">
+    Ask: *"Use Vaquill AI to list the law sources it holds for California."*
+    This call is free.
   </Step>
 </Steps>
 
 ## What to ask
 
-> "Check the legal rules this code relies on against the current statutes and regulations"
+> "Check the legal rules this code relies on against the current statutes and regulations."
 
-> "Verify every statute and case citation in this file against the source text"
+> "Verify every statute and case citation in this file against the source text."
 
-> "Compare the data breach notice deadlines in California, New York and Texas, with citations"
-
-## Verify it works
-
-Ask one of the questions above and check that the agent calls a Vaquill AI tool. For a free check, ask: "Use Vaquill to list the law sources it holds for California." That call is free.
-
-## Credits
-
-Calls are metered in credits on your account. See [pricing](/api-reference/pricing/get-api-credit-pricing).
-
-<FreeCredits />
+> "Compare the data breach notice deadlines in California, New York and Texas, with citations."
 
 ## Troubleshooting
 
-| Symptom | Fix |
+| Problem | Fix |
 | --- | --- |
 | No tools appear | Sign in from `/plugin`, then restart the session |
-| 402 on a call | The account is out of credits. Top up in the console |
-| 429 | Rate limited. Wait for the `Retry-After` time |
+| 402 on a call | You are out of credits. Top up in the console |
+
+Calls use [credits](/api-reference/pricing/get-api-credit-pricing) from your account.
+See [Errors](/errors/codes) for other status codes, or contact [support](https://www.vaquill.ai/support).
 
 ## For developers
 
-<AccordionGroup>
-  <Accordion title="Add only the MCP server">
-    Add this to `~/.gemini/config/mcp_config.json` for every project, or `.agents/mcp_config.json` for one workspace:
+<Accordion title="Example: add only the MCP server">
+  Add this to `~/.gemini/config/mcp_config.json` for every project, or `.agents/mcp_config.json` for one workspace.
 
-    ```json
-    {
-      "mcpServers": {
-        "vaquill": {
-          "serverUrl": "https://mcp.vaquill.ai/mcp"
-        }
+  ```json
+  {
+    "mcpServers": {
+      "vaquill": {
+        "serverUrl": "https://mcp.vaquill.ai/mcp"
       }
     }
-    ```
-  </Accordion>
-  <Accordion title="Skills in the plugin">
-    | Skill | Use it to |
-    | --- | --- |
-    | `us-law-research` | Search, read and cite statutes, regulations and cases |
-    | `verify-citations` | Check citations and quotations in a file against source text |
-    | `check-code-against-law` | Compare deadlines, thresholds and notices in your code with current law |
-  </Accordion>
-  <Accordion title="What it covers">
-    US Code, Code of Federal Regulations, Federal Register, state codes, state regulations, constitutions, court rules, session laws, federal rulemaking, agency guidance, and US case law. See [API coverage](/api-guide/coverage).
-  </Accordion>
-</AccordionGroup>
-
-Support: [vaquill.ai/support](https://www.vaquill.ai/support).
+  }
+  ```
+</Accordion>
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="Vaquill MCP" href="/integrations/mcp/vaquill">
-    All tools, authentication and the India and regulatory servers
+  <Card title="Vaquill AI MCP" href="/integrations/mcp/vaquill">
+    Every tool and every server
   </Card>
   <Card title="Citation lookup recipe" href="/api-guide/recipes/citation-lookup">
     Resolve a citation to its source text

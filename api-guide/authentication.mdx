@@ -1,134 +1,18 @@
 ---
 title: "Authentication"
-description: "API key authentication for the Vaquill API"
+description: "How to send your Vaquill AI API key, what free credits you get, and how an AI agent signs up"
 ---
 
 import FreeCredits from '/snippets/free-credits.mdx';
 
-Every request to the API carries a secret key that identifies your account and pays for the call.
-You create the key in your dashboard, and it starts with `vq_key_`.
-If you only use Vaquill through an AI assistant, you can sign in instead and skip keys (see [Vaquill MCP](/integrations/mcp/vaquill)).
-For what the API covers, see the [API overview](/api-guide/overview).
+Every API request carries a secret key that identifies your account and pays for the call.
+[Create a key in the dashboard](https://app.vaquill.ai/developer). Keys start with `vq_key_`.
+
+If you use Vaquill AI only through an AI assistant, [sign in there](/integrations/mcp/vaquill) and skip keys.
 
 ## API keys
 
-Send the key in the `Authorization` header of every request.
-
-<Accordion title="Example: the Authorization header">
-
-```bash
-Authorization: Bearer vq_key_...
-```
-
-</Accordion>
-
-## Get your API key
-
-<Steps>
-  <Step title="Sign in">
-    Go to [app.vaquill.ai/settings](https://app.vaquill.ai/settings).
-  </Step>
-  <Step title="Create a key">
-    Under **API Keys**, click **Create API Key**. Copy the key and store it somewhere safe.
-  </Step>
-</Steps>
-
-## Free credits
-
-<FreeCredits />
-
-## For developers
-
-### Using an AI agent?
-
-This section is for developers building agents.
-An agent can get its own `vq_key_` key in one call, with no human step first.
-The key comes back at signup and works immediately, with 100 trial credits on it.
-The key stops working 7 days after signup unless the email is verified.
-An expired trial key answers `401` with the error code `agent_trial_expired` and tells the agent to start a new signup (`POST /api/v1/agent/signup`).
-Verifying proves the agent can read an email inbox, the same proof a person gives when signing up.
-The same key then moves to the Vaquill account for that email, which is created if there is none, and has no expiry.
-Unspent trial credits do not carry over.
-The account gets 2,000 free API credits ($20), valid for 90 days, once per person.
-An account that already received its welcome credits, or already holds credits, gets no new ones.
-No card is required.
-
-1. The agent calls `POST https://api.vaquill.ai/api/v1/agent/signup` with `{"email": "<its own inbox, or its human's email>", "agentName": "Claude Code", "agentVendor": "anthropic", "purpose": "short reason"}`.
-   `agentName` is 1 to 60 characters. `agentVendor` is optional, up to 40. `purpose` is optional, up to 280.
-2. The 201 response carries `apiKey` (starts with `vq_key_`, shown once, so store it), `keyPrefix`, `keyId`, `scopes`, `docsUrl`, `openapiUrl` and `mcpUrl`.
-   The key works immediately.
-   `trial` is `{credits: 100, expiresAt}`: 100 trial credits on the key now, before anyone verifies the email.
-   `trial.credits` is 0 when the daily trial budget is spent (at most 2 trial grants per IP per day), and the key is still issued.
-   The response also carries a secret `claimToken` that starts with `vq_claim_`, `verifyUrl`, `codeEmailed`, `userCode` (like `WDJB-MJHT`), `verificationUri` (`https://app.vaquill.ai/claim`), `tokenUrl`, `interval` (5 seconds), `expiresIn` (604800 seconds, 7 days), `freeCredits` (`{credits: 1000, usd: "10.00", validDays: 90, onePerPerson: true}`) and `instructions`.
-   The agent keeps the `claimToken` private and never shows it to anyone, including its human.
-3. Vaquill emails a 6-digit code to that address.
-   There is no resend route: to get a new code, the agent signs up again (at most 3 signups per email address per day, 20 per IP per day).
-   The agent reads the code from the inbox, or asks its human for it, and sends `POST {verifyUrl}` with `{"claimToken": "vq_claim_...", "code": "123456"}`.
-   On 200 the response carries `verified: true`, `keyId`, `keyPrefix`, `scopes`, `claimedVia` and `creditsGranted`.
-   It does not return `apiKey`: the agent keeps using the same key from signup, which now sits on the Vaquill account for that email and no longer expires.
-   Verifying adds 2,000 free credits ($20, 90 days) to that account, once per person.
-   The unspent trial credits do not carry over.
-   The code is valid for 7 days, and each signup allows 5 tries.
-   A server error during verify does not use a try.
-   Calling verify again after success answers `verified: true`, and so does verify after the human approved at app.vaquill.ai/claim.
-4. The agent sends the key as `Authorization: Bearer vq_key_...`.
-   `GET /api/v1/credits/balance` is free and shows the remaining balance.
-
-While on the trial, the key cannot create law-change watches (403 `permission_denied`).
-When the trial credits run out, a metered call answers `402 insufficient_credits` with `verifyUrl` and a hint to verify the email.
-After verification, when the credits run out the `402` tells the agent to ask its human to top up in the [dashboard](https://app.vaquill.ai/developer).
-An agent cannot buy credits itself.
-
-A trial key, or any key without an API plan, is limited to 30 requests per minute, 500 per hour and 1,000 per day.
-A `429` carries a `Retry-After` header, which the agent should honor.
-
-Errors from `verifyUrl` have a `code`:
-
-| Code | Meaning |
-| --- | --- |
-| `invalid_code` | Wrong code. `detail` says how many tries are left. |
-| `expired_token` | Expired, unknown, out of tries, or the key was revoked. Start over. |
-| `already_handled` | HTTP 409. Only when two approvals race. Confirm with `tokenUrl`. |
-| `validation_error` | HTTP 422. The body is invalid, for example a `code` longer than 20 characters. |
-| `rate_limited` | HTTP 429. Honor `Retry-After`. |
-| `agent_key_limit` | HTTP 409. The account has the maximum number of active agent keys. Revoke one first. |
-
-#### Verify in the browser instead
-
-If `codeEmailed` is false or the email does not arrive, the human can verify in the browser instead.
-
-1. The human opens [app.vaquill.ai/claim](https://app.vaquill.ai/claim), signs in or creates an account with that same email, enters `userCode` and approves.
-   `userCode` only works for the account with that email.
-   A human signed in with a different email gets `email_mismatch` and must sign in with the address the agent used at signup.
-2. The agent sends `POST {tokenUrl}` with `{"claimToken": "vq_claim_..."}` every `interval` seconds until it returns `verified: true`, `keyId`, `keyPrefix`, `scopes` and `claimedVia`.
-   It does not return `apiKey`: the agent keeps using the key from signup.
-
-Until then, the poll error body has a `code`:
-
-| Code | Meaning |
-| --- | --- |
-| `authorization_pending` | The human has not approved yet. Keep polling. |
-| `slow_down` | Poll less often. Wait longer: the response carries the interval to use (`retryAfterSeconds`). |
-| `access_denied` | The human refused, and the trial key is revoked. Stop. |
-| `expired_token` | Expired, unknown, or the key was revoked. Start over. |
-
-If the agent loses its `claimToken`, it can neither poll nor verify.
-The human can still approve at app.vaquill.ai/claim with the `userCode` if the agent kept it, otherwise the agent signs up again.
-
-Signup itself can return `422 validation_error` (a field is missing, malformed or too long; `errors` lists each one), `403 email_not_allowed`, `429 rate_limited` (with `retryAfterSeconds`) or `503 agent_signup_disabled`.
-If signup returns `503 agent_signup_disabled`, agent self-signup is not switched on yet.
-Ask your human to create a key at [app.vaquill.ai/developer](https://app.vaquill.ai/developer) and give it to you.
-
-The human can revoke agent keys at any time at [app.vaquill.ai/claim](https://app.vaquill.ai/claim) or in the console.
-Denying at app.vaquill.ai/claim switches the trial key off.
-Vaquill never asks an agent for a password.
-
-The OpenAPI spec is at `https://api.vaquill.ai/external/openapi.json`.
-The MCP server at `https://mcp.vaquill.ai/mcp` supports OAuth sign-in from the Claude and ChatGPT connectors, so you do not have to copy a key.
-Other MCP clients can send the Bearer header instead.
-The agent-facing version of these steps, also available as Markdown, is at [vaquill.ai/agents](https://www.vaquill.ai/agents).
-
-## Example request
+Send the key in the `Authorization: Bearer vq_key_...` header of every request.
 
 <Accordion title="Example: search for data breach notification laws">
 
@@ -141,42 +25,90 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
 
 </Accordion>
 
-The same call in Python and JavaScript is in the [Quickstart](/api-guide/quickstart).
+An account can hold up to 50 active keys, on any plan.
+Revoking a key frees its slot at once.
+
+<Warning>
+  Never put your API key in client-side code or a public repository.
+  If it leaks, revoke it in the [dashboard](https://app.vaquill.ai/developer) and create a new one.
+</Warning>
+
+## Free credits
+
+<FreeCredits />
+
+`GET /credits/balance` is free and shows what you have left.
 
 ## Errors
 
-`401` is an invalid or missing key, `402` is payment required (check your account dashboard), and `429` is a rate limit.
-See [Errors](/errors/codes) for how to recover from each.
+`401` means an invalid or missing key, `402` means you need credits, and `429` means a rate limit.
+See [Errors](/errors/codes) for how to recover.
 
-<Warning>
-  Never expose your API key in client-side code or public repositories. If compromised, revoke it from your [dashboard](https://app.vaquill.ai/settings) and generate a new one immediately.
-</Warning>
+## For developers
 
-## How many keys you can hold
+### Sign up an AI agent
 
-Every account can hold up to 50 active keys, on any plan. Creating one past that fails.
+An agent can get its own key in one call, with no human step first.
+The key works at once, on a 7-day trial with 100 trial credits.
 
-The console's Playground creates a key of its own when it cannot reuse one, and that key counts too.
+1. **Sign up.** Call `POST /api/v1/agent/signup` with `email` (yours or your human's) and `agentName`.
+   Store `apiKey`, because it is shown once.
+   Keep `claimToken` secret, even from your human.
+2. **Get the code.** Vaquill AI emails a 6-digit code to that address.
+3. **Verify.** Send `claimToken` and `code` to the `verifyUrl` from signup.
+   The same key moves to the account for that email, created if needed, and no longer expires.
+4. **Call the API.** Send the key as a Bearer token.
 
-Revoking a key frees its slot immediately.
+What can block you or cost you:
 
-<Accordion title="Rotating a key">
-  Create the new key, deploy it, then revoke the old one.
+- An unverified key stops after 7 days with `401 agent_trial_expired`. Start a new signup.
+- The trial credits can be 0 when the daily trial budget is spent. Unspent ones do not carry over on verification.
+- Verifying adds the one-time free credits, shown at signup as `freeCredits`: `{credits: 2000, usd: "20.00", validDays: 90, onePerPerson: true}`.
+  Accounts that already got welcome credits, or already hold credits, get none. No card is required.
+- With no credits, calls answer `402 insufficient_credits`.
+  Before verification, the reply includes `verifyUrl`. After it, ask your human to top up, because an agent cannot buy credits.
+- A trial key cannot create law-change watches (`403 permission_denied`).
+- A trial key, or any key without an API plan, allows 30 requests per minute, 500 per hour and 1,000 per day. Honor `Retry-After` on a `429`.
+- There is no resend. Sign up again for a new code. Each signup allows 5 tries.
+- Signup can refuse an address with `403 email_not_allowed`.
+- If signup returns `503 agent_signup_disabled`, ask your human for a key from the [dashboard](https://app.vaquill.ai/developer).
+
+<Accordion title="Browser approval and verification errors">
+
+If `codeEmailed` is false or no email arrives, your human can approve in the browser.
+They open [app.vaquill.ai/claim](https://app.vaquill.ai/claim), sign in with the same email, enter `userCode` and approve.
+
+The agent meanwhile sends `{"claimToken": "vq_claim_..."}` to `tokenUrl` every `interval` seconds, until `verified: true`.
+It keeps using the key from signup.
+
+| Code | From | Meaning |
+| --- | --- | --- |
+| `invalid_code` | `verifyUrl` | Wrong code. `detail` says how many tries are left. |
+| `agent_key_limit` | `verifyUrl` | The account has too many active agent keys. Revoke one first. |
+| `authorization_pending` | `tokenUrl` | Not approved yet. Keep polling. |
+| `slow_down` | `tokenUrl` | Wait `retryAfterSeconds` between polls. |
+| `access_denied` | `tokenUrl` | The human refused and the key is revoked. Stop. |
+| `expired_token` | Both | Expired, unknown or revoked. Start over. |
+
 </Accordion>
+
+Humans can revoke agent keys at [app.vaquill.ai/claim](https://app.vaquill.ai/claim) or in the dashboard.
+These steps are also written for agents at [vaquill.ai/agents](https://www.vaquill.ai/agents).
+The OpenAPI spec is at `https://api.vaquill.ai/external/openapi.json`.
 
 ## Related
 
 <CardGroup cols={2}>
-  <Card title="Data & Privacy" href="/api-guide/data-privacy">
-    How your API key is stored, and what we do and don't keep about your requests.
+  <Card title="Quickstart" href="/api-guide/quickstart">
+    Make your first search, in Python, JavaScript or cURL.
   </Card>
   <Card title="Errors" href="/errors/codes">
-    HTTP status codes and how to recover from each.
+    Status codes and how to recover from each.
   </Card>
-  <Card title="API Reference" href="/api-reference/us-statutes/search-us-statutes-constitutions-court-rules-and-executive-actions">
-    Every endpoint with parameters, examples, and an interactive playground.
+  <Card title="Data and privacy" href="/api-guide/data-privacy">
+    How your key is stored and what we keep about requests.
   </Card>
   <Card title="SDKs" href="/api-guide/sdks/overview">
-    The official SDKs read your key from the `VAQUILL_API_KEY` environment variable.
+    Official clients that read your key from `VAQUILL_API_KEY`.
   </Card>
 </CardGroup>

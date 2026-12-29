@@ -1,55 +1,31 @@
 ---
 title: "Errors and rate limits"
-description: "What each API error means, what to do about it, the error body, status codes, rate limits and retry rules."
+description: "What each API error means, what to do about it, the error body, rate limits and retry rules."
 ---
 
 import RetryAfter from '/snippets/retry-after.mdx';
 
-When a request fails, the API says why in a short message and a stable code.
-Most failures are not charged, so a failed request does not use your credits unless a page says otherwise.
-Read the message, fix the one thing it names, and send the request again.
+When a request fails, the API gives a short message and a stable code.
+Most failures are not charged, unless a page says otherwise.
 
 ## Common problems
 
 | Status | Code | Meaning |
 |---|---|---|
-| `401` | `invalid_api_key`, `authentication_required`, `api_key_expired` | Your key is missing, mistyped, revoked or past its date. Send `Authorization: Bearer vq_key_...` |
+| `401` | `invalid_api_key`, `authentication_required`, `api_key_expired` | Your key is missing, mistyped, revoked or expired |
 | `402` | `insufficient_credits` | You ran out of credits. Top up, then send the request again |
 | `404` | `section_not_found`, `resource_not_found` | That item does not exist. Check the identifier |
-| `422` | `validation_error`, `invalid_query`, `invalid_citation_input` | A field in your request is wrong. Fix the field the message names |
-| `429` | `rate_limited` | You are sending requests too fast. Wait a moment and retry |
+| `422` | `validation_error`, `invalid_query`, `invalid_citation_input` | A field in your request is wrong. Fix the one the message names |
+| `429` | `rate_limited` | You are sending requests too fast. Wait, then retry |
 | `409` | `conflict` | You already hold this watch. Reuse it |
-| `500` | `internal_error`, `bad_gateway`, `service_unavailable` | A problem on our side. Retry after a short delay |
+| `500`, `502`, `503` | `internal_error`, `bad_gateway`, `service_unavailable` | A problem on our side. Retry after a short delay |
 
 ## For developers
 
-Errors from the Data API carry a stable `code` beside the `detail` member.
 Branch on `code`, and fall back to the HTTP status when `code` is absent.
 Treat an unknown code as its HTTP status class.
-Quote `requestId` when you contact support.
 
 ### Error format
-
-Metered routes return the body below.
-Every code is listed in [All codes](#all-codes).
-The `detail` text can differ by endpoint, and a few codes add members of their own.
-
-#### Body fields
-
-| Field | Meaning |
-|---|---|
-| `type` | URL naming the error kind. |
-| `title` | Short human title for the code. |
-| `status` | The HTTP status. |
-| `detail` | The legacy message, unchanged. |
-| `code` | The stable machine code. |
-| `retryable` | Whether the same request may succeed if you send it again. |
-| `requestId` | Id of the request. Quote it to support. |
-| `retryAfterSeconds` | Seconds to wait. Present only on a `429` or `503` that carries a `Retry-After` header. |
-
-The `type` member is a URL of the form `https://www.vaquill.ai/docs/errors/{code}`. It opens this page at the section for that code.
-
-#### Example response
 
 <Accordion title="Example: a rate limit error">
 
@@ -68,7 +44,11 @@ The `type` member is a URL of the form `https://www.vaquill.ai/docs/errors/{code
 
 </Accordion>
 
-Validation errors (`422`) keep `detail` as a short string and put the field-level details in `errors`.
+- `retryable` says whether the same request may succeed if sent again.
+- `requestId` identifies the call. Quote it to support.
+- `retryAfterSeconds` appears only on a `429` or `503` that has a `Retry-After` header.
+
+Validation errors (`422`) list each bad field in `errors`.
 
 <Accordion title="Example: a validation error">
 
@@ -76,58 +56,127 @@ Validation errors (`422`) keep `detail` as a short string and put the field-leve
 {
   "detail": "Invalid request parameters",
   "errors": [
-    {
-      "loc": ["body", "query"],
-      "msg": "Field required",
-      "type": "missing"
-    }
+    { "loc": ["body", "query"], "msg": "Field required", "type": "missing" }
   ]
 }
 ```
 
 </Accordion>
 
-Read `errors[].loc` to find the field.
-A `422` from a rule that spans several fields (`chapter` without `titleNumber`, a malformed Boolean expression) has a plain `detail` string and no `errors` array.
+A rule that spans several fields, such as `chapter` without `titleNumber`, returns only a `detail` string.
 
-### Status codes
+### Rate limiting
 
-In short: 4xx means something in your request or account needs fixing, and 5xx means a problem on our side that usually clears on retry.
+Limits are per account, shared by all your keys, and scale with your plan.
+A per-address limit at 10 times your plan limit also applies.
 
-<Accordion title="All status codes and what to do">
+Every response carries these headers:
 
-| Status | Code | Meaning |
-|---|---|---|
-| `400` Bad Request | [`bad_request`](#bad_request) | Well-formed but refused. See [400 versus 422](#400-versus-422) |
-| `401` Unauthorized | [`authentication_required`](#authentication_required), [`invalid_api_key`](#invalid_api_key), [`api_key_expired`](#api_key_expired) | Send `Authorization: Bearer vq_key_...` with the `Bearer` prefix. The key alone is rejected. See [Authentication](/api-guide/authentication) |
-| `402` Payment Required | [`insufficient_credits`](#insufficient_credits) | Credits are too low: top up, then resend. Not a rate limit, and the SDKs do not retry it. See [402 body](#402-body) |
-| `403` Forbidden | [`permission_denied`](#permission_denied), [`insufficient_scope`](#insufficient_scope) | The key lacks the scope, or the plan lacks the feature. Webhook delivery on a watch is Business-only: use `channel: "email"` or upgrade |
-| `404` Not Found | [`section_not_found`](#section_not_found), [`resource_not_found`](#resource_not_found) | The resource does not exist. A session-law or section miss is `section_not_found` |
-| `405` Method Not Allowed | [`method_not_allowed`](#method_not_allowed) | The path exists but not for this method. The `Allow` header lists the right ones |
-| `409` Conflict | [`conflict`](#conflict), [`idempotency_in_progress`](#idempotency_in_progress), [`idempotency_replay_unavailable`](#idempotency_replay_unavailable) | You already hold this watch. See [409 on watches](#409-on-watches) |
-| `410` Gone | [`resource_gone`](#resource_gone), [`route_removed`](#route_removed) | A withdrawn case, or a removed route. Not charged. Do not retry |
-| `413` Payload Too Large | [`payload_too_large`](#payload_too_large) | The request body is over the limit |
-| `415` Unsupported Media Type | [`unsupported_media_type`](#unsupported_media_type) | Send `Content-Type: application/json` |
-| `422` Unprocessable Entity | [`validation_error`](#validation_error), [`invalid_query`](#invalid_query), [`invalid_citation_input`](#invalid_citation_input), [`idempotency_key_reused`](#idempotency_key_reused) | Set `Content-Type: application/json` and fix the field named in `errors[].loc`. A malformed [Boolean expression](/api-guide/concepts/boolean-search#errors) is also a `422`, and is not charged |
-| `429` Too Many Requests | [`rate_limited`](#rate_limited), [`daily_cap_exceeded`](#daily_cap_exceeded), [`quota_exceeded`](#quota_exceeded) | Back off and retry. See [rate limiting](#rate-limiting) |
-| `500` Internal Error | [`internal_error`](#internal_error) | Retry after a brief delay. [Contact support](mailto:contact@vaquill.ai) if it persists |
-| `502` Bad Gateway | [`bad_gateway`](#bad_gateway) | A dependency failed or answered badly. Not charged. Retry with backoff |
-| `503` Service Unavailable | [`service_unavailable`](#service_unavailable), [`upstream_timeout`](#upstream_timeout) | Tell them apart by `code`. `service_unavailable`: a backend is temporarily down; not charged; retry with backoff. `upstream_timeout`: the request ran longer than allowed; refunded; repeating it at once usually times out again, so send a lighter request |
-| `504` Gateway Timeout | None | Our edge timed out before the API answered. The body is not JSON and has no `code`. Retry with backoff |
+| Window | Headers |
+|---|---|
+| Per minute | `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp) |
+| Per hour | `X-RateLimit-Limit-Hour`, `X-RateLimit-Remaining-Hour` |
+| Per day | `X-RateLimit-Limit-Day`, `X-RateLimit-Remaining-Day`, `X-RateLimit-Reset-Day` (next UTC midnight) |
+
+### Retrying
+
+<RetryAfter />
+
+The [Python](/api-guide/sdks/python) and [TypeScript](/api-guide/sdks/typescript) SDKs retry every code marked retryable below.
+They never retry `insufficient_credits` or `daily_cap_exceeded`.
+
+## All codes
+
+Both SDKs use the same class names.
+"By status" means the class comes from the [HTTP status](#how-the-sdks-expose-them).
+
+<Accordion title="All codes with status, retry rule and SDK class">
+
+| Code | Status | Retryable | SDK class |
+|---|---|---|---|
+| [`authentication_required`](#authentication_required) | 401 | No | `AuthenticationError` |
+| [`invalid_api_key`](#invalid_api_key) | 401 | No | `AuthenticationError` |
+| [`api_key_expired`](#api_key_expired) | 401 | No | `AuthenticationError` |
+| [`agent_trial_expired`](#agent_trial_expired) | 401 | No | `AuthenticationError` |
+| [`permission_denied`](#permission_denied) | 403 | No | `PermissionDeniedError` |
+| [`insufficient_scope`](#insufficient_scope) | 403 | No | `PermissionDeniedError` (by status) |
+| [`insufficient_credits`](#insufficient_credits) | 402 | No | `InsufficientCreditsError` |
+| [`payment_required`](#payment_required) | 402 | No | `InsufficientCreditsError` (by status) |
+| [`rate_limited`](#rate_limited) | 429 | Yes | `RateLimitError` |
+| [`quota_exceeded`](#quota_exceeded) | 429 | No | `RateLimitError` (by status) |
+| [`daily_cap_exceeded`](#daily_cap_exceeded) | 429 | No | `DailyCapExceededError` (a `RateLimitError`) |
+| [`validation_error`](#validation_error) | 422 | No | `UnprocessableEntityError` |
+| [`invalid_query`](#invalid_query) | 422 | No | `UnprocessableEntityError` |
+| [`invalid_citation_input`](#invalid_citation_input) | 422 | No | `UnprocessableEntityError` |
+| [`bad_request`](#bad_request) | 400 | No | By status |
+| [`method_not_allowed`](#method_not_allowed) | 405 | No | By status |
+| [`payload_too_large`](#payload_too_large) | 413 | No | By status |
+| [`unsupported_media_type`](#unsupported_media_type) | 415 | No | By status |
+| [`section_not_found`](#section_not_found) | 404 | No | `NotFoundError` |
+| [`resource_not_found`](#resource_not_found) | 404 | No | `NotFoundError` |
+| [`resource_gone`](#resource_gone) | 410 | No | By status |
+| [`route_removed`](#route_removed) | 410 | No | By status |
+| [`idempotency_key_reused`](#idempotency_key_reused) | 422 | No | `IdempotencyKeyReusedError` |
+| [`idempotency_in_progress`](#idempotency_in_progress) | 409 | Yes | `IdempotencyInProgressError` |
+| [`idempotency_replay_unavailable`](#idempotency_replay_unavailable) | 409 | No | `IdempotencyReplayUnavailableError` |
+| [`conflict`](#conflict) | 409 | No | `ConflictError` |
+| [`bad_gateway`](#bad_gateway) | 502 | Yes | `InternalServerError` |
+| [`upstream_timeout`](#upstream_timeout) | 503 | Yes | `InternalServerError` |
+| [`service_unavailable`](#service_unavailable) | 503 | Yes | `InternalServerError` |
+| [`internal_error`](#internal_error) | 500 | Yes | `InternalServerError` |
 
 </Accordion>
 
-A `429` has three meanings, told apart by `code`:
+## Codes by kind
 
-- `rate_limited` is retryable.
-- `quota_exceeded` is a standing account limit such as the watch cap (see [Law change alerts](/api-guide/alerts)). It has `retryable: false`. Delete a watch or upgrade.
-- `daily_cap_exceeded` is the per-key daily cap.
+### Authentication and permission
 
-The cooldown `429` on a watch test delivery sends `Retry-After: 30`.
+Retrying a `401` or `403` unchanged cannot succeed.
 
-### 402 body
+<a id="authentication_required"></a>
+#### authentication_required
 
-You ran out of credits. A `402` adds the numbers behind the refusal when they are known.
+No key was sent.
+Send `Authorization: Bearer vq_key_...`, including the word `Bearer` ([Authentication](/api-guide/authentication)).
+
+<a id="invalid_api_key"></a>
+#### invalid_api_key
+
+The key is malformed, unknown or revoked.
+Check that you copied all of it, or create a new one.
+This is also the default code for any other `401`.
+
+<a id="api_key_expired"></a>
+#### api_key_expired
+
+Your key has expired. Create a new one.
+
+<a id="agent_trial_expired"></a>
+#### agent_trial_expired
+
+An agent trial key was not verified in time.
+Start a new [agent signup](/api-guide/authentication#sign-up-an-ai-agent) (`POST /api/v1/agent/signup`).
+Unused trial credits do not carry over.
+
+<a id="permission_denied"></a>
+#### permission_denied
+
+Your plan, key scope or the jurisdiction does not allow this call. `detail` says which.
+For example, webhook delivery on a watch needs the Business plan, so use `channel: "email"` or upgrade.
+
+<a id="insufficient_scope"></a>
+#### insufficient_scope
+
+The key lacks a scope this route needs. `detail` names it.
+
+### Credits and limits
+
+<a id="insufficient_credits"></a>
+#### insufficient_credits
+
+Your balance is too low for this call.
+Top up, then send the request again.
+`GET /credits/balance` is free.
 
 <Accordion title="Example: a 402 body">
 
@@ -143,280 +192,59 @@ You ran out of credits. A `402` adds the numbers behind the refusal when they ar
 
 </Accordion>
 
-`GET /credits/balance` is free and shows your current balance.
-
-### 400 versus 422
-
-A `422` means a field in your request is wrong. It is schema validation: a field is missing, or its type or range is wrong.
-The response carries the `loc` array shown above.
-`GET` and `POST /us/statutes/resolve` also return `422` (code `invalid_citation_input`) for a `corpusType` or `state` scope they do not accept. Nothing is charged.
-
-A `400` means the request is well-formed but not allowed.
-`POST /watches` and `PATCH /watches/{watchId}` return it for:
-
-- a `scope` the board cannot be narrowed by, or an `actId` scope that does not exist on that board,
-- a board whose `scopable` is `false`, such as the Federal Register,
-- a missing `webhookUrl` or `emailAddress` for the `channel` you asked for, or one set on a channel that does not use it,
-- a `webhookUrl` the API refuses as a delivery target,
-- a `webhookAuth.headerName` that is not a legal header name, or outbound auth set on an email-only watch.
-
-The `detail` string names the problem. Do not retry without changing the request.
-
-### 409 on watches
-
-`POST /watches` returns `409` when you already hold a watch on the same board, channel and scope.
-`PATCH /watches/{watchId}` returns it when narrowing a watch's `scope` would collide with another of your watches.
-The subscription already exists, so list your watches with `GET /watches` and reuse it.
-
-### Rate limiting
-
-Limits apply per account and scale with your plan.
-Every valid key on your account spends the same allowance, and a per-address limit at 10 times your plan limit also applies.
-A key that does not validate counts against the shared per-address bucket.
-
-Every response carries these headers:
-
-| Window | Headers |
-|---|---|
-| Per minute | `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix timestamp) |
-| Per hour | `X-RateLimit-Limit-Hour`, `X-RateLimit-Remaining-Hour` |
-| Per day | `X-RateLimit-Limit-Day`, `X-RateLimit-Remaining-Day`, `X-RateLimit-Reset-Day` (next UTC midnight, Unix timestamp) |
-
-On a request with an API key, `X-RateLimit-Scope` is `account` for your account's allowance and `ip` for the shared per-address bucket.
-It is `key` only in the rare case that the key's account could not be read, and then the numbers describe that one key's allowance.
-Exceeding a limit returns `429`.
-See [Retrying](#retrying) for the wait hint.
-
-### Retrying
-
-<RetryAfter />
-
-The SDKs retry every code marked Retryable Yes and never retry `insufficient_credits` or `daily_cap_exceeded`.
-If you call the API directly, add exponential backoff.
-See the [Python SDK](/api-guide/sdks/python) and the [TypeScript SDK](/api-guide/sdks/typescript) pages for client setup.
-
-<Accordion title="Example: retry loop in Python and JavaScript">
-
-<CodeGroup>
-```python Python
-import time
-import requests
-
-def search_with_retry(payload, max_retries=5):
-    url = "https://api.vaquill.ai/api/v1/us/statutes/search"
-    headers = {
-        "Authorization": "Bearer vq_key_...",
-        "Content-Type": "application/json",
-    }
-    for attempt in range(max_retries):
-        resp = requests.post(url, headers=headers, json=payload)
-        if resp.status_code == 429:
-            # Prefer the server hint, fall back to exponential backoff.
-            retry_after = resp.headers.get("Retry-After")
-            delay = int(retry_after) if retry_after else 2 ** attempt
-            time.sleep(delay)
-            continue
-        resp.raise_for_status()
-        return resp.json()
-    raise RuntimeError("Rate limit: max retries exceeded")
-
-data = search_with_retry({"query": "data breach notification"})
-```
-
-```javascript JavaScript
-async function searchWithRetry(payload, maxRetries = 5) {
-  const url = "https://api.vaquill.ai/api/v1/us/statutes/search";
-  const headers = {
-    Authorization: "Bearer vq_key_...",
-    "Content-Type": "application/json",
-  };
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    const resp = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-    });
-
-    if (resp.status === 429) {
-      const retryAfter = resp.headers.get("Retry-After");
-      const delay = retryAfter ? Number(retryAfter) * 1000 : 2 ** attempt * 1000;
-      await new Promise((r) => setTimeout(r, delay));
-      continue;
-    }
-    if (!resp.ok) throw new Error(`Request failed: ${resp.status}`);
-    return resp.json();
-  }
-  throw new Error("Rate limit: max retries exceeded");
-}
-
-const data = await searchWithRetry({ query: "data breach notification" });
-```
-</CodeGroup>
-
-</Accordion>
-
-<Tip>
-  In a paging loop, add a small delay between calls to stay under the limit.
-</Tip>
-
-## All codes
-
-The Python SDK (`vaquill`) and the TypeScript SDK use the same class names.
-"By status" means the SDKs pick the class from the HTTP status (see [How the SDKs expose them](#how-the-sdks-expose-them)).
-
-<Accordion title="All codes with status, retry rule and SDK class">
-
-| Code | Status | Retryable | SDK class | Title | What to do |
-|---|---|---|---|---|---|
-| [`authentication_required`](#authentication_required) | 401 | No | `AuthenticationError` | Authentication required | Send your key in the `Authorization` header |
-| [`invalid_api_key`](#invalid_api_key) | 401 | No | `AuthenticationError` | Invalid API key | Fix the key or create a new one |
-| [`api_key_expired`](#api_key_expired) | 401 | No | `AuthenticationError` | API key expired | Create a new key |
-| [`agent_trial_expired`](#agent_trial_expired) | 401 | No | `AuthenticationError` | Agent trial expired | Start a new agent signup |
-| [`permission_denied`](#permission_denied) | 403 | No | `PermissionDeniedError` | Permission denied | Change plan, scope or jurisdiction |
-| [`insufficient_scope`](#insufficient_scope) | 403 | No | `PermissionDeniedError` (by status) | Insufficient scope | Use a key with the scope `detail` names |
-| [`insufficient_credits`](#insufficient_credits) | 402 | No | `InsufficientCreditsError` | Insufficient credits | Top up, then resend |
-| [`payment_required`](#payment_required) | 402 | No | `InsufficientCreditsError` (by status) | Payment required | Send an API key, or pay with x402 |
-| [`rate_limited`](#rate_limited) | 429 | Yes | `RateLimitError` | Rate limited | Wait for `Retry-After`, then retry |
-| [`quota_exceeded`](#quota_exceeded) | 429 | No | `RateLimitError` (by status) | Quota exceeded | Free a slot or raise the limit |
-| [`daily_cap_exceeded`](#daily_cap_exceeded) | 429 | No | `DailyCapExceededError` (a `RateLimitError`) | Daily cap exceeded | Retry after the cap resets |
-| [`validation_error`](#validation_error) | 422 | No | `UnprocessableEntityError` | Validation error | Fix the fields in `errors` |
-| [`invalid_query`](#invalid_query) | 422 | No | `UnprocessableEntityError` | Invalid query | Fix the query named in `detail` |
-| [`invalid_citation_input`](#invalid_citation_input) | 422 | No | `UnprocessableEntityError` | Invalid citation input | Fix the request as `detail` says |
-| [`bad_request`](#bad_request) | 400 | No | By status | Bad request | Read `detail` and change the request |
-| [`method_not_allowed`](#method_not_allowed) | 405 | No | By status | Method not allowed | Use a method the `Allow` header lists |
-| [`payload_too_large`](#payload_too_large) | 413 | No | By status | Payload too large | Send a smaller body |
-| [`unsupported_media_type`](#unsupported_media_type) | 415 | No | By status | Unsupported media type | Send `Content-Type: application/json` |
-| [`section_not_found`](#section_not_found) | 404 | No | `NotFoundError` | Section not found | Check `reason` and `didYouMean` |
-| [`resource_not_found`](#resource_not_found) | 404 | No | `NotFoundError` | Resource not found | Check the id |
-| [`resource_gone`](#resource_gone) | 410 | No | By status | Resource gone | Do not retry. Drop the id |
-| [`route_removed`](#route_removed) | 410 | No | By status | Gone | Call the URL in `replacement` |
-| [`idempotency_key_reused`](#idempotency_key_reused) | 422 | No | `IdempotencyKeyReusedError` | Idempotency key reused | Use a fresh key |
-| [`idempotency_in_progress`](#idempotency_in_progress) | 409 | Yes | `IdempotencyInProgressError` | Idempotency request in progress | Resend with the same key |
-| [`idempotency_replay_unavailable`](#idempotency_replay_unavailable) | 409 | No | `IdempotencyReplayUnavailableError` | Idempotent replay unavailable | Check your balance, then resend with a new key |
-| [`conflict`](#conflict) | 409 | No | `ConflictError` | Conflict | Fetch the existing resource |
-| [`bad_gateway`](#bad_gateway) | 502 | Yes | `InternalServerError` | Bad gateway | Retry with backoff. Not charged |
-| [`upstream_timeout`](#upstream_timeout) | 503 | Yes | `InternalServerError` | Upstream timeout | Send a lighter request. Refunded |
-| [`service_unavailable`](#service_unavailable) | 503 | Yes | `InternalServerError` | Service unavailable | Retry with backoff. Refunded |
-| [`internal_error`](#internal_error) | 500 | Yes | `InternalServerError` | Internal error | Retry with backoff. Refunded |
-
-</Accordion>
-
-## Codes by kind
-
-Status, retry rule and SDK class are in the table above. Each entry below says what the code means.
-
-### Authentication and permission
-
-Retrying a `401` or `403` unchanged cannot succeed. Change the key, plan, scope or jurisdiction first.
-See [Authentication](/api-guide/authentication) for the header format and key rotation.
-
-<a id="authentication_required"></a>
-#### authentication_required
-
-Your request did not include a key.
-
-Send your key in the `Authorization: Bearer vq_key_...` header.
-
-<a id="invalid_api_key"></a>
-#### invalid_api_key
-
-Your key is wrong. It is malformed, unknown or revoked. It is also the default code for any other `401`.
-Check that the key starts with `vq_key_` and was copied whole.
-If it was revoked, create a new key in the developer dashboard.
-
-<a id="api_key_expired"></a>
-#### api_key_expired
-
-Your key has expired.
-Create a new key and replace the expired one.
-
-<a id="agent_trial_expired"></a>
-#### agent_trial_expired
-
-The key was an agent trial key whose signup was never verified, and it is past its expiry.
-It cannot be verified any more, and its unspent trial credits do not carry over.
-Start a new signup with `POST /api/v1/agent/signup` (see [Authentication](/api-guide/authentication)).
-
-<a id="permission_denied"></a>
-#### permission_denied
-
-The key is valid, but your plan, the key's scope or the requested jurisdiction does not allow this call.
-For example, webhook delivery on a watch requires the Business plan.
-`detail` says which one applies.
-
-<a id="insufficient_scope"></a>
-#### insufficient_scope
-
-The key is valid but lacks the scope this route needs.
-`detail` names the scope.
-
-### Credits and limits
-
-<a id="insufficient_credits"></a>
-#### insufficient_credits
-
-You ran out of credits. Your balance is too low for this call.
-Top up, then send the request again. `GET /credits/balance` is free.
-
 <a id="payment_required"></a>
 #### payment_required
 
-Only where x402 payments are switched on: the request carried no API key and no usable payment.
-Send your API key, or pay in USDC with x402: the `PAYMENT-REQUIRED` header holds the terms, and `detail` names every way in.
+Only where x402 payments are on: the request had no API key and no usable payment.
+Send your key, or pay in USDC using the terms in the `PAYMENT-REQUIRED` header.
 
 <a id="rate_limited"></a>
 #### rate_limited
 
-You are sending requests too fast.
-Wait as described under [Retrying](#retrying), then retry.
+You are sending requests too fast. Wait, then retry ([Retrying](#retrying)).
 
 <a id="quota_exceeded"></a>
 #### quota_exceeded
 
-A standing account limit, for example the watch cap.
+You hit a standing account limit, such as the [watch cap](/api-guide/alerts).
 Retrying cannot help. Delete a watch or upgrade.
 
 <a id="daily_cap_exceeded"></a>
 #### daily_cap_exceeded
 
-The key reached its per-key daily cap.
-A short wait does not help. Retry after the cap resets.
+The key reached its daily cap. Retry after the cap resets.
 
 ### Request validation
-
-Fix the request and send it again.
 
 <a id="validation_error"></a>
 #### validation_error
 
-The request body or parameters failed schema validation. It is the default code for any other `4xx`.
-The body also carries an `errors` array. Each entry has `loc` (where), `msg` (why) and `type`.
+A field is missing, or its type or range is wrong. Read `errors[].loc` to find it.
+This is also the default code for any other `4xx`.
 
 <a id="invalid_query"></a>
 #### invalid_query
 
-A Boolean query or a filter was refused. It is not charged.
-`detail` gives the reason, such as a malformed expression.
-See [Boolean search](/api-guide/concepts/boolean-search#errors).
+A [Boolean query](/api-guide/concepts/boolean-search#errors) or a filter was refused. It is not charged, and `detail` says why.
 
 <a id="invalid_citation_input"></a>
 #### invalid_citation_input
 
-The request is malformed, for example a citation that is not a string in the field the endpoint documents.
-A citation that parsed but did not resolve is a different case.
+The citation input is malformed, for example not a string where one is expected.
+A citation that is well formed but does not resolve is not this error.
+`/us/statutes/resolve` also returns this for a `corpusType` or `state` it does not accept. Nothing is charged.
 
 <a id="bad_request"></a>
 #### bad_request
 
-The request parsed but the API refused it.
-`detail` names the problem. See [400 versus 422](#400-versus-422).
+The request is well formed but not allowed. Change it before you retry.
+On [watches](/api-guide/alerts), `detail` names the scope, board, delivery address or header that was refused.
+Some boards, such as the Federal Register, cannot be narrowed by scope.
 
 <a id="method_not_allowed"></a>
 #### method_not_allowed
 
-The path exists but not for this HTTP method.
-The `Allow` header lists the right ones.
+Wrong HTTP method for this path. The `Allow` header lists the right ones.
 
 <a id="payload_too_large"></a>
 #### payload_too_large
@@ -433,29 +261,25 @@ Send `Content-Type: application/json`.
 <a id="section_not_found"></a>
 #### section_not_found
 
-That section does not exist. No section matches the identifier you sent.
-The body carries `reason` and `didYouMean`. Read `reason`, and try the candidates in `didYouMean` when present.
-Use search or the hierarchy browse to find the right identifier.
+No section or session law matches that identifier.
+Read `reason`, try the candidates in `didYouMean`, or search for the right identifier.
 
 <a id="resource_not_found"></a>
 #### resource_not_found
 
-That item does not exist. Nothing has that id. For a watch, board, delivery or change, it can also belong to another account.
-For case law, get valid ids from search, citation lookup or a list endpoint.
+Nothing has that ID. A watch or delivery ID can also belong to another account.
 
 <a id="resource_gone"></a>
 #### resource_gone
 
-We withdrew this resource and no longer serve it, for example a case under a privacy, sealed, court-order or legal-request suppression.
-`detail` carries only `message` and `caseId`. You are not charged. Retrying cannot help.
+We withdrew this item, for example a sealed or suppressed case. You are not charged. Do not retry.
+Here `detail` carries only `message` and `caseId`.
 
 <a id="route_removed"></a>
 #### route_removed
 
-The India route you called was removed on December 8, 2026. You are not charged, and no key is needed to see this answer.
-The body carries `replacement`, the full URL to call instead.
-Its `type` is `https://docs.vaquill.ai/errors/gone`.
-See the [old and new routes](/api-guide/changelog).
+This India route was removed on December 8, 2026.
+Call the URL in `replacement` instead ([old and new routes](/api-guide/changelog)). You are not charged.
 
 <Accordion title="Example: a removed route">
 
@@ -473,86 +297,72 @@ See the [old and new routes](/api-guide/changelog).
 
 </Accordion>
 
-### Idempotency and conflict
+### Idempotency
 
 <a id="idempotency_key_reused"></a>
 #### idempotency_key_reused
 
-You sent an `Idempotency-Key` that was already used with a different request.
-Use a fresh key for each distinct request.
+This `Idempotency-Key` was already used for a different request. Use a fresh key.
 
 <a id="idempotency_in_progress"></a>
 #### idempotency_in_progress
 
-The original request with this `Idempotency-Key` is still running.
-Wait briefly and resend the same request with the same key.
+The first request with this key is still running. Wait, then resend with the same key.
 
 <a id="idempotency_replay_unavailable"></a>
 #### idempotency_replay_unavailable
 
-The original request completed, but its response was too large to replay or was not kept under your retention setting. You were not charged again.
-Check your balance with `GET /credits/balance`. To get the data again, send a new request with a new key.
+The first request finished, but its response was too large to replay, or your retention setting did not keep it.
+You were not charged again.
+To get the data, send it with a new key.
+
+### 409 on watches
 
 <a id="conflict"></a>
 #### conflict
 
-The request conflicts with the current state of a resource, for example you already hold the watch you tried to create.
-Fetch the existing resource instead.
+The resource already exists, usually a watch on the same board, channel and scope.
+This also happens when an edit would make two watches match.
+Find it with `GET /watches` and reuse it.
 
 ### Server and upstream
 
-None of the four is charged: a charge already taken is refunded.
-Retry with exponential backoff, and honor `Retry-After` when present (see [Retrying](#retrying)).
+None of these four is charged: any charge already taken is refunded.
+Retry with exponential backoff, and honor `Retry-After`.
 
 <a id="bad_gateway"></a>
 #### bad_gateway
 
-A service the API depends on failed or answered badly, for example file storage or the translation engine.
+A service the API depends on failed or answered badly.
 
 <a id="upstream_timeout"></a>
 #### upstream_timeout
 
-The request ran longer than the database or search engine allows, and it was stopped. It is refunded.
-It is answered as a `503`, the same status as [`service_unavailable`](#service_unavailable), so branch on `code`.
-Repeating the same request at once usually times out again: narrow a filter, lower `limit`, or send fewer citations per call.
-A bare `504` with no JSON body comes from our edge, not from this code.
+The request ran too long and was stopped. It is a `503`, so branch on `code`.
+Send a lighter request: narrow a filter, lower `limit` or send fewer citations.
+A `504` with no JSON body is a separate edge timeout. Retry it with backoff.
 
 <a id="service_unavailable"></a>
 #### service_unavailable
 
-A dependency of the API is down.
+A service the API depends on is down.
 
 <a id="internal_error"></a>
 #### internal_error
 
-The API failed in a way it did not anticipate.
-If it persists, [contact support](mailto:contact@vaquill.ai) and include the `requestId`.
+The API failed unexpectedly. If it persists, [contact support](mailto:contact@vaquill.ai) with the `requestId`.
 
 ## How the SDKs expose them
 
-Both SDKs map the error body to an exception class.
-They pick the class from `code` first and the HTTP status second.
+Both SDKs pick the exception class from `code` first, then the HTTP status.
+Each error carries `status`, `code`, `retryable`, `detail` and `errors`.
+Python also has `retry_after_seconds` and `request_id`, and TypeScript has `retryAfterSeconds` and `requestId`.
 
-<Accordion title="SDK error fields">
-
-| Information | Python (`vaquill`) | TypeScript |
-|---|---|---|
-| Base for HTTP errors | `APIStatusError` | `APIStatusError` |
-| HTTP status | `status_code` or `status` | `status` |
-| Machine code | `code` | `code` |
-| Retryable hint | `retryable` | `retryable` |
-| Wait hint | `retry_after_seconds` | `retryAfterSeconds` |
-| Request id | `request_id` | `requestId` |
-| Legacy members | `detail`, `errors` | `detail`, `errors` |
-
-</Accordion>
-
-`code` and `retryable` are `None` in Python and `null` in TypeScript when the server did not send them.
-
-A code without a class of its own maps by status:
+<Accordion title="SDK class for each status">
 
 | Status | Class |
 |---|---|
+| Any HTTP error (base class) | `APIStatusError` |
 | `401` | `AuthenticationError` |
 | `403` | `PermissionDeniedError` |
 | `404` | `NotFoundError` |
@@ -561,12 +371,15 @@ A code without a class of its own maps by status:
 | `429` | `RateLimitError` |
 | `5xx` | `InternalServerError` |
 
+</Accordion>
+
 The three idempotency classes share the base class `IdempotencyConflictError`.
+
 ## Related
 
 <CardGroup cols={2}>
   <Card title="Authentication" href="/api-guide/authentication">
-    API keys, credits and plans.
+    API keys and free credits.
   </Card>
   <Card title="Best practices" href="/api-guide/best-practices">
     Retry and caching habits for production.

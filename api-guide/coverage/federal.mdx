@@ -1,265 +1,183 @@
 ---
 title: "Federal coverage"
-description: "Every federal corpus the statutes API serves, with refresh cadence, corpusType tokens and what each one holds"
+description: "What Vaquill AI holds from federal sources: statutes, regulations, rules, agency guidance, decisions and treaties"
 ---
 
-Federal law in one place: statutes, regulations, agency rules and guidance, administrative decisions, court rules and treaties.
-All of it is searchable with the same calls as state law, and each corpus can be searched on its own.
+Vaquill AI holds federal statutes, regulations, agency rules and guidance, administrative decisions, court rules and treaties.
+You can search them all at once, or one collection at a time.
 
 <Columns cols={3}>
   <Card title="2.2M+">
-    federal sections across 16 corpora
+    federal sections across 16 collections
   </Card>
   <Card title="1996 to 2026">
     annual CFR editions, for the law on a past date
   </Card>
   <Card title="Daily">
-    refresh for the CFR, Federal Register rules and Executive Orders
+    updates for the CFR, Federal Register rules and Executive Orders
   </Card>
 </Columns>
 
 Figures are as of December 7, 2026.
-Each corpus has a plain name here, with its `corpusType` token in brackets.
-Pass the token to search that corpus alone.
-All tokens are listed in [Corpus types](/api-guide/concepts/corpus-types).
 
-The table lists all 16 federal corpora with their section counts and how often each is refreshed.
+## What is held
 
-<Accordion title="All federal corpora, sections and refresh">
+Sixteen collections, each with its own [`corpusType`](/api-guide/concepts/corpus-types) token to search it alone.
 
-| Corpus | Sections | Refresh |
+<Accordion title="All 16 federal collections, sections and updates">
+
+| Collection | Sections | Updated |
 |---|---:|---|
-| United States Code (`USC`) | 60,506 | Current release point, checked weekly |
+| United States Code (`USC`) | 60,506 | Checked weekly |
 | Statutes at Large, laws as enacted (`SESSION_LAW`) | 429,695 | Monthly |
 | Code of Federal Regulations (`CFR`), including FAR and DFARS | 222,419 | Daily |
 | CFR annual editions, 1996 to 2026 (`CFR_ANNUAL`) | 312,132 | Weekly |
 | Federal Register agency rules, final and proposed (`FEDERAL_REGISTER`) | 197,148 | Daily |
-| Federal Register notices, a curated slice (`FEDERAL_REGISTER_NOTICE`) | 52,796 | Monthly |
+| Federal Register notices, a selection (`FEDERAL_REGISTER_NOTICE`) | 52,796 | Monthly |
 | Executive Orders, 2015 to present (`EXECUTIVE_ACTION`) | 3,707 | Daily |
 | [Agency guidance](/api-guide/coverage/agency-guidance) (`AGENCY_GUIDANCE`) | 451,798 | Monthly |
 | Administrative adjudications (`AGENCY_ADJUDICATION`) | 233,549 | Monthly |
 | Statute compilations (`STATUTE_COMPILATION`) | 80,491 | Monthly |
-| [Treaties](/api-guide/coverage/treaties), text and the Senate record (`US_TREATY`) | 135,326 | As treaties are signed |
-| [IRS income tax treaties](/api-guide/coverage/treaties) (`US_TAX_TREATY`) | 173 | As treaties are signed |
+| [Treaties](/api-guide/coverage/treaties), text and the Senate record (`US_TREATY`) | 135,326 | As signed |
+| [IRS income tax treaties](/api-guide/coverage/treaties) (`US_TAX_TREATY`) | 173 | As signed |
 | Federal Rules of Procedure (`FEDERAL_RULES`) | 1,131 | Monthly |
 | Federal local court rules, 52 courts (`FEDERAL_LOCAL_RULES`) | 8,876 | Weekly |
-| US Sentencing Guidelines (`SENTENCING_GUIDELINES`) | 1,283 | Annual |
+| US Sentencing Guidelines (`SENTENCING_GUIDELINES`) | 1,283 | Yearly |
 | US Constitution (`CONSTITUTION`) | 74 | On amendment |
 
 </Accordion>
 
-The Federal Acquisition Regulation (FAR, 48 C.F.R. ch. 1) and the Defense FAR Supplement (DFARS, ch. 2) are part of the CFR row, not extra.
-Past rule texts (`FEDERAL_RULES_ANNUAL`), amendment documents (`FEDERAL_RULES_PROPOSED`) and Rules Committee records are not in these counts.
-
 ## Not covered yet
 
-- Bills and resolutions are proposed text, not law. See the bills section below.
-- Local rules for the remaining district and bankruptcy courts: see the [roadmap](/api-guide/roadmap).
-- Treaty text printed only in the U.N. or League of Nations series.
+- Local rules for the other district and bankruptcy courts. See the [roadmap](/api-guide/roadmap).
+- Treaty text printed only in the United Nations or League of Nations series.
 
 ## Bills and resolutions
 
-Bills and resolutions of the 119th Congress are available as the latest printed version of each measure, under the opt-in token `corpusType=FEDERAL_BILL`.
-It is proposed text only: `actStatus` is `proposed` and `goodLawStatus` is `not_good_law` on every row. It is never part of an unscoped search or a total.
-Sponsors, actions and committees are not held, so the stage on a row describes the text version, not where the bill stands.
-Enacted bills are served as public laws under `corpusType=SESSION_LAW` and, once codified, under `corpusType=USC`.
-`POST /us/statutes/resolve` resolves a bill by citation with the Congress named, such as `H.R. 1, 119th Cong.`.
-A bill cited without its Congress, such as `H.R. 1`, is refused with a hint to add it.
-See [Bills](/api-guide/bills) for sponsors, actions and every Congress.
+Bills of the 119th Congress can be searched on request, as the latest printed version of each (`corpusType=FEDERAL_BILL`).
+They are proposed text, not law: `goodLawStatus` is `not_good_law`.
+Ordinary searches and totals leave them out.
+
+- Cite a bill with its Congress (`H.R. 1, 119th Cong.`). Without it, the lookup is refused.
+- For sponsors, actions, current stage and earlier Congresses, use [Bills](/api-guide/bills).
 
 ## For developers
 
-Open an entry for what a corpus holds, its filters and its limits.
+Open an entry for filters and limits.
 
 <AccordionGroup>
 
-<Accordion title="United States Code: current release point">
-  Served from the Office of the Law Revision Counsel's release points, checked weekly.
-  Every section has a `currentThrough` date, the date of the current release point.
+<Accordion title="United States Code">
+  The current text from the Office of the Law Revision Counsel, with a `currentThrough` date on every section.
 
-  For federal law enacted after that date, use `corpusType=SESSION_LAW` or `corpusType=FEDERAL_REGISTER` for agency rulemaking.
-  The last GPO annual edition is kept as `USC_ANNUAL` only for the few sections that the move to release points retired.
-  It is not a token to search, and it does not answer earlier dates for other sections. See [Point-in-time law](/api-guide/point-in-time).
+  For law enacted after that date, search `corpusType=SESSION_LAW`, or `FEDERAL_REGISTER` for agency rules.
+  For earlier dates, see [Point-in-time law](/api-guide/point-in-time).
 </Accordion>
 
-<Accordion title="Statutes at Large: laws as enacted">
-  Federal public and private laws as enacted, 1789-2026.
-  A US Code section's `publicLawCites` resolve here to the enacting text.
+<Accordion title="Statutes at Large">
+  Public and private laws as enacted, 1789 to 2026.
+  A US Code section's `publicLawCites` point here.
 
-  Sections resolve by `actId`, for example `SAL_PL116-136_DVA_TII_S1109` (CARES Act section 1109).
-  Treaty text printed in the Statutes at Large is not served here.
-
-  These are historical records, not current law. They carry `actStatus: "enacted"` and `goodLawStatus: "unknown"`.
-  For what the law says today, use `corpusType=USC`.
+  This is historical text (`goodLawStatus: "unknown"`), so use `corpusType=USC` for the law today.
+  Treaty text is not served here.
 </Accordion>
 
-<Accordion title="CFR annual editions: published editions">
-  GPO's annual edition of the CFR, from 1996 to 2026, all 49 titles.
-  It is the same regulation as the `CFR` corpus, seen at published dates. The federal total includes these editions in their own row.
+<Accordion title="CFR annual editions">
+  The official annual edition of all 49 CFR titles, as published, from 1996 to 2026.
 
-  - `editionsObserved` lists exact years, never a range. A date in a gap returns `asOf.isBounded: false` instead of the nearest year.
-  - A citation year is the volume's own `<REVISED>` year, not the folder GPO filed it under.
-
-  `CFR_ANNUAL` serves an edition as published. `asOf` on `GET /us/statutes/section/{actId}/body` reconstructs a section from change history.
-  See [Point-in-time law](/api-guide/point-in-time).
+  - `editionsObserved` lists the exact years held for a section. A date in a gap returns `asOf.isBounded: false`, not the nearest year.
+  - To rebuild a section on any date from its change history, pass `asOf` to `GET /us/statutes/section/{actId}/body`.
 </Accordion>
 
-<Accordion title="Federal Register notices: notices on a rulemaking">
-  **Held:** notices that act on a rulemaking. These withdraw a proposed rule, extend or reopen a comment period, publish significant guidance, or announce negotiated rulemaking.
-  Also held: order and determination exemptions, delegations of authority, orders of succession, NRC licensing notices, disaster declarations and notice corrections.
+<Accordion title="Federal Register notices">
+  Notices that act on a rulemaking, such as withdrawals, comment period changes and significant guidance.
+  Also delegations of authority, NRC licensing notices and disaster declarations.
 
-  **Not held:** information collections, meeting notices, permits, antidumping proceedings and Privacy Act notices.
+  Not held: information collections, meeting notices, permits, antidumping proceedings and Privacy Act notices.
 
-  Filter by docket (`frDocketIds`), not by CFR citation. A notice amends nothing, so `amendmentYears` is empty and `goodLawStatus` is `unknown`.
+  Filter by docket (`frDocketIds`), not by CFR citation. `goodLawStatus` is `unknown`.
 </Accordion>
 
-<Accordion title="Administrative adjudications: bodies and sources">
-  Federal matters decided by an agency through a formal process.
-
-  Bodies with the largest holdings, each filterable with `source`:
+<Accordion title="Administrative adjudications: bodies and source values">
+  Cases decided by federal agencies. Filter by body with `source`.
 
   | Body | `source` |
   |---|---|
-  | FTC Part 3 administrative filings, 1995 to date | `ftc_administrative_decision` |
-  | SEC opinions and adjudicatory orders, 1996 to date | `sec_commission_opinion` |
+  | FTC Part 3 filings, 1995 to date | `ftc_administrative_decision` |
+  | SEC opinions and orders, 1996 to date | `sec_commission_opinion` |
+  | SEC Administrative Law Judges | `sec_alj_initial_decision`, `sec_alj_order` |
+  | SEC proceedings, litigation releases, stop orders and suspensions | `sec_administrative_proceeding`, `sec_litigation_release`, `sec_stop_order`, `sec_trading_suspension` |
   | Merit Systems Protection Board | `mspb_precedential`, `mspb_nonprecedential` |
   | BIA and Attorney General precedent decisions | `bia_precedent`, `ag_precedent`, `immigration_admin_precedent` |
   | NLRB Board decisions, 1935 to date | `nlrb_board_decision` |
   | DOJ Office of Legal Counsel | `olc_opinion` |
   | CFPB enforcement actions | `cfpb_enforcement_action` |
-
-  Citation forms: `FTC Docket 9436`, `Exchange Act Release No. 34-106254`, `YYYY MSPB N`, `I&N Dec.`, `NNN NLRB No. N`, `NN Op. O.L.C. NNN`, Bureau File No. `2024-CFPB-0002`.
-
-  More bodies:
-
-  | Body | `source` |
-  |---|---|
-  | SEC Administrative Law Judge initial decisions | `sec_alj_initial_decision` |
-  | SEC litigation releases | `sec_litigation_release` |
-  | SEC administrative proceedings | `sec_administrative_proceeding` |
-  | SEC Administrative Law Judge orders | `sec_alj_order` |
-  | SEC stop orders | `sec_stop_order` |
-  | SEC trading suspensions | `sec_trading_suspension` |
-  | Trademark Trial and Appeal Board, precedential and nonprecedential | `ttab_precedential`, `ttab_nonprecedential` |
-  | Patent Trial and Appeal Board, precedential and informative | `ptab_precedential`, `ptab_informative` |
-  | GAO decisions (bid protest, appropriations law, Comptroller General) | `gao_decision` |
-  | EPA Environmental Appeals Board, published and unpublished | `eab_published`, `eab_unpublished` |
+  | Trademark Trial and Appeal Board | `ttab_precedential`, `ttab_nonprecedential` |
+  | Patent Trial and Appeal Board | `ptab_precedential`, `ptab_informative` |
+  | GAO decisions | `gao_decision` |
+  | EPA Environmental Appeals Board | `eab_published`, `eab_unpublished` |
   | DOE Office of Hearings and Appeals | `doe_oha_decision` |
   | DOL Administrative Review Board | `arb_decision` |
-  | DOL Benefits Review Board, published and unpublished | `brb_published_decision`, `brb_unpublished_decision` |
-  | OSHRC Commission and ALJ decisions | `oshrc_commission_decision`, `oshrc_alj_decision` |
-  | FMSHRC Commission and ALJ decisions | `fmshrc_commission_decision`, `fmshrc_alj_decision` |
-  | Commerce AD/CVD issues and decision memoranda | `adcvd_decision_memo` |
-  | OCC enforcement actions | `occ_enforcement_action` |
-  | OCC corporate decisions and conditional approvals | `occ_corporate_decision` |
+  | DOL Benefits Review Board | `brb_published_decision`, `brb_unpublished_decision` |
+  | OSHRC | `oshrc_commission_decision`, `oshrc_alj_decision` |
+  | FMSHRC | `fmshrc_commission_decision`, `fmshrc_alj_decision` |
+  | Commerce antidumping and countervailing duty memos | `adcvd_decision_memo` |
+  | OCC | `occ_enforcement_action`, `occ_corporate_decision` |
   | Federal Reserve enforcement actions | `fed_enforcement_action` |
 
-  Where a body publishes a later decision that reverses, remands or supersedes an earlier one, the link is served as `supersedes` and `supersededBy`.
-  Appeals-board and commission decisions are served as issued unless the publisher marks them.
+  Citations look like `FTC Docket 9436`, `Exchange Act Release No. 34-106254`, `YYYY MSPB N`, `I&N Dec.`, `NNN NLRB No. N`, `NN Op. O.L.C. NNN` or `2024-CFPB-0002`.
 
-  `goodLawStatus` is `unknown` on every body except the CFPB slice. A decision is served as issued, with no overruling signal.
+  Decisions are served as issued, and `goodLawStatus` is `unknown` for every body except the CFPB.
+  Where a body publishes a later reversal or replacement, you get `supersedes` and `supersededBy`.
 
-  Not held: OLC opinions from 2021 on, BIA decisions before I&N Dec. volume 8, and FTC court records. FTC rules are under `corpusType=CFR`.
-  The FTC slice is Part 3 administrative filings only.
+  Not held: OLC opinions from 2021 on, BIA decisions before I&N Dec. volume 8, and FTC court records.
 </Accordion>
 
-<Accordion title="Treaties: US_TAX_TREATY and US_TREATY">
-  `corpusType=US_TAX_TREATY` holds IRS income tax treaties. `corpusType=US_TREATY` holds treaty text and the Senate treaty record.
-  See [treaty coverage](/api-guide/coverage/treaties).
+<Accordion title="Federal Rules of Procedure, past texts and pending amendments">
+  The Civil, Criminal, Appellate, Bankruptcy, Evidence and Supreme Court Rules.
+  All but the Supreme Court Rules appear twice: from the Rules Committee and as printed in the US Code appendix.
+
+  **Committee notes.** `GET /us/statutes/section/{actId}/body` returns `committeeNotes`, one entry per amendment.
+  Original Civil Rules also carry the 1937 note as printed (`committeeNote1937Print`).
+  Unless its `printTextStatus` is `verified`, quote the scanned page (`sourceUrl`), not the text.
+
+  **Past texts** (`corpusType=FEDERAL_RULES_ANNUAL`). Searched only when you ask, with no alerts of their own.
+
+  The record begins January 26, 1998. An earlier date returns no text and is not charged.
+
+  **Pending amendments** (`corpusType=FEDERAL_RULES_PROPOSED`). Searched only when you ask, and updated weekly.
+
+  - Read `actStatus`: `proposed`, `superseded` (it took effect) or `withdrawn`.
+  - A rule in force lists open proposals in `pendingAmendments`, with their stage and effective date.
+  - `textComplete: false` means you have only the changed paragraphs, not the whole amended rule.
+  - A proposal cannot be queried with `asOf`.
+  - To follow a proposal, [watch the rule](/api-guide/alerts#pending-federal-rules-amendments).
 </Accordion>
 
-<Accordion title="Federal Rules of Procedure: committee notes, past texts and pending amendments">
-  The national Rules of Civil, Criminal, Appellate and Bankruptcy Procedure, the Rules of Evidence and the Supreme Court Rules, under `corpusType=FEDERAL_RULES`.
+<Accordion title="Federal local court rules">
+  Held for 52 courts:
 
-  Each rule is held from the Rules Committee's text (`actId` starting `FRULES_`), and all but the Supreme Court Rules again as printed in the US Code appendix (`actId` starting `USCAPP_`).
-
-  | Rule set | Also printed in the US Code appendix |
-  |---|---|
-  | Bankruptcy Procedure | Title 11 App. |
-  | Civil Procedure, with the Supplemental Admiralty and Social Security Rules | Title 28 App. |
-  | Criminal Procedure | Title 18 App. |
-  | Evidence | Title 28 App. |
-  | Appellate Procedure | Title 28 App. |
-  | Supreme Court Rules | None |
-
-  A number like 4.1 or 65.1 is its own rule.
-
-  Three opt-in layers sit beside the current text: committee notes and the 1937 print, past texts under `FEDERAL_RULES_ANNUAL`, and pending amendments under `FEDERAL_RULES_PROPOSED`.
-
-  <Expandable title="Committee notes (committeeNotes)">
-  `GET /us/statutes/section/{actId}/body` returns `committeeNotes`, the Committee Note split into one entry per amendment.
-  Each entry has `year`, `kind`, `heading`, `text`, `effectiveDate` and `subdivisionsDiscussed`.
-  The publisher's own notes (References in Text, Amendment by Public Law, Effective Date) come as `editorial` entries.
-  `committeeNotes` is null when the split could not reproduce `notes` exactly.
-  </Expandable>
-
-  <Expandable title="The 1937 note as printed (committeeNote1937Print)">
-  For a Civil Rule that existed in 1938, `committeeNote1937Print` gives the original Advisory Committee note as Congress printed it (H.R. Doc. No. 588, 75th Cong., 3d Sess. (1938)).
-  Its `verdict` compares the print with the 1937 note in `notes`.
-  Values are `agrees`, `differs`, `none_printed`, or `print_only` (the print has a note and `notes` has none).
-
-  `printText` is the machine-read text of the print.
-  `printTextStatus` is `verified` only when the print agrees, and `unverified_ocr` otherwise. Quote the scanned page (`sourceUrl`, `pageStart`, `pageEnd`, `sourceSha256`), not the string.
-  `ocrMethod` and `ocrConfidenceMean` say how it was read.
-  `format=operative` drops both fields, as it drops `notes`.
-  </Expandable>
-
-  <Expandable title="Past texts (FEDERAL_RULES_ANNUAL)">
-  `corpusType=FEDERAL_RULES_ANNUAL` holds superseded texts from GPO's annual editions, under the `actId` form `{current actId}_E{year}`.
-  It is opt-in and not watchable. `asOf` on a rule's `/body` answers from these texts.
-  The record begins 1998-01-26. An earlier date returns no text (`available: false`, `source: "unavailable"`, not charged) with a note naming the earliest edition.
-  See [Point-in-time law](/api-guide/point-in-time).
-  </Expandable>
-
-  <Expandable title="Pending amendments (FEDERAL_RULES_PROPOSED)">
-  `corpusType=FEDERAL_RULES_PROPOSED` holds amendment documents, under the `actId` form `{current actId}_P{cycle year}`.
-  A proposal with no current rule is held under the id it would take. One with no cycle year yet ends `_PNOCYCLE`, for example `FRULES_FRE_R707_PNOCYCLE`.
-  Each document is `proposed`, `superseded` (the amendment took effect) or `withdrawn`. Read `actStatus` before treating a row as pending.
-  It is opt-in and refreshed weekly. A proposal asked with `asOf` is refused.
-  A statute result for the rule in force lists proposals in `pendingAmendments`:
-
-  | Field | Meaning |
-  |---|---|
-  | `id` | The `actId` of the proposed amendment. Fetch it with `/section/{id}` or `/body` |
-  | `status` | `published_for_comment`, `approved_by_standing_committee`, `approved_by_judicial_conference`, `transmitted_to_supreme_court`, `adopted_by_supreme_court` or `transmitted_to_congress` |
-  | `cycle` | The rules cycle, the year the amendment is meant to take effect |
-  | `effectiveDate` | The date it takes effect if adopted unchanged |
-  | `commentPeriodEnd` | Last day of the public comment period, when one applies |
-  | `sourceUrl` | The official page it was taken from, when we hold a link we may publish |
-  | `textComplete` | `true` when the proposed text is the whole amended rule, `false` when only the changed paragraphs |
-  | `commentDocketIds` | Dockets that hold the public comments, each readable on `GET /us/rulemaking/dockets/{docketId}` |
-
-  `pendingAmendments` appears only on a rule with a pending proposal.
-  To be told when a proposal moves a stage, watch the rule: see [alerts](/api-guide/alerts#pending-federal-rules-amendments).
-  </Expandable>
-</Accordion>
-
-<Accordion title="Federal local court rules: each court's own rules">
-  The rules a federal court publishes for itself, under `corpusType=FEDERAL_LOCAL_RULES`. 52 courts are covered.
-
-  - All 13 courts of appeals.
-  - District courts.
-  - National bodies: Armed Forces, Federal Claims, Tax Court, International Trade, Veterans Claims, and the Manual for Courts-Martial.
+  - All 13 courts of appeals, and a set of district courts.
+  - Armed Forces, Federal Claims, Tax Court, International Trade, Veterans Claims and the Manual for Courts-Martial.
   - The habeas rules for Sections 2254 and 2255.
 
-  Not held: the other district courts, local bankruptcy rules, and the internal operating procedures of the Fifth, Seventh, Eighth and Eleventh Circuits.
+  Not held: the other district courts, local bankruptcy rules, and internal operating procedures of the Fifth, Seventh, Eighth and Eleventh Circuits.
 
-  Reserved and repealed rule numbers say so in `actStatus`.
-  A bare number such as `Cir. R. 36-3` names no court. A district with separate civil and criminal sets needs the set in the citation.
+  Name the court in a citation, since `Cir. R. 36-3` alone names none.
+  Where a district has separate civil and criminal sets, name the set too.
 </Accordion>
 
 <Accordion title="Statute Compilations: an act as amended">
-  An act's own text as amended through a stated later public law, from the Government Publishing Office's official compilations.
-  They follow the act, not the code. A section like PURPA section 210 is held here even though it has no `USC` address. Reach it with search, not with `/us/statutes/resolve`.
+  An act's own text with later amendments applied, from the Government Publishing Office.
+  `currentThrough` names the last public law applied, where the publisher states it.
 
-  Statutes at Large holds the same laws in their original form.
-  Each section states its currency in `currentThrough`, from `Public Law 96-308` (1980) to `Public Law 119-75` (2026). Some state none.
-  Cross-references into `USC` are in `crossReferencesUsc`.
+  Some sections have no US Code address, such as PURPA section 210.
+  Find those by search, not `/us/statutes/resolve`.
 </Accordion>
 
-<Accordion title="US Sentencing Guidelines: former versions">
-  The 302 current guideline sections, plus Appendix A (the statutory index) and Appendix B.
-  Appendix B, Part III holds former guidelines and commentary as separate documents.
+<Accordion title="US Sentencing Guidelines">
+  The 302 current guideline sections, plus Appendices A and B.
+  Former guidelines and commentary are in Appendix B, Part III.
 </Accordion>
 
 </AccordionGroup>
@@ -268,15 +186,15 @@ Open an entry for what a corpus holds, its filters and its limits.
 
 <CardGroup cols={2}>
   <Card title="Federal agency guidance sources" href="/api-guide/coverage/agency-guidance">
-    The source registry behind `AGENCY_GUIDANCE`.
+    What sits inside agency guidance, agency by agency.
   </Card>
   <Card title="US rulemaking" href="/api-guide/rulemaking">
     Follow a federal rule from agenda to final text.
   </Card>
   <Card title="State and territory coverage" href="/api-guide/coverage/states">
-    Per-jurisdiction coverage for all 56 jurisdictions.
+    What is held for each state and territory.
   </Card>
   <Card title="Coverage" href="/api-guide/coverage">
-    All the kinds of law Vaquill holds.
+    All the kinds of law Vaquill AI holds.
   </Card>
 </CardGroup>

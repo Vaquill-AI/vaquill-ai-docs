@@ -1,48 +1,40 @@
 ---
 title: "Amendment history"
-description: "When a section changed, read from the publisher's credit line: amendmentYears, lastAmendedYear and amendmentsCount."
+description: "When a section of law was changed and how often, read from the publisher's credit line."
 ---
 
-Most statute sections end with a credit line that lists the acts that enacted and amended them, such as "Added by Pub. L. 104-191; amended 2009, 2013".
-Vaquill reads that line and turns it into fields you can filter and sort on.
-Use it to answer "when was this section last changed" and "how often".
+Most statute sections end with a credit line listing the acts that enacted and amended them, such as "Added by Pub. L. 104-191; amended 2009, 2013".
+Vaquill AI turns that line into years you can filter and sort on.
 
-The year is the year the amending act was enacted, not the year it took effect.
-Where a publisher prints an effective date, it is served separately (see [Status and currency](/api-guide/concepts/status-and-currency)).
+<Warning>
+  The year is when the amending act was enacted, not when it took effect.
+  Effective dates, where the publisher prints them, are served separately (see [status and currency](/api-guide/concepts/status-and-currency)).
+</Warning>
 
 ## The fields
 
 | Field | Meaning |
-|-------|---------|
-| `amendmentYears` | Distinct years credited to the section, newest first. |
-| `amendmentsCount` | How many changes the publisher recorded. |
-| `lastAmendedYear` | The most recent year in `amendmentYears`. |
-| `amendmentHistory` | Structured entries, where the publisher records them apart from the credit line. |
-| `currentThrough` | The date the publisher says the text is current through. |
+| --- | --- |
+| `amendmentYears` | Years credited to the section, newest first |
+| `amendmentsCount` | Amending events, not years. Two amendments in 2019 count as 2 |
+| `lastAmendedYear` | The most recent credited year |
+| `amendmentHistory` | Structured entries, where the publisher records them apart from the credit line |
+| `currentThrough` | The date the publisher says the text is current through |
 
-The fields appear on `POST /us/statutes/search`, `GET /us/statutes/section/{actId}` and `POST /us/statutes/sections`.
-[Response fields](/api-guide/concepts/response-fields) lists which corpus fills which field.
+They come with search results and section lookups ([which body of law fills which](/api-guide/concepts/response-fields)).
 
-<Note>
-`amendmentsCount` counts amending events, not years.
-Two amendments in 2019 give `amendmentYears: [2019]` and `amendmentsCount: 2`.
-</Note>
+## Differences by body of law
 
-## Differences by corpus
-
-- Statutes include the original enactment year. A section enacted in 1991 and never amended reports `[1991]` with `amendmentsCount: 1`.
-- State constitutions leave out the adoption date. A section never amended reports `amendmentYears: []`.
-- Some state regulations (Oklahoma among them) include the adoption year but leave `lastAmendedYear` null until the first amendment.
-- Final rules in `FEDERAL_REGISTER` carry the year the rule was published.
-- Proposed rules carry no amendment years, so a year window returns none of them.
-- State AG opinions (`STATE_AG_OPINION`) return empty `amendmentYears` and `amendmentsCount: 0`, because an opinion is issued once.
-- Some jurisdictions print no credit line. For those, `amendmentYears` is empty or absent. Check [Coverage](/api-guide/coverage) for your jurisdiction.
+- Statutes count the original enactment. A 1991 section never amended shows `[1991]` and a count of 1.
+- State constitutions leave out the adoption date, so an unamended section shows no years.
+- Some state regulations (Oklahoma among them) list the adoption year but leave `lastAmendedYear` empty until amended.
+- Federal Register final rules carry the year they were published.
+- Proposed rules and state attorney general opinions carry no amendment years.
+- Some jurisdictions print no credit line. Check [coverage](/api-guide/coverage) for yours.
 
 ## For developers
 
-`yearFrom` and `yearTo` on search bound results by the credited amendment year, else the effective year, else the document's own publication year.
-
-<AccordionGroup>
+`yearFrom` and `yearTo` on search use the amendment year first, with [fallbacks](/api-guide/concepts/response-fields#filtering-by-year) for sections that have none.
 
 <Accordion title="Example: find Indiana sections changed since 2023">
 
@@ -53,21 +45,7 @@ curl -X POST https://api.vaquill.ai/api/v1/us/statutes/search \
   -d '{"query": "public records retention", "state": "in", "yearFrom": 2023, "limit": 10}'
 ```
 
-Each result carries the amendment fields:
-
-```json
-{
-  "actId": "STATE_LA_Crevised-statutes_T39_S54",
-  "citation": "La. Rev. Stat. § 39:54",
-  "amendmentYears": [2015, 2013, 2011, 2003, 1997, 1993, 1989],
-  "amendmentsCount": 7,
-  "lastAmendedYear": 2015
-}
-```
-
 </Accordion>
-
-</AccordionGroup>
 
 ## Related
 
@@ -79,9 +57,6 @@ Each result carries the amendment fields:
     Whether a section is still law.
   </Card>
   <Card title="Law change alerts" href="/api-guide/alerts">
-    Get told when a section changes, so you do not need to poll.
-  </Card>
-  <Card title="Response fields" href="/api-guide/concepts/response-fields">
-    Which corpus fills which field.
+    Get told when a section changes.
   </Card>
 </CardGroup>
