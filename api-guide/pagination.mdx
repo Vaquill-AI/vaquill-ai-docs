@@ -41,7 +41,7 @@ A page past the end is empty and not charged.
 | Parameter | Default | Meaning |
 |---|---|---|
 | `limit` | 10 | Results per page, 1 to 50 |
-| `offset` | 0 | Results to skip: 0 to 70, or 0 to 10,000 with `matchType: "boolean"` |
+| `offset` | 0 | Results to skip: 0 to 70 with `matchType: "any"`, up to 10,000 with `all`, `phrase` or `boolean` |
 
 `count` is the number of results on this page, not the number of matches.
 `total` is an old alias for `count`, never a corpus total.
@@ -49,15 +49,15 @@ No field reports the total number of matches, so loop on `hasMore`.
 
 ### How deep you can page
 
-Ranked modes (`any`, `all`, `phrase`) rank a pool of 120 results once per query, so every page is a free slice of that ranking.
-With `limit` 50, `offset` 70 reaches the end of the pool.
+`matchType: "any"` (the default) ranks one pool of about 60 to 90 results, and `offset` stops at 70.
+`all`, `phrase` and `boolean` page to the end of the matches, up to `offset` 10,000.
+Send each `nextOffset` back as `offset`, or `nextCursor` as `cursor`.
 
-`matchType: "boolean"` pages to the end of the matches.
-Keep `limit` at 50 or below and send each `nextOffset` back as `offset`.
+Every page is charged as its own call, at the same price as the first.
 
 To see more of a jurisdiction, run several [narrower searches](/api-guide/best-practices).
 
-The last ranked page stops at `offset` 70, so it can overlap the page before it.
+With `any`, the last page stops at `offset` 70, so it can overlap the page before it.
 Drop repeats by `actId`, as this example does.
 
 <Accordion title="Example: loop over every page of a search">
