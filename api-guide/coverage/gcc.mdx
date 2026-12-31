@@ -91,7 +91,7 @@ The GCC API reference tab lists every parameter and field ([OpenAPI document](ht
 | `GET /gcc/instruments/{instrumentId}/provisions` | Its articles in order. `view=full` adds text. Charged per page, plus per article with text. |
 | `GET /gcc/provisions/{provisionId}` | One article. `expand=history` adds earlier wordings, refunded when there are none. |
 | `GET /gcc/instruments/{instrumentId}/relations` | Related instruments. Charged per page. |
-| `POST /gcc/search` | Search article text, headings and names, by words (`matchType: all`, the default) or by meaning (`matchType: any`). `limit: 0` only counts, and is priced separately. |
+| `POST /gcc/search` | Search article text, headings and names, by meaning (`matchType: any`, the default) or by words only (`matchType: all`). `limit: 0` only counts, and is priced separately. |
 | `POST /gcc/resolve` | Up to 50 citations to instruments and articles. Charged per citation that parses. |
 | `GET /gcc/api-credits/pricing` | Live price of every route. Free. |
 | `GET /gcc/credits/balance` | Credits this key can spend. Free. |
@@ -162,13 +162,13 @@ curl "https://api.vaquill.ai/api/v1/gcc/provisions/AE_UAELEG_1227_M33741" \
 
 | `matchType` | Use it for | How it works |
 |---|---|---|
-| `all` (default) | Terms, names and citations | A hit contains every word of the query (`matched: all_words`). When fewer than 10 articles do, articles with any of the words follow, and `note` says so (`any_word`). |
-| `any` | A question in plain language, in Arabic or English | Finds articles by meaning and by words, then a ranking model orders them (`matched: ranked`). An English question also finds a law published only in Arabic. |
+| `any` (default) | A question in plain language, in Arabic or English | Finds articles by meaning and by words, then a ranking model orders them (`matched: ranked`). An English question also finds a law published only in Arabic. |
+| `all` | Exact terms, counts and lists by date | A hit contains every word of the query (`matched: all_words`). When fewer than 10 articles do, articles with any of the words follow, and `note` says so (`any_word`). |
 
 Both cost the same.
 Repealed and archived copies can appear, ranked below the text in force.
 A citation in the query puts the cited article first.
-`limit: 0` and `sort` (`newest` or `oldest`) work with `all` only.
+`limit: 0` and `sort` (`newest` or `oldest`) work with `all` only. A call that uses one of them and sends no `matchType` gets `all`.
 
 #### When nothing answers the question
 
@@ -177,8 +177,14 @@ With `matchType: any`, check two fields before you use the results:
 - `noGoodMatch: true` means no article found answers the question. The nearest ones are still listed. With a filter or a citation, the call is refunded.
 - `rankingDegraded: true` means the ranking model was not available, so the order is weaker. The call is free.
 
-A question about another country's law can still match Gulf law on the same subject without `noGoodMatch`, so check the country on your side.
+A question about another country's law usually gets `noGoodMatch`, but not always, so check the country on your side.
 Each hit has a `score` from 0 to 1. Compare scores within one response only.
+
+#### When an article was amended later
+
+For some Saudi laws, the publisher prints later amendments after the article instead of merging them in.
+Such a hit has `hasLaterAmendments: true`, and its excerpt may show wording that has since changed.
+Fetch the whole article to read the law in force.
 
 ### Citation forms
 
