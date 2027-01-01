@@ -10,29 +10,32 @@ It also answers a [future date](#future-dates) where the publisher already print
 Developers add `asOf=YYYY-MM-DD` to `GET /us/statutes/section/{actId}/body`.
 It is billed as an ordinary body fetch.
 
-<Accordion title="Example: an Idaho rule as it read on June 1, 2026">
+<Accordion title="Example: a federal court rule as it read on January 1, 2015">
+
+Federal Rule of Civil Procedure 4(m) gave 120 days to serve a complaint until December 1, 2015. It gives 90 today.
 
 ```bash
-curl "https://api.vaquill.ai/api/v1/us/statutes/section/STATE_ID_IDAPA_16_03_21_010/body?asOf=2026-06-01" \
+curl "https://api.vaquill.ai/api/v1/us/statutes/section/FRULES_FRCP_R4/body?asOf=2015-01-01" \
   -H "Authorization: Bearer vq_key_..."
 ```
 
-The text was rebuilt, and `isBounded` is true because the date is before `observedFrom`:
+The text comes from a published edition, so `engine` is `stored_edition`.
+Here `isBounded: true` means the date falls inside an edition we hold:
 
 ```json
 {
-  "actId": "STATE_ID_IDAPA_16_03_21_010",
+  "actId": "FRULES_FRCP_R4",
   "html": null,
-  "plain": "...",
+  "plain": "... (m) Time Limit for Service. If a defendant is not served within 120 days after the complaint is filed, ...",
   "available": true,
   "asOf": {
-    "requested": "2026-06-01",
-    "engine": "observed_change",
-    "source": "reconstructed",
+    "requested": "2015-01-01",
+    "engine": "stored_edition",
+    "source": "published",
     "existed": true,
-    "observedFrom": "2026-10-26T05:10:38.805852+00:00",
+    "observedFrom": null,
     "isBounded": true,
-    "coverage": "Observed changes only: ..."
+    "coverage": "Published editions we hold, served verbatim. ..."
   }
 }
 ```
