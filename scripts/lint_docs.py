@@ -10,7 +10,7 @@ Checks:
      the billing rule in words and links to the table, so a reprice is one edit in the backend
      plus `scripts/docs/export_prices.py`. A price marker ({/*credits: X*/}) or a typed per-call
      price ("2 credits") anywhere else fails. The changelog keeps its historical numbers as plain
-     text, and account amounts (thousands of credits, "1 credit = $0.01") are not per-call prices.
+     text, and account amounts (thousands of credits, "1 credit = $0.005") are not per-call prices.
 
 Pages that .mintignore hides are skipped. Snippets are always checked.
 Run from anywhere: python3 scripts/lint_docs.py
@@ -112,7 +112,7 @@ PRICE_PAGES = ("snippets/price-table.mdx",)
 HISTORY_PAGES = ("api-guide/changelog.mdx",)
 PRICE_MARKER_RE = re.compile(r"\{/\*\s*(?:n|credits|usd)\s*:")
 #: "2 credits", "12 credits". Not "40,000 credits" or "5000 credits" (account amounts), not
-#: "1 credit = $0.01" (the conversion rate).
+#: "1 credit = $0.005" (the conversion rate).
 TYPED_PRICE_RE = re.compile(r"(?<![\d,.$])(\d{1,3})\s?credits?\b(?!\s*=)")
 
 
