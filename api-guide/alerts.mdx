@@ -11,7 +11,7 @@ Each alert names what changed.
 
 - **A whole source**, such as all Washington statutes or the whole Federal Register.
 - **One part of it**, such as 21 CFR part 314, chosen courts or [one exact section](#narrow-a-watch-to-a-citation).
-- **Events**: court decisions, bill actions, state session laws and federal rulemaking steps.
+- **Events**: court decisions, bill actions, state session laws, federal rulemaking steps and [changes in Gulf law](#gulf-law).
 - **[Pending Federal Rules amendments](#pending-federal-rules-amendments)**, before the rule text changes.
 - **[Words and phrases](#keyword-alerts)**, across every source.
 
@@ -251,11 +251,22 @@ You are not charged when an `amended` change is missing a side, has identical si
 
 ### Event boards
 
-Four boards report events: `case_law`, `bill`, `state_session_law` and `federal_rulemaking`.
-Each change is one decision, bill action, session law or rulemaking step, with a one-line `summary` and the item's `url`.
+These boards report events: `case_law`, `bill`, `state_session_law`, `federal_rulemaking` and `gcc_law`.
+Each change is one decision, bill action, session law, rulemaking step or change to a Gulf law, with a one-line `summary` and the item's `url`.
 
 There is no old and new text: `hasDiff` is `false` and the diff route returns `409`.
 Only `case_law` takes a `scope` (courts).
+
+#### Gulf law
+
+`gcc_law` has a board for the United Arab Emirates (`ae`), Saudi Arabia (`sa`), Qatar (`qa`), Bahrain (`bh`) and Kuwait (`kw`).
+Pass the country code as `state`.
+
+- `added` means a publisher listed a law, decision, treaty or guide. Every other change is `amended`, and `summary` says what changed.
+- `sourceChangedOn` is the date an added item was issued. Other changes have none.
+- To follow a subject, create a [keyword alert](#keyword-alerts) with `corpusTypes: ["gcc_law"]` and words that appear in titles, such as `value added tax`.
+
+The [GCC change feed](/api-guide/gcc-change-feed) lists the same changes for you to poll.
 
 ### Pending Federal Rules amendments
 
@@ -300,7 +311,7 @@ The response repeats your rule in plain English (`data.keyword.ruleSentence`), s
 | `mode` | `any` word (default), `all` words, or `advanced` with a [Boolean](/api-guide/concepts/boolean-search) `expression` |
 | `matchMode` | `new_text` (default) fires when the words newly appear. `any_change` fires when old or new text matches |
 | `fields` | Search `text` (default) or `title` |
-| `filters` | `corpusTypes`, `states` and `changeKinds`. Empty means all |
+| `filters` | `corpusTypes`, `states` (any `state` value from `GET /boards`) and `changeKinds`. Empty means all |
 | `digest` | Email `instant`, `daily` (default) or `weekly`. Webhooks are never held back |
 
 - A removed section matches on its last text.

@@ -29,7 +29,7 @@ An article is one numbered provision inside it.
 | United Arab Emirates | `ae` | Federal legislation, tax legislation and guidance, tax and investment treaties | Official federal legislation portal, Federal Tax Authority, Ministry of Finance |
 | Saudi Arabia | `sa` | Laws and regulations, tax and zakat legislation and guidance | Bureau of Experts at the Council of Ministers, Zakat, Tax and Customs Authority |
 | Qatar | `qa` | Legislation, tax legislation and guidance | Al Meezan legal portal, General Tax Authority |
-| Oman | `om` | Tax legislation: royal decrees, decisions and tax rules | Ministry of Justice and Legal Affairs, Tax Authority |
+| Oman | `om` | Royal decrees, laws, regulations and decisions, tax legislation and rules | Ministry of Justice and Legal Affairs, Tax Authority |
 | Bahrain | `bh` | Tax and customs legislation, tax treaties | Legislation and Legal Opinion Commission, National Bureau for Revenue |
 | Kuwait | `kw` | Tax laws, decisions, circulars and treaties, economic and minimum tax laws | Ministry of Finance, Kuwait Direct Investment Promotion Authority |
 
@@ -64,7 +64,7 @@ Each relation carries a `basis`, so you know who made the link.
 
 ## Not covered yet
 
-- Bahraini law outside tax and customs, and Omani and Kuwaiti law outside tax.
+- Most Bahraini law outside tax and customs, and most Kuwaiti law outside tax and investment.
 - Guides and FAQs of the Bahraini and Omani tax bodies.
 - The Saudi official gazette (Umm Al-Qura) and the Saudi tax committee decisions.
 - Emirate-level law, including DIFC and ADGM, and Gulf-wide instruments.
@@ -74,7 +74,8 @@ Each relation carries a `basis`, so you know who made the link.
 ## How fresh is it
 
 The coverage check reports the date of the last update.
-There is no change feed yet, and each instrument has one current text.
+The [change feed](/api-guide/gcc-change-feed) lists what the publishers changed since December 2026.
+Each instrument has one current text.
 
 ## For developers
 
@@ -92,6 +93,7 @@ The GCC API reference tab lists every parameter and field ([OpenAPI document](ht
 | `GET /gcc/provisions/{provisionId}` | One article. `expand=history` adds earlier wordings, refunded when there are none. |
 | `GET /gcc/instruments/{instrumentId}/relations` | Related instruments. Charged per page. |
 | `POST /gcc/search` | Search article text, headings and names, by meaning (`matchType: any`, the default) or by words only (`matchType: all`). `limit: 0` only counts, and is priced separately. |
+| `GET /gcc/changes` | What the publishers changed since your cursor ([change feed](/api-guide/gcc-change-feed)). Charged per page, empty pages included. |
 | `POST /gcc/resolve` | Up to 50 citations to instruments and articles. Charged per citation that parses. |
 | `GET /gcc/api-credits/pricing` | Live price of every route. Free. |
 | `GET /gcc/credits/balance` | Credits this key can spend. Free. |
@@ -107,7 +109,7 @@ The GCC API reference tab lists every parameter and field ([OpenAPI document](ht
 - `docType` values include `law`, `decree_law`, `cabinet_decision` and `treaty`. `publisherDocType` keeps the publisher's label.
 - `hasText=false` lists instruments without article text.
 - Use ids exactly as returned. They can contain brackets or Arabic letters.
-- A page holds up to 50 rows, and a cursor reaches 10,000.
+- A page holds up to 50 rows, and a cursor reaches 10,000. The change feed returns up to 200 rows a page and has no depth limit.
 
 <AccordionGroup>
 <Accordion title="Example: list UAE Cabinet decisions on VAT that have article text">

@@ -1,0 +1,153 @@
+---
+title: "GCC change feed"
+sidebarTitle: "Change feed"
+description: "See what changed in Gulf law since you last looked: new laws, changed texts, statuses, titles and files."
+---
+
+The change feed lists what the official publishers of Gulf law changed since you last looked.
+Use it to keep a database, an index or a compliance list up to date without reading everything again.
+It lists only changes a publisher made.
+
+## What you can do
+
+- See each law, decision, treaty or guide a publisher added.
+- See which articles have a new text, and read the wording before and after.
+- See when a law stops being in force.
+- Follow one country, one tax topic or one kind of change.
+
+The feed starts in December 2026 and covers the countries on the [GCC legislation coverage](/api-guide/coverage/gcc) page.
+For a message instead of a feed, set up a [law change alert](/api-guide/alerts#event-boards).
+
+<Warning>
+  A new entry can be an old law that the publisher lists only now.
+  Check its year and dates before you call it new law.
+</Warning>
+
+## How fresh is it
+
+Some publishers are checked every night, and the others from time to time.
+When you filter by a country with a publisher of the second kind, `notes` names the ones checked every night.
+
+## For developers
+
+Paths are added to `https://api.vaquill.ai/api/v1`, and every request needs `Authorization: Bearer vq_key_...`.
+
+| Endpoint | What it does | Credits |
+| --- | --- | --- |
+| `GET /gcc/changes` | List changes after your cursor, oldest first | [Charged per page](/api-guide/authentication), empty pages included |
+
+These parameters do most of the work:
+
+| Parameter | Meaning |
+| --- | --- |
+| `sinceId` | The `cursor` of the last page you read. `0` starts at the beginning |
+| `country`, `kind`, `taxTopic` | Comma lists, such as `ae,sa`. `GET /gcc/coverage` lists the values |
+| `limit` | Up to 200 entries. The price is per page, so a larger page costs less per entry |
+
+The GCC API reference tab lists every parameter and field.
+
+<Accordion title="Example: a law that stopped being in force, shortened">
+
+```bash cURL
+curl "https://api.vaquill.ai/api/v1/gcc/changes?sinceId=0&country=ae&kind=status_changed" \
+  -H "Authorization: Bearer vq_key_..."
+```
+
+```json
+{
+  "changes": [
+    {
+      "id": 11068,
+      "kind": "status_changed",
+      "instrumentId": "AE_UAELEG_1981",
+      "country": "ae",
+      "detectedAt": "2026-12-27T03:45:38.968473Z",
+      "previousStatus": "in_force",
+      "newStatus": "archived",
+      "instrument": {
+        "nameEn": "Federal Law Concerning Financial Free Zones",
+        "year": 2004
+      }
+    }
+  ],
+  "cursor": 11068,
+  "hasMore": false
+}
+```
+
+</Accordion>
+
+### Follow the feed
+
+1. Call it with `sinceId=0`.
+2. While `hasMore` is `true`, call again with `sinceId` set to the `cursor` you got.
+3. When `hasMore` is `false`, store the cursor and call again later.
+
+An empty page has `cursor: null`, so keep the one you have.
+The cursor works with any filter.
+
+<Accordion title="Example: read every new change in Python">
+
+```python Python
+import os
+import requests
+
+API = "https://api.vaquill.ai/api/v1"
+HEADERS = {"Authorization": f"Bearer {os.environ['VAQUILL_API_KEY']}"}
+
+
+def sync(since_id: int, handle, **filters) -> int:
+    """Call handle(change) for every change after `since_id`. Returns the cursor to store."""
+    while True:
+        response = requests.get(
+            f"{API}/gcc/changes",
+            headers=HEADERS,
+            params={"sinceId": since_id, "limit": 200, **filters},
+            timeout=30,
+        )
+        response.raise_for_status()
+        page = response.json()
+        for change in page["changes"]:
+            handle(change)
+        since_id = page["cursor"] or since_id
+        if not page["hasMore"]:
+            return since_id
+
+
+cursor = sync(0, print, country="ae,sa", taxTopic="vat")
+```
+
+</Accordion>
+
+### Kinds of change
+
+| `kind` | What happened | What to read |
+| --- | --- | --- |
+| `added` | An instrument appeared in the publisher's list | `instrument`, then its articles |
+| `text_changed` | The text changed | Each article in `provisionIds` |
+| `status_changed` | The status changed | `previousStatus` and `newStatus` |
+| `renamed` | The Arabic or English title changed | `previousNameAr` and `previousNameEn` |
+| `file_added` | A new file is listed, such as a PDF | `fileUrl` |
+| `file_changed` | The file behind a link was replaced | `fileUrl` |
+
+- For the earlier wording of an article, call `GET /gcc/provisions/{provisionId}` with `expand=history`. A `404` means the publisher removed the article.
+- `detectedAt` is when we first saw the change. For legal dates, read `issuedOn` and `effectiveOn` on the instrument.
+- `instrument` shows the record at the time of your call, which can be later than `detectedAt`.
+- New kinds can be added. When you meet one you do not know, read the instrument again.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="GCC legislation coverage" icon="map" href="/api-guide/coverage/gcc">
+    Countries, sources and every other GCC route.
+  </Card>
+  <Card title="GCC MCP server" icon="plug" href="/integrations/mcp/vaquill#gcc-server">
+    Ask an AI assistant what changed.
+  </Card>
+  <Card title="Law change alerts" icon="bell" href="/api-guide/alerts">
+    An email or a webhook when a source changes.
+  </Card>
+  <Card title="Error codes" icon="triangle-exclamation" href="/errors/codes">
+    Status codes, retries and rate limits.
+  </Card>
+</CardGroup>
